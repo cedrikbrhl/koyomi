@@ -111,7 +111,9 @@ lager.beobachte((was) => {
   zeichne(); baldRest();
 });
 
-function untertitel() { const n = abstand(jetzt, ort), w = TAGE[wochentag(ort)]; return `${n === 1 ? 'Morgen, ' : n === -1 ? 'Gestern, ' : ''}${w}${jahrVon(ort) !== jahrVon(jetzt) ? `, ${jahrVon(ort)}` : ''}`; }
+/* Nur heute steht kräftig da und sagt „Heute“. Jeder andere Tag ist leiser, und sein Knopf zeigt in die Richtung, in der heute liegt. */
+const heim = () => el(`button.heim${istTag(ort) && ort < jetzt ? '.vor' : ''}`, { onclick: () => zeige(jetzt) }, el('i', { html: zeichen(istTag(ort) && ort < jetzt ? 'rechts' : 'links') }), 'Zu heute');
+function untertitel() { const n = abstand(jetzt, ort), w = TAGE[wochentag(ort)]; if (!n) return [el('span', {}, el('b', {}, 'Heute'), `, ${w}`)]; return `${n === 1 ? 'Morgen, ' : n === -1 ? 'Gestern, ' : ''}${w}${jahrVon(ort) !== jahrVon(jetzt) ? `, ${jahrVon(ort)}` : ''}`; }
 function zeichneKopf() {
   const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), wegOben(s.id).map(([id, t]) => [id, t])], vonHier() && [herkunft, name(herkunft)]]); if (wie === kopfWie) return;
   const gleicheSeite = s && kopf.dataset.ort === ort; kopfWie = wie; kopf.dataset.ort = ort;
@@ -119,8 +121,8 @@ function zeichneKopf() {
   const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr);
   if (istTag(ort)) {
     const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, anderen Tag wählen`, onclick: () => zeigeKalender({ bei: datum, tag: ort, voll, waehle: (t) => zeige(t) }) }, datumText(ort));
-    kopf.replaceChildren(rechts, el('h1', {}, datum), el('p.tagname', {}, untertitel(), ort !== jetzt ? el('button.heim', { onclick: () => zeige(jetzt) }, 'Heute') : null));
-  } else if (!s) kopf.replaceChildren(rechts, zeichneWeg(SPAETER), el('h1', {}, 'Später'), el('p.tagname', {}, 'Ohne Tag, ohne Eile', KLEIN ? el('button.heim', { onclick: () => zeige(jetzt) }, 'Heute') : null));
+    kopf.replaceChildren(rechts, el(`h1${ort === jetzt ? '' : '.anders'}`, {}, datum), el('p.tagname', {}, ...[untertitel()].flat(), ort !== jetzt ? heim() : null));
+  } else if (!s) kopf.replaceChildren(rechts, zeichneWeg(SPAETER), el('h1', {}, 'Später'), el('p.tagname', {}, 'Ohne Tag, ohne Eile', KLEIN ? heim() : null));
   else {
     const ta = el('textarea', { rows: 1, 'aria-label': 'Titel der Seite', placeholder: 'Titel', enterkeyhint: 'next', spellcheck: 'false' }), t = el('div.titel', { 'data-t': s.titel }, ta); ta.value = s.titel;
     ta.addEventListener('input', () => { if (ta.value.includes('\n')) ta.value = ta.value.replace(/\n/g, ' '); t.dataset.t = ta.value; lager.tue((x) => x.seite(ort, { titel: ta.value }), { buendel: `titel:${ort}` }); });
@@ -137,7 +139,7 @@ const istMensch = (s) => !s.vorlage && (s.aus === 'vorlage-mensch' || baum().elt
 function trageTreffenEin(s) { const r = taten.treffen(s.id); zeige(jetzt); editor.fokussiere(r.id, r.pos); }
 function seitenZeile(s) {
   const am = heute(new Date(Math.max(s.am, ...lager.von(s.id).map((z) => z.am)))), text = s.vorlage ? (s.vorlage === 'tag' ? 'Vorlage zum Einsetzen mit „/“' : `Vorlage für neue Seiten${s.unter ? ` unter „${s.unter}“` : ''}`) : `Zuletzt ${am === jetzt ? 'heute' : am === plus(jetzt, -1) ? 'gestern' : `am ${datumText(am)}${jahrVon(am) === jahrVon(jetzt) ? '' : ` ${jahrVon(am)}`}`}`;
-  return el('p.tagname', {}, text, istMensch(s) ? el('button.heim', { 'aria-label': 'Treffen eintragen', onclick: () => trageTreffenEin(s) }, '+ Treffen') : null, KLEIN ? el('button.heim', { onclick: () => zeige(jetzt) }, 'Heute') : null);
+  return el('p.tagname', {}, text, istMensch(s) ? el('button.heim', { 'aria-label': 'Treffen eintragen', onclick: () => trageTreffenEin(s) }, '+ Treffen') : null, KLEIN ? heim() : null);
 }
 /* Eine leere Seite bietet leise an, mit einer Vorlage zu beginnen. Wer losschreibt, sieht das Angebot nicht mehr. */
 function zeichneAuswahl() {
@@ -257,7 +259,7 @@ function macheEingabe() {
   ta.addEventListener('keydown', (e) => { if (e.isComposing || menue?.taste(e)) return; if (e.key === 'Escape') { if (KLEIN && !ta.value) return; e.stopPropagation(); if (ta.value) { ta.value = ''; ziel = null; zu = []; lies(); } else ta.blur(); } if (e.key === 'ArrowDown' && KLEIN) { const x = zeilen.firstElementChild; if (x) { e.preventDefault(); editor.fokussiere(x.dataset.id, 0); } } });
   ta.addEventListener('focus', () => { app.classList.add('schreibt'); passeAn(); }); ta.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ta) { app.classList.remove('schreibt'); passeAn(); } }, 60));
   if (ta.value) queueMicrotask(lies);
-  return { kasten, fokus: () => ta.focus({ preventScroll: true }), platz: () => { ta.placeholder = istTag(ort) || KLEIN ? 'Aufschreiben …' : `Auf „${name(ort).slice(0, 15).trim()}${name(ort).length > 15 ? '…' : ''}“`; } };
+  return { kasten, fokus: () => ta.focus({ preventScroll: true }), platz: () => { const n = istTag(ort) && ort !== jetzt ? naehe(ort, jetzt) : ''; ta.placeholder = n ? `Für ${/^(Gestern|Morgen)$/.test(n) ? n.toLowerCase() : /^\d/.test(n) ? `den ${n}` : n} …` : istTag(ort) || KLEIN ? 'Aufschreiben …' : `Auf „${name(ort).slice(0, 15).trim()}${name(ort).length > 15 ? '…' : ''}“`; } };
 }
 
 /* ---------- Seiten, Suche, Einstellungen: ein Blatt ---------- */

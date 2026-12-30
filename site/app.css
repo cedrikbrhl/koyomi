@@ -35,6 +35,8 @@ h1{font:650 50px/1 "Tagein Display","Tagein Text",system-ui,sans-serif;letter-sp
 h1 .datum{font:inherit;letter-spacing:inherit;padding:4px 0;margin:-4px 0}
 .tagname{color:var(--leise);margin:8px 0 14px;display:flex;align-items:center;gap:12px;min-height:26px}
 .heim{color:var(--akzent);font-weight:600;font-size:15px;line-height:26px;padding:0 12px;border-radius:13px;background:var(--tief);position:relative;white-space:nowrap;flex:none}
+.heim i{display:inline-grid;vertical-align:-3px;margin:0 3px 0 -5px}.heim i svg{width:16px;height:16px;stroke-width:1.9}.heim.vor{display:inline-flex;flex-direction:row-reverse;align-items:center}.heim.vor i{margin:0 -5px 0 3px}
+.tagname b{color:var(--akzent);font-weight:650}h1.anders{color:var(--leise)}
 .heim:after{content:"";position:absolute;inset:-9px}
 .rechts{position:absolute;right:-9px;bottom:-7px;display:flex;color:var(--leise);z-index:1}
 .rund{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:inherit;flex:none}

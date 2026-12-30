@@ -74,8 +74,10 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (!ort) return;
     const leer = !eigene.length && !oben.length;
     if (!phantom || lebt(lager.zeile(phantom.id)) || lager.zeile(phantom.id)) phantom = null;
-    phantom ??= { id: kennung(), ort, art: leer ? kopfArt : ort === SPAETER ? 'aufgabe' : 'text', text: '', einzug: 0, fertig: null };
-    if (document.activeElement !== feld(phantom.id)) phantom.art = leer ? kopfArt : ort === SPAETER ? 'aufgabe' : 'text';
+    /* Unter einer Aufgabe geht es mit einer Aufgabe weiter. Sonst stünde sie morgen nicht unter „offen“, ohne dass man es merkt. */
+    const letzte = eigene.at(-1), weiter = leer ? kopfArt : ort === SPAETER || (istTag(ort) && (letzte ? letzte.art === 'aufgabe' : kopfArt === 'aufgabe')) ? 'aufgabe' : 'text';
+    phantom ??= { id: kennung(), ort, art: weiter, text: '', einzug: 0, fertig: null };
+    if (document.activeElement !== feld(phantom.id)) phantom.art = weiter;
     const liste = [...oben.map((d) => [d, true]), ...eigene.map((d) => [d, false]), [phantom, false]], bleibt = new Set(liste.map(([d]) => d.id));
     for (const [id, o] of els) if (!bleibt.has(id)) { els.delete(id); o.e.remove(); }
     const da = document.activeElement?.closest?.('.z'), hier = da?.parentElement === wurzel ? da : null; // Die Zeile mit dem Cursor bleibt im Dokument, wo sie ist. Umgehängt verlöre sie Fokus und Tastatur.

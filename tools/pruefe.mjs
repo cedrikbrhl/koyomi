@@ -175,6 +175,17 @@ lauf('Offenes auf morgen', { heute: '2026-12-30' }, async (c) => {
   await c.klick('.offenzeile'); await warte(80); await c.klick('.offen .x'); await warte(300); ok('drei Punkte zeigen Später', await c.js(`document.querySelector('.menue')?.innerText.includes('Später')`)); await c.klick({ x: 195, y: 700 }); await warte(200);
   await c.js(`tagein.zeige('spaeter')`); await warte(120); await c.klick('.liegen .still:nth-child(2)'); await warte(120); gl('auch Älteres geht auf morgen', await sagt(), 'Liegt jetzt auf morgen'); ok('und ist dort weg', await c.js(`document.querySelector('.liegen').hidden`));
 });
+lauf('Heute sieht anders aus als andere Tage', { heute: '2026-12-30' }, async (c) => {
+  const kopf = () => c.js(`[document.querySelector('.tagname').innerText.replace(/\\s+/g,' ').trim(),!!document.querySelector('h1.anders'),document.querySelector('.eing textarea').placeholder]`);
+  gl('heute', await kopf(), ['Heute, Mittwoch', false, 'Aufschreiben …']); await c.js(`tagein.zeige('2026-12-29')`); await warte(120); gl('gestern', await kopf(), ['Gestern, Dienstag Zu heute', true, 'Für gestern …']); await c.js(`tagein.zeige('2027-01-08')`); await warte(120); gl('später', (await kopf())[2], 'Für den 8. Jan. 2027 …');
+  ok('Knopf und Punkte berühren sich nicht', await c.js(`document.querySelector('.heim').getBoundingClientRect().right<=document.querySelector('.rechts').getBoundingClientRect().left`)); await c.klick('.heim'); await warte(200); gl('Zu heute führt zu heute', (await kopf())[0], 'Heute, Mittwoch');
+});
+lauf('Heute aufgeschrieben, morgen offen', { heute: '2026-12-30', daten: null }, async (c) => {
+  await c.klick('.phantom textarea'); await c.tippe('Paket abholen'); await c.js('document.activeElement.blur()'); await warte(150); await c.klick('.phantom textarea'); await warte(80); await c.tippe('Blumen gießen'); await c.js('document.activeElement.blur()'); await warte(150);
+  await c.klick('.eing textarea'); await c.tippe('Lampe kaufen'); await c.klick('.plus'); await c.js('document.activeElement.blur()'); await warte(200); gl('alles sind Aufgaben', (await c.zeilen()).sort(), ['oBlumen gießen', 'oLampe kaufen', 'oPaket abholen']);
+  await c.js(`{const D=Date;globalThis.Date=class extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+864e5)}static now(){return D.now()+864e5}}};tagein.pruefe()`); await warte(300); gl('der neue Tag ist da', await c.js(`document.querySelector('h1').textContent`), '31. Dezember'); gl('und zeigt, was offen blieb', await c.js(`document.querySelector('.offenzeile').innerText.trim()`), '3 offen von gestern');
+});
+lauf('Unter einer Notiz bleibt es eine Notiz', { heute: '2026-12-30' }, async (c) => { await c.klick('.phantom textarea'); await c.tippe('Noch ein Gedanke'); await warte(100); ok('ohne Kreis', (await c.zeilen()).includes('Noch ein Gedanke'), await c.zeilen()); });
 lauf('Kein Nachtragen', { heute: '2026-12-30', daten: null }, async (c) => {
   ok('nichts nachzutragen', !(await c.js(`document.body.innerText`)).includes('nachtragen')); ok('der leere Tag erklärt sich', (await c.js(`document.querySelector('.anfang')?.innerText`))?.includes('30. Dezember 2027'));
 });
