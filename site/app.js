@@ -43,7 +43,7 @@ const nav = el('nav.nav', { 'aria-label': 'Koyomi' }), kopf = el('header.kopf'),
 const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, offen, zeilen, auswahl, weiter, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
 const canvas = el('canvas.band'), eingabe = macheEingabe(), menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk');
 const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), fuss = el('footer.fuss', {}, unt, canvas);
-app.append(nav, roller, fuss);
+app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // Das iPhone färbt den Streifen hinter der Uhr nach dem, was oben fest steht. Ohne .himmel behält es die Farbe der vorigen Seite.
 if (KLEIN) { app.prepend(kopf, unt); }
 const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg() });
 const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => jetzt, voll, hinweis, geheZu: (o) => zeige(o), neuDarin: (id) => { zeige(id); fokusTitel(); }, beiFokus, rueckgaengig, nachOben: () => { if (!seite()) return false; fokusTitel(); return true; } });

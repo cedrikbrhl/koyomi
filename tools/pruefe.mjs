@@ -166,6 +166,12 @@ lauf('Erster Sprung hat einen Rückweg', N, async (c) => {
   await c.js(`tagein.zeige('h2')`); await warte(250); ok('Zurück zu Heute ist da', await c.js(`!!document.querySelector('.oben .kam, .oben button[aria-label^="Zurück"]')`)); await c.js(`document.querySelector('.oben .kam').click()`); await warte(300); ok('und führt zu Heute', (await titel(c)).includes('Dezember'));
 });
 const RUECK = `(()=>{const e=document.querySelector('.oben .kam');if(!e)return 'fehlt';const r=e.getBoundingClientRect(),m=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e.contains(m)?e.textContent:'verdeckt'})()`;
+lauf('Streifen hinter der Uhr', M, async (c) => {
+  const himmel = () => c.js(`(()=>{const e=document.querySelector('.himmel'),r=e.getBoundingClientRect(),s=getComputedStyle(e);return [s.position,r.top,r.width===innerWidth,r.height>=12,s.backgroundColor===getComputedStyle(document.body).backgroundColor]})()`), soll = ['fixed', 0, true, true, true];
+  gl('auf dem Tag', await himmel(), soll); await c.js(`tagein.zeige('s2')`); await warte(400); gl('auf einer Seite', await himmel(), soll); await c.klick('.kam'); await warte(500); gl('wieder auf dem Tag', await himmel(), soll);
+  await c.klick('.sk'); await warte(500); const farben = await c.js(`(()=>{const f=(a,b)=>{const k=document.createElement('canvas').getContext('2d');for(const x of [a,b])if(x){k.fillStyle=x;k.fillRect(0,0,1,1)}return [...k.getImageData(0,0,1,1).data]},s=e=>getComputedStyle(document.querySelector(e)).backgroundColor;return [f(s('.himmel')),f(s('body'),s('.schleier'))]})()`); ok('mit offenem Blatt genauso abgedunkelt', farben[0].every((x, i) => Math.abs(x - farben[1][i]) < 3), farben);
+  await c.klick({ x: 195, y: 60 }); await warte(500); gl('danach wieder hell', await himmel(), soll);
+});
 lauf('Am Telefon kommt man immer zurück', M, async (c) => {
   await c.lade(`${U}#h0`); gl('Direkt geöffnet: Heute steht oben', await c.js(RUECK), 'Heute'); await c.klick('.kam'); await warte(300); gl('und führt hin', await titel(c), '30. Dezember');
   await c.js(`tagein.zeige('h1')`); await warte(200); await c.js(`tagein.zeige('h2')`); await warte(300); gl('Rückweg zur Sammelseite trägt den Pfeil', await c.js(RUECK), 'Freunde');
