@@ -87,7 +87,7 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .wann button{padding:0 0 0 12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:26px;position:relative}.wann .tag{color:var(--akzent)}.wann i svg.zn{width:16px;height:16px;vertical-align:-3px}.wann .tag i{display:none}.wann .ziel{display:flex;align-items:center;gap:6px;min-height:26px}.wann .ziel i{flex:none}.wann .link{color:var(--akzent);padding:5px 0 5px 12px}
 .wann .angebot{color:var(--akzent);font-weight:600;padding:0 7px 0 11px;margin-left:12px;border-radius:13px;background:var(--tief);display:flex;align-items:center;gap:1px;animation:rein .2s var(--weich)}.wann .angebot i svg.zn{width:14px;height:14px}.z:not(:focus-within) .angebot{display:none}
 .wann .geburtstag{color:var(--akzent);font-weight:600;padding:0 8px 0 11px;margin-left:12px;border-radius:13px;background:var(--tief);display:flex;align-items:center;gap:4px}.wann .geburtstag i svg.zn{width:14px;height:14px}
-.griff{display:none}
+.griff,.tilge{display:none}
 .phantom:not(.erste) textarea::placeholder{color:transparent}.phantom:focus-within textarea::placeholder,.phantom:hover textarea::placeholder{color:var(--leise)}
 .phantom:not(.erste,:focus-within)>.k{opacity:0}
 .erste>.k{opacity:.45}
@@ -105,10 +105,10 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .offen ul{background:var(--tief);border-radius:16px;padding:6px 14px;margin-bottom:6px}
 li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:24px}li>.k{margin-top:1px}li .t{flex:1;min-width:0;overflow-wrap:anywhere;transition:color .3s;user-select:text}li.fertig .t{color:var(--leise);text-decoration:line-through 1.5px}li small{display:block;font-size:13.5px;line-height:18px;color:var(--leise)}li>span{display:flex;flex:none;margin-left:8px}
 .still{color:var(--akzent);font-weight:600;font-size:15px;line-height:24px;padding:5px 8px;margin:-5px 0;border-radius:9px}.still.leise{color:var(--leise);font-weight:500}
-.alle{margin:4px 0 14px -8px;display:flex;gap:8px}.offen li .x{margin-right:-8px}
+.alle{margin:4px 0 14px -8px;display:flex;gap:8px}.offen li .x{margin-right:-8px}.offen li .x+.x{margin-left:2px}
 .x{width:34px;height:34px;display:grid;place-items:center;color:var(--leise);border-radius:50%;margin:-5px -8px -5px 0;flex:none}.x svg.zn{width:16px;height:16px}
-@media (max-width:699px){:root:not(.klein) :is(.offen,.liegen) li{flex-wrap:wrap}:root:not(.klein) :is(.offen,.liegen) li .t{flex:1 0 calc(100% - 40px)}:root:not(.klein) :is(.offen,.liegen) li small{max-width:calc(100% - 190px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root:not(.klein) :is(.offen,.liegen) li>span{margin:-20px 0 0 auto;position:relative}}
-@media (pointer:coarse){.x{width:44px;height:44px;margin:-10px -12px -10px 4px}li .still{padding:10px 8px;margin:-10px 0}.rund{width:44px;height:44px}.wann .ziel,.wann .link{min-height:42px;margin:-8px -10px -8px 0;padding:0 10px 0 14px}}
+@media (max-width:699px){:root:not(.klein) :is(.offen,.liegen) li{flex-wrap:wrap}:root:not(.klein) :is(.offen,.liegen) li .t{flex:1 0 calc(100% - 40px)}:root:not(.klein) :is(.offen,.liegen) li small{max-width:calc(100% - 210px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root:not(.klein) :is(.offen,.liegen) li>span{margin:-20px 0 0 auto;position:relative}}
+@media (pointer:coarse){.tx textarea:not(:focus){user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.x{width:44px;height:44px;margin:-10px -12px -10px 4px}li .still{padding:10px 8px;margin:-10px 0}.rund{width:44px;height:44px}.wann .ziel,.wann .link{min-height:42px;margin:-8px -10px -8px 0;padding:0 10px 0 14px}}
 .liegen h2{font:650 17px/24px "Tagein Text";letter-spacing:-.01em;margin:26px 0 4px}
 
 .nachladen{position:absolute;z-index:6;left:50%;top:calc(env(safe-area-inset-top) - 34px);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--blatt);color:var(--leise);box-shadow:var(--schatten);opacity:0;transform:translate(-50%,0);transition:transform .25s var(--weich),opacity .25s;pointer-events:none}.nachladen svg{width:20px;height:20px}
@@ -150,7 +150,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 /* ---------- Schwebendes ---------- */
 .menue,.kalender{position:absolute;z-index:30;background:var(--blatt);border-radius:14px;box-shadow:var(--schatten);font-size:15px;line-height:22px;outline:0;animation:auf .16s var(--weich);overflow:hidden auto;overscroll-behavior:contain}
 @keyframes auf{0%{opacity:0;transform:scale(.96)}}
-.menue{width:262px;padding:6px}
+.menue{width:262px;padding:6px}.menue:focus{outline:0}
 .menue button{display:flex;align-items:center;gap:11px;width:100%;min-height:36px;padding:0 12px;border-radius:9px;outline:0}.menue button.an{background:var(--tief)}.menue .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.menue em{font-style:normal;color:var(--leise);font-size:14px}.menue .bild{color:var(--leise)}.menue button>.bild:last-child{color:var(--akzent)}
 .menue hr,.koerper hr{border:0;height:1px;background:var(--tief);margin:6px 12px}
 .menue .schlimm,.menue .schlimm .bild{color:oklch(.52 .17 25)}@media (prefers-color-scheme:dark){.menue .schlimm,.menue .schlimm .bild{color:oklch(.76 .13 25)}}
@@ -223,6 +223,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
  .nav button:hover{color:var(--tinte)}
  .k:after{inset:-9px -7px -9px -3px}
  .griff{z-index:1;display:grid;place-items:center;position:absolute;left:calc(var(--e) - 27px);top:8px;width:24px;height:26px;border-radius:7px;color:var(--leise);opacity:0;cursor:grab;transition:opacity .12s}.z.titel .griff{top:24px}.zeitlos .z.titel .griff{top:32px}.z.unter .griff{top:16px}.z.text .griff,.z.liste .griff{top:3px}.aufgabe+.text .griff,.aufgabe+.liste .griff{top:9px}.z.seite .griff{top:6px}.nav .auf:hover{background:var(--tief)}.z.seite:hover textarea{color:var(--akzent)}.strich .griff{top:2px}.z:hover>.griff,.gemeint>.griff{opacity:.75}.griff:hover{background:var(--tief);opacity:1!important}.phantom .griff,.klein .griff{display:none}
+ .tilge{z-index:1;display:grid;place-items:center;position:absolute;right:-30px;top:8px;width:26px;height:26px;border-radius:7px;color:var(--leise);opacity:0;transition:opacity .12s}.tilge svg.zn{width:16px;height:16px}.z:hover>.tilge{opacity:.75}.tilge:hover{background:var(--tief);opacity:1!important}.z.titel .tilge{top:24px}.zeitlos .z.titel .tilge{top:32px}.z.unter .tilge{top:16px}.z.text .tilge,.z.liste .tilge{top:3px}.aufgabe+.text .tilge,.aufgabe+.liste .tilge{top:9px}.z.seite .tilge{top:6px}.strich .tilge{top:2px}.phantom .tilge{display:none}.klein .tilge{right:-20px;top:4px;width:20px}.klein .z:is(.text,.liste) .tilge{top:0}
  .k:hover:not(.fertig>.k):before{transform:scale(.4)}
  h1 .datum:hover{color:var(--akzent)}.zahl:hover{color:var(--akzent)}.still:hover,.rund:hover,.heim:hover{background:var(--tief)}.bald>button:not(.still):hover span{color:var(--akzent)}.blatt .rund:hover,.blatt .still:hover{background:var(--tief)}
  .offen ul .still:hover{background:var(--grund)}.wann button:hover{color:var(--tinte)}

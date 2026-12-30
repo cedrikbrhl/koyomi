@@ -180,7 +180,8 @@ function aufgabenListe(l, knoepfe) {
   return el('ul', {}, ...l.map((z) => el(`li${istFertig(z) ? '.fertig' : ''}`, {}, el('button.k', { role: 'checkbox', 'aria-checked': 'false', 'aria-label': `Erledigt: ${z.text}`, html: '<svg viewBox="0 0 22 22"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>', onclick: (e) => { const li = e.currentTarget.parentNode; li.classList.add('fertig'); setTimeout(() => taten.hake(z.id), RUHIG.matches ? 0 : 420); } }), el('button.t', { onclick: () => zeige(z.ort) }, z.text, el('small', {}, istTag(z.ort) ? naehe(z.ort, jetzt) : name(z.ort))), el('span', {}, ...knoepfe(z)))));
 }
 const aufTagMit = (z, t, wort) => () => { taten.aufTag(z.id, t); hinweis(`Liegt jetzt auf ${wort}`, zurueckTat); };
-const tagKnoepfe = (z) => [el('button.still', { onclick: aufTagMit(z, jetzt, 'heute') }, 'Heute'), el('button.still', { onclick: aufTagMit(z, plus(jetzt, 1), 'morgen') }, 'Morgen'), knopf('mehr', `Anderer Tag: ${z.text}`, (e) => editor.wann(z.id, e.currentTarget), 'x')];
+const wegKnopf = (z) => knopf('korb', `Löschen: ${z.text}`, () => { taten.loesche(z.id); hinweis('Gelöscht', zurueckTat); }, 'x');
+const tagKnoepfe = (z) => [el('button.still', { onclick: aufTagMit(z, jetzt, 'heute') }, 'Heute'), el('button.still', { onclick: aufTagMit(z, plus(jetzt, 1), 'morgen') }, 'Morgen'), knopf('mehr', `Anderer Tag: ${z.text}`, (e) => editor.wann(z.id, e.currentTarget), 'x'), wegKnopf(z)];
 function zeichneOffen() {
   const l = ort === jetzt ? offenVonVorher(lager.zeilen(), jetzt) : []; offen.hidden = !l.length; if (!l.length) { offen.replaceChildren(); offenAuf = false; return; }
   const kopfzeile = el('button.offenzeile', { 'aria-expanded': String(offenAuf), onclick: () => { offenAuf = !offenAuf; zeichneOffen(); } }, offenText(l, jetzt), el('i', { html: zeichen('runter') }));
@@ -193,7 +194,7 @@ function zeichneWeiter() {
 }
 function zeichneLiegen() {
   const l = ort === SPAETER ? liegenGeblieben(lager.zeilen(), jetzt) : []; liegen.hidden = !l.length;
-  liegen.replaceChildren(...(l.length ? [el('h2', {}, 'Liegen geblieben'), aufgabenListe(l, (z) => [el('button.still', { onclick: aufTagMit(z, jetzt, 'heute') }, 'Heute'), el('button.still', { onclick: aufTagMit(z, plus(jetzt, 1), 'morgen') }, 'Morgen'), knopf('weg', 'Löschen', () => { taten.loesche(z.id); hinweis('Gelöscht', zurueckTat); }, 'x')])] : []));
+  liegen.replaceChildren(...(l.length ? [el('h2', {}, 'Liegen geblieben'), aufgabenListe(l, (z) => [el('button.still', { onclick: aufTagMit(z, jetzt, 'heute') }, 'Heute'), el('button.still', { onclick: aufTagMit(z, plus(jetzt, 1), 'morgen') }, 'Morgen'), wegKnopf(z)])] : []));
 }
 const absatz = (z, tag) => el(`p.${z.art}${z.einzug > 0 ? `.e${Math.min(2, z.einzug)}` : ''}${z.art === 'aufgabe' && istFertig(z, tag) ? '.fertig' : ''}`, {}, z.art === 'seite' ? name(z.ziel) : z.text);
 /* Neben einer Seite steht, was in den Tagen über sie geschrieben wurde. */

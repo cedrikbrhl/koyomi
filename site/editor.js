@@ -17,8 +17,8 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   /* ---------- Zeichnen ---------- */
   function neueZeile(id) {
     const ta = el('textarea', { rows: 1, autocapitalize: 'sentences', enterkeyhint: 'enter', spellcheck: GROB.matches ? 'true' : 'false' }), verweis = el('div.verweis', { 'aria-hidden': 'true', hidden: true }), tx = el('div.tx', {}, verweis, ta);
-    const k = el('button.k', { role: 'checkbox', html: HAKEN, tabindex: '-1' }), wann = el('span.wann'), griff = el('button.griff', { html: zeichen('griff'), tabindex: '-1', 'aria-label': 'Verschieben oder Menü' });
-    const e = el('div.z', { 'data-id': id }, griff, k, tx, wann), o = { e, ta, tx, k, wann, griff, verweis }; els.set(id, o); return o;
+    const k = el('button.k', { role: 'checkbox', html: HAKEN, tabindex: '-1' }), wann = el('span.wann'), griff = el('button.griff', { html: zeichen('griff'), tabindex: '-1', 'aria-label': 'Verschieben oder Menü' }), tilge = el('button.tilge', { html: zeichen('korb'), tabindex: '-1', 'aria-label': 'Löschen', title: 'Löschen' });
+    const e = el('div.z', { 'data-id': id }, griff, k, tx, wann, tilge), o = { e, ta, tx, k, wann, griff, verweis }; els.set(id, o); return o;
   }
   const titelVon = (d) => (d.art === 'seite' ? lager.seite(d.ziel)?.titel || (lebt(lager.seite(d.ziel)) ? 'Ohne Titel' : d.text) : d.text), fest = (d) => d?.art === 'seite' || d?.art === 'strich';
   function fuelle(o, d, fremd) {
@@ -162,6 +162,8 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     { name: 'In einem Jahr', bild: 'rechts', tut: () => { echt(id); const t = taten.inEinemJahr(id); hinweis(`Liegt jetzt auf ${naehe(t, heute())}`, { name: 'Rückgängig', tut: rueckgaengig }); } },
   ].filter(Boolean);
   function loesche(id) { const davor = nachbar(id, -1), offenbar = document.activeElement === feld(id); if (offenbar && davor) fokussiere(davor); if (id === phantom?.id) return; taten.loesche(id); if (offenbar && !davor) fokussiere(folge()[0], 0); hinweis('Gelöscht', { name: 'Rückgängig', tut: rueckgaengig }); }
+  /** Der Papierkorb an der Zeile und über der Tastatur: ein Tipp, dann ist Ruhe. Die Tastatur geht zu, damit ein zweiter Tipp nicht die nächste Zeile trifft. */
+  function tilge(id) { const d = lager.zeile(id); if (!d) return; if (document.activeElement === feld(id)) document.activeElement.blur(); if (lebt(lager.zeile(id))) taten.loesche(id); /* erst verlassen: Safari meldet es nicht, wenn die Zeile einfach verschwindet, und die Leiste bliebe stehen */ hinweis(d.art === 'seite' ? 'Entfernt. Die Seite selbst bleibt.' : 'Gelöscht', { name: 'Rückgängig', tut: rueckgaengig }); }
   function zeilenMenue(id, bei) {
     if (id === phantom?.id) return;
     const o = els.get(id); o.e.classList.add('gemeint');
@@ -271,11 +273,12 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   wurzel.addEventListener('click', (e) => {
     const id = idVon(e); if (!id) return; if (gemeint) { const s = gemeint; gemeint = null; if (e.target.tagName === 'TEXTAREA') { geheZu(s); return; } }
     if (e.target.closest('.k')) { if (id === phantom?.id) fokussiere(id); else if (geradeGezogen) return; else if (z(id).art === 'seite') oeffne(id); else hake(id); return; }
+    if (e.target.closest('.tilge')) { tilge(id); return; }
     if (z(id)?.art === 'seite' && e.target.closest('.tx')) { oeffne(id); return; }
     const was = e.target.closest('[data-was]')?.dataset.was, d = lager.zeile(id);
     if (was === 'ziel') geheZu(e.target.closest('[data-ziel]').dataset.ziel); else if (was === 'geburtstag') { taten.geburtstag(ort, geburtstag(d)); hinweis('Steht jetzt jedes Jahr an diesem Tag', { name: 'Rückgängig', tut: rueckgaengig }); } else if (was === 'link') window.open(link(d.text), '_blank', 'noopener'); else if (was === 'seite') geheZu(d.ort, { id }); else if (was === 'angebot') nimmAn(id); else if (was === 'tag') wann(id, e.target.closest('[data-was]')); else if (was === 'von') geheZu(d.von); else if (was === 'jaehrlich') zeilenMenue(id, e.target.closest('[data-was]'));
   });
-  wurzel.addEventListener('mousedown', (e) => { if (e.target.closest('.angebot') || (e.target.closest('.k') && document.activeElement?.tagName === 'TEXTAREA')) e.preventDefault(); }); // sonst verlöre die Zeile den Fokus: Das Angebot wäre weg, und auf dem iPhone ginge die Tastatur zu
+  wurzel.addEventListener('mousedown', (e) => { if (e.target.closest('.angebot,.tilge') || (e.target.closest('.k') && document.activeElement?.tagName === 'TEXTAREA')) e.preventDefault(); }); // sonst verlöre die Zeile den Fokus: Das Angebot wäre weg, und auf dem iPhone ginge die Tastatur zu
   /* Ein unterstrichener Seitenname im Text öffnet die Seite, solange man in der Zeile nicht schreibt. */
   let gemeint = null, tipp = null;
   wurzel.addEventListener('mousedown', (e) => { gemeint = !e.button && !e.shiftKey ? verweisBei(e, e.clientX, e.clientY) : null; if (gemeint) e.preventDefault(); });
@@ -284,16 +287,17 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   wurzel.addEventListener('mousemove', (e) => { if (e.target.tagName === 'TEXTAREA' && !e.target.readOnly) e.target.style.cursor = verweisBei(e, e.clientX, e.clientY) ? 'pointer' : ''; });
   let geradeGezogen = false;
   wurzel.addEventListener('pointerdown', (e) => {
-    const id = idVon(e), griff = e.target.closest('.griff'), k = e.target.closest('.k'); geradeGezogen = false;
+    const id = idVon(e), griff = e.target.closest('.griff'), k = e.target.closest('.k'), maus = e.pointerType === 'mouse', flaeche = !maus && !e.target.closest('.wann button') && document.activeElement !== feld(id); geradeGezogen = false; // Am Handy zählt die ganze Zeile: gedrückt halten, dann ziehen. In der Zeile, in der man schreibt, markiert der Finger wie gewohnt Text.
     if (k && document.activeElement?.tagName === 'TEXTAREA') e.preventDefault(); // Abhaken lässt Cursor und Tastatur, wo sie sind
-    if (!id || id === phantom?.id || e.button || !(griff || (k && e.pointerType !== 'mouse'))) return;
+    if (!id || id === phantom?.id || e.button || !(griff || k || flaeche)) return;
     if (griff) e.preventDefault();
     const o = els.get(id), fremd = o.e.classList.contains('fremd'), x0 = e.clientX, y0 = e.clientY; let los = false, uhr = 0;
     const beginne = (x) => { los = true; geradeGezogen = true; ende(); if (fremd) return; ziehe({ e: x, element: o.e, mit: taten.anhang(id).map((q) => els.get(q.id)?.e).filter(Boolean), liste: () => [...wurzel.children].filter((q) => !q.matches('.fremd,.phantom')), roller, ab: (n) => taten.setze(id, n?.dataset.id ?? null) }); };
-    const zug = (x) => { const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (griff ? weit > 4 : gehalten && weit > 6) beginne(x); else if (!griff && !gehalten && weit > 8) ende(); };
-    let gehalten = false; const halt = (x) => { if (gehalten) x.preventDefault(); };
-    if (!griff) uhr = setTimeout(() => { gehalten = true; geradeGezogen = true; o.e.classList.add('gemeint'); }, 380);
-    const hoch = () => { ende(); if (!los && (griff || gehalten)) zeilenMenue(id, griff || k); };
+    const zug = (x) => { const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (griff || (k && maus) ? weit > 4 : gehalten && weit > 6) beginne(x); else if (!griff && !gehalten && weit > 8) ende(); };
+    let gehalten = false; const halt = (x) => { if (gehalten) x.preventDefault(); }, los1 = (x) => { if (gehalten && x.cancelable) x.preventDefault(); removeEventListener('touchend', los1, true); removeEventListener('touchcancel', los1, true); if (gehalten) setTimeout(() => { o.ta.readOnly = fest(z(id)); }, 350); }; // sonst ginge nach dem Halten die Tastatur auf
+    if (!maus) { addEventListener('touchend', los1, { capture: true, passive: false }); addEventListener('touchcancel', los1, true); }
+    if (!griff && !maus) uhr = setTimeout(() => { gehalten = true; geradeGezogen = true; if (document.activeElement !== o.ta) o.ta.readOnly = true; o.e.classList.add('gemeint'); }, 380); // schreibgeschützt markiert iOS beim Halten keinen Text
+    const hoch = () => { ende(); if (!los && (griff || gehalten)) zeilenMenue(id, griff || k || o.k.offsetParent && o.k || o.tx); };
     const ende = () => { clearTimeout(uhr); o.e.classList.remove('gemeint'); removeEventListener('pointermove', zug); removeEventListener('pointerup', hoch); removeEventListener('pointercancel', ende); removeEventListener('touchmove', halt); };
     addEventListener('pointermove', zug); addEventListener('pointerup', hoch); addEventListener('pointercancel', ende); addEventListener('touchmove', halt, { passive: false });
   });
@@ -313,8 +317,8 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
       const k = (bild, titel, fn) => ohneFokus(el('button', { html: zeichen(bild), 'aria-label': titel, onclick: mit(fn) }));
       return ohneFokus(el('div.tasten', { role: 'toolbar', 'aria-label': 'Schreiben' },
         k('aufgabe', 'Aufgabe oder Text', (id, ta) => { const p = ta.selectionStart; if (id === phantom?.id) { phantom.art = phantom.art === 'aufgabe' ? 'text' : 'aufgabe'; zeichne(); } else taten.art(id, z(id).art === 'aufgabe' ? 'text' : 'aufgabe'); fokussiere(id, p); }),
-        k('raus', 'Ausrücken', (id, ta) => { const p = ta.selectionStart; taten.ruecke(id, -1); fokussiere(id, p); }), k('rein', 'Einrücken', (id, ta) => { const p = ta.selectionStart; taten.ruecke(id, 1); fokussiere(id, p); }),
-        k('kalender', 'Wann?', (id) => { if (z(id).text && z(id).art !== 'seite') wann(id, els.get(id).tx); }), k('at', 'Seite verlinken', (id, ta) => { if (menue) schliesse('esc'); else if (ebenZu) ebenZu = false; else if (!ta.readOnly) setzeZeichen(id, ta, '@'); }), k('mehr', 'Mehr', (id) => schreibMenue(id, document.querySelector('.tasten'))),
+        k('rein', 'Ein- oder ausrücken', (id, ta) => { const p = ta.selectionStart; if (!taten.ruecke(id, 1)) taten.ruecke(id, -2); fokussiere(id, p); }), // geht es nicht tiefer, geht es zurück an den Rand
+        k('kalender', 'Wann?', (id) => { if (z(id).text && z(id).art !== 'seite') wann(id, els.get(id).tx); }), k('at', 'Seite verlinken', (id, ta) => { if (menue) schliesse('esc'); else if (ebenZu) ebenZu = false; else if (!ta.readOnly) setzeZeichen(id, ta, '@'); }), k('mehr', 'Mehr', (id) => schreibMenue(id, document.querySelector('.tasten'))), k('korb', 'Löschen', (id) => { if (menue) schliesse('esc'); tilge(id); }),
         k('zurueck', 'Rückgängig', () => rueckgaengig()), ohneFokus(el('button.fertigKnopf', { onclick: () => document.activeElement.blur() }, 'Fertig'))));
     },
   };

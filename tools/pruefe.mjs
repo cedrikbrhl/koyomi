@@ -186,6 +186,28 @@ lauf('Heute aufgeschrieben, morgen offen', { heute: '2026-12-30', daten: null },
   await c.js(`{const D=Date;globalThis.Date=class extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+864e5)}static now(){return D.now()+864e5}}};tagein.pruefe()`); await warte(300); gl('der neue Tag ist da', await c.js(`document.querySelector('h1').textContent`), '31. Dezember'); gl('und zeigt, was offen blieb', await c.js(`document.querySelector('.offenzeile').innerText.trim()`), '3 offen von gestern');
 });
 lauf('Unter einer Notiz bleibt es eine Notiz', { heute: '2026-12-30' }, async (c) => { await c.klick('.phantom textarea'); await c.tippe('Noch ein Gedanke'); await warte(100); ok('ohne Kreis', (await c.zeilen()).includes('Noch ein Gedanke'), await c.zeilen()); });
+const mitte = (c, n) => c.ort(`.zeilen .z:nth-child(${n}) textarea`), meldung = (c) => c.js(`document.querySelector('.hinweis span')?.textContent`);
+lauf('Leicht löschen am Handy', M, async (c) => {
+  const vor = await c.zeilen(); await c.klick('.zeilen .z:nth-child(3) textarea'); await warte(120); await knopfLeiste(c, 'Löschen'); await warte(200);
+  gl('zwei Tipps, Zeile weg', await c.zeilen(), vor.filter((_, i) => i !== 2)); ok('Tastatur ist zu', await c.js(`document.activeElement.tagName!=='TEXTAREA'`)); ok('Leiste ist weg', await c.js(`getComputedStyle(document.querySelector('.tasten')).display==='none'`)); gl('Meldung', await meldung(c), 'Gelöscht'); await c.klick('.hinweis button'); await warte(200); gl('Rückgängig', await c.zeilen(), vor);
+  await c.klick('.phantom textarea'); await warte(120); await knopfLeiste(c, 'Löschen'); await warte(120); gl('leere Zeile: nichts geht verloren', await c.zeilen(), vor); await c.js('document.activeElement.blur()'); await warte(100);
+  await c.klick('.offenzeile'); await warte(200); const n = await c.js(`document.querySelectorAll('.offen li').length`); ok('Gestern ist ganz zu lesen', await c.js(`[...document.querySelectorAll('.offen small')].every(e=>e.scrollWidth<=e.clientWidth)`)); await c.klick('.offen li [aria-label^="Löschen"]'); await warte(200); gl('auch Offenes von früher', await c.js(`document.querySelectorAll('.offen li').length`), n - 1);
+});
+lauf('Ein Knopf rückt ein und aus', M, async (c) => {
+  await c.klick('.zeilen .z:nth-child(3) textarea'); await warte(100); const stufe = () => c.js(`document.activeElement.closest('.z').className.match(/ e(\\d)/)?.[1]||'0'`), l = []; for (let i = 0; i < 3; i++) { await knopfLeiste(c, 'Ein- oder ausrücken'); await warte(80); l.push(await stufe()); } gl('rein, raus, rein', l, ['1', '0', '1']);
+});
+lauf('Halten und ziehen am Handy', M, async (c) => {
+  const vor = await c.zeilen(), a = await mitte(c, 5), b = await mitte(c, 2); await c.ziehe(a, { x: a.x, y: b.y - 16 }, 12, 450); await warte(250);
+  const soll = [vor[0], vor[4], ...vor.slice(1, 4), ...vor.slice(5)]; gl('am Text gefasst und nach oben gezogen', await c.zeilen(), soll); ok('Tastatur bleibt zu', await c.js(`document.activeElement.tagName!=='TEXTAREA'`)); ok('kein Menü', !(await c.js(`!!document.querySelector('.menue')`)));
+  const u = await mitte(c, 2), z = await mitte(c, 5); await c.ziehe(u, { x: u.x, y: z.y + 14 }, 12, 450); await warte(250); gl('und wieder nach unten', await c.zeilen(), vor); gl('derselbe Tag', await titel(c), '30. Dezember');
+  await c.ziehe(a, { x: a.x, y: a.y - 90 }, 8); await warte(200); gl('ohne Halten wird nichts verschoben', await c.zeilen(), vor);
+  const m = await mitte(c, 3); await c.ziehe(m, m, 1, 450); await warte(250); ok('nur halten zeigt das Menü', await c.js(`document.querySelector('.menue')?.innerText.includes('Löschen')`)); await eintrag(c, 'Löschen'); gl('und löscht von dort', (await c.zeilen()).length, vor.length - 1);
+  await c.klick('.zeilen .z:nth-child(2) textarea'); await warte(100); ok('kurzer Tipp schreibt', await c.js(`document.activeElement.tagName==='TEXTAREA'`));
+});
+lauf('Löschen und ziehen mit der Maus', { ...M, breite: 1100, hoehe: 720 }, async (c) => {
+  const vor = await c.zeilen(), p = await mitte(c, 3); await c.s('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y }); await warte(200); await c.klick('.zeilen .z:nth-child(3) .tilge'); await warte(200); gl('Papierkorb am Rand', await c.zeilen(), vor.filter((_, i) => i !== 2)); await c.tippe('{Meta+z}'); await warte(150); gl('⌘Z', await c.zeilen(), vor);
+  const a = await c.ort('.zeilen .z:nth-child(5) .k'), b = await c.ort('.zeilen .z:nth-child(2) .k'); await c.ziehe(a, { x: b.x, y: b.y - 16 }); await warte(200); gl('am Kreis gezogen, nicht abgehakt', await c.zeilen(), [vor[0], vor[4], ...vor.slice(1, 4), ...vor.slice(5)]); await c.klick('.zeilen .z:nth-child(2) .k'); await warte(150); ok('Klick hakt ab', (await c.zeilen())[1][0] !== 'o', (await c.zeilen())[1]);
+});
 lauf('Kein Nachtragen', { heute: '2026-12-30', daten: null }, async (c) => {
   ok('nichts nachzutragen', !(await c.js(`document.body.innerText`)).includes('nachtragen')); ok('der leere Tag erklärt sich', (await c.js(`document.querySelector('.anfang')?.innerText`))?.includes('30. Dezember 2027'));
 });
