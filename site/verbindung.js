@@ -1,5 +1,6 @@
 // Koyomi, die Verbindung zu Firebase. Wird erst geladen, wenn der Abgleich eingeschaltet ist; nur hier kommt die Bibliothek vor.
 // Ablage: notizen/{Konto}/dinge/{Kennung} = { d: Zeile oder Seite, server: Zeit des Servers }. Die Server-Zeit ist die Marke, ab der ein Gerät nachhört.
+import { ueberholt } from './lager.js';
 import { initializeApp } from './firebase/firebase-app.js';
 import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from './firebase/firebase-auth.js';
 import { Timestamp, collection, connectFirestoreEmulator, doc, initializeFirestore, onSnapshot, orderBy, query, runTransaction, serverTimestamp, where } from './firebase/firebase-firestore.js';
@@ -26,7 +27,7 @@ export function oeffneVerbindung({ emulator, ...config }) {
         },
         schreibe: (pakete) => runTransaction(db, async (t) => {
           const orte = pakete.map(({ k }) => doc(alle, k)), da = await Promise.all(orte.map((o) => t.get(o))), veraltet = [];
-          pakete.forEach(({ k, d }, i) => { if (da[i].exists() && da[i].data().d.am > d.am) veraltet.push(k); else t.set(orte[i], { d, server: serverTimestamp() }); });
+          pakete.forEach((p, i) => { const dort = da[i].exists() ? da[i].data().d : null; if (ueberholt(p, dort)) veraltet.push({ k: p.k, d: dort }); else t.set(orte[i], { d: p.d, server: serverTimestamp() }); });
           return veraltet;
         }),
       };

@@ -102,3 +102,7 @@ test('Vorlagen stehen weder im Seitenbaum noch in der Suche', () => {
   const s = [{ id: 'a', titel: 'Reise', rang: 1, am: 1 }, { id: 'v', titel: 'Reise', rang: 2, am: 1, vorlage: 'seite' }];
   assert.deepEqual(K.seitenbaum([], s).wurzeln, ['a']);
 });
+test('Jährliches vom 29. Februar steht in anderen Jahren am 28.', () => {
+  const l = [{ id: 'x', ort: '2024-02-29', art: 'text', text: 'Mara', jaehrlich: true, einzug: 0, rang: 1, fertig: null }];
+  assert.equal(K.tagesblatt(l, '2027-02-28').wieder.length, 1); assert.equal(K.tagesblatt(l, '2028-02-28').wieder.length, 0); assert.equal(K.tagesblatt(l, '2028-02-29').wieder.length, 1);
+});

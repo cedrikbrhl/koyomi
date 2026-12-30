@@ -89,7 +89,7 @@ export function mitAnhang(liste, id) {
 /** Alles, was ein Tagesblatt zeigt. */
 export function tagesblatt(alle, tag) {
   const r = reg(alle), eigene = zeilenVon(alle, tag), mt = tag.slice(4);
-  const wieder = (r.kalender.get(mt) || []).filter((z) => z.jaehrlich && z.ort < tag).sort(nachRang);
+  const wieder = [...(r.kalender.get(mt) || []), ...(mt === '-02-28' && !istTag(`${tag.slice(0, 4)}-02-29`) ? r.kalender.get('-02-29') || [] : [])].filter((z) => z.jaehrlich && z.ort < tag).sort(nachRang);
   const vonSeiten = (r.termin.get(tag) || []).filter((z) => z.ort !== tag).sort(nachRang);
   const weiter = (r.spur.get(tag) || []).filter((z) => z.ort !== tag).sort(nachRang);
   return { eigene, wieder, vonSeiten, weiter };
@@ -138,6 +138,7 @@ export function leseGeburtstag(text, ab = heute()) {
   const m = text.trim().match(/^geburtstag\s*:?\s+(\S.*?)$/i); if (!m) return null;
   const kurzesJahr = m[1].match(/^(\d{1,2}\.\s?\d{1,2}\.)\s?(\d{2})$/), jahr = kurzesJahr ? +kurzesJahr[2] + (+kurzesJahr[2] > jahrVon(ab) % 100 ? 1900 : 2000) : +(m[1].match(/\b(1[89]\d\d|20\d\d)$/)?.[1] || 0);
   const tag = deuteTag(kurzesJahr ? `${kurzesJahr[1]}${jahr}` : m[1].replace(/^(\d{1,2}\.\s?\d{1,2}\.)\s+(\d{4})$/, '$1$2'), ab);
+  if (!jahr && tag?.endsWith('-02-29')) { let j = jahrVon(ab); while (!istTag(`${j}-02-29`)) j--; return { tag: `${j}-02-29`, jahr: null }; } // sonst wäre er bis zum nächsten Schaltjahr nicht da
   return tag && /\d/.test(m[1]) && tag <= plus(ab, 366) ? { tag, jahr: jahr || null } : null;
 }
 
@@ -169,7 +170,7 @@ export function seitenbaum(zeilen, seiten) {
   const lauf = (id) => { wurzeln.push(id); pfad.set(id, []); for (const q of [id]) { const l = [q]; while (l.length) { const x = l.shift(); for (const k of kinder.get(x) || []) if (!pfad.has(k)) { pfad.set(k, [...pfad.get(x), x]); l.push(k); } } } };
   for (const id of alle) if (!ueber.has(id)) lauf(id);
   for (const id of alle) if (!pfad.has(id)) lauf(id);
-  return { wurzeln, kinder: (id) => kinder.get(id) || [], pfad: (id) => pfad.get(id) || [], eltern: (id) => (ueber.get(id) || []).filter((e) => !(pfad.get(e) || []).includes(id)) };
+  return { wurzeln, kinder: (id) => kinder.get(id) || [], pfad: (id) => pfad.get(id) || [], alleEltern: (id) => ueber.get(id) || [], eltern: (id) => (ueber.get(id) || []).filter((e) => !(pfad.get(e) || []).includes(id)) };
 }
 /** Wo eine Seite sonst vorkommt: Tage zuerst, neueste oben. Eingerücktes gehört dazu. */
 export function erwaehnt(alle, id) {

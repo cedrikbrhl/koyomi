@@ -8,13 +8,13 @@ import { GROB, RUHIG, el, hinweis, knopf, ohneFokus, schliesse, schwebendes, zei
 import { SEITENZEICHEN, ahne, zeichen } from './zeichen.js';
 import { macheKonto } from './konto.js';
 
-const KLEIN = new URLSearchParams(location.search).has('klein'), BREIT = matchMedia('(min-width: 700px)');
+const KLEIN = new URLSearchParams(location.search).has('klein'), BREIT = matchMedia('(min-width:700px) and (min-height:480px),(min-width:1000px)');
 const MAC = window.webkit?.messageHandlers?.tagein, sageMac = (was, mehr = {}) => MAC?.postMessage({ was, ...mehr });
 const sicher = (fn, sonst) => { try { return fn(); } catch { return sonst; } };
 const app = document.querySelector('.app'), wurzel = document.documentElement;
 wurzel.classList.toggle('klein', KLEIN); wurzel.classList.toggle('mac', !!MAC);
 
-const lager = await oeffneLager({ platte: idbPlatte(), notiz: sicher(() => localStorage, null), kanal: sicher(() => new BroadcastChannel('tagein'), null) });
+const lager = await oeffneLager({ platte: idbPlatte(), notiz: sicher(() => localStorage, null), kanal: sicher(() => new BroadcastChannel('tagein'), null) }).catch((e) => { wurzel.classList.add('bereit'); app.append(el('div.panne', {}, el('b', {}, 'Koyomi kommt gerade nicht an deine Texte.'), el('p', {}, 'Es ist nichts verloren. Meist hilft es, die Seite neu zu laden.'), el('button.still', { onclick: () => location.reload() }, 'Nochmal laden'))); throw e; });
 navigator.storage?.persist?.().catch(() => {});
 const taten = macheTaten(lager);
 let jetzt = heute(), ort = jetzt, vollSet = null, staende = new Map(), offenAuf = false;
@@ -45,25 +45,28 @@ const canvas = el('canvas.band'), eingabe = macheEingabe(), menueKnopf = knopf('
 const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), fuss = el('footer.fuss', {}, unt, canvas);
 app.append(nav, roller, fuss);
 if (KLEIN) { app.prepend(kopf, unt); }
-const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => zeige(t, { vomBand: true, sanft: wie !== 'zieht' }), beiLos: () => merkeWeg() });
-const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => jetzt, voll, hinweis, geheZu: (o) => zeige(o), neuDarin: (id) => { zeige(id); fokusTitel(); }, beiFokus, rueckgaengig });
+const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg() });
+const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => jetzt, voll, hinweis, geheZu: (o) => zeige(o), neuDarin: (id) => { zeige(id); fokusTitel(); }, beiFokus, rueckgaengig, nachOben: () => { if (!seite()) return false; fokusTitel(); return true; } });
 const tasten = editor.leiste(); app.append(tasten);
-const konto = macheKonto({ lager, beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
+/* Erst hören, was andere Geräte getan haben, dann aufräumen. */
+const nachHoeren = () => { lager.raeumeAuf(); setTimeout(() => { const n = taten.rette(); if (n) hinweis(`${n === 1 ? 'Eine Zeile lag' : `${n} Zeilen lagen`} auf einer gelöschten Seite. Jetzt unter Später.`, { name: 'Ansehen', tut: () => zeige(SPAETER) }, 12000); }, 15000); };
+const konto = macheKonto({ lager, beiGehoert: nachHoeren, beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
 
 /* ---------- Wo bin ich ---------- */
-function zeige(neu, { vomBand = false, sanft = true, still = false } = {}) {
+const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf jeder Seite war, und woher man kam
+function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false } = {}) {
   if (!istTag(neu) && neu !== SPAETER && !lebt(lager.seite(neu))) neu = jetzt;
   const anders = neu !== ort; schliesse('weg');
-  if (anders) { ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : baum().pfad(ort)); offenAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
+  if (anders) { gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck ? history.state?.von ?? null : still ? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : baum().pfad(ort)); offenAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
   faerbeRand(); zeichne(); zeichneRest();
-  if (anders) { roller.scrollTop = 0; if (sanft && !RUHIG.matches) inhalt.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); if (!vomBand && !still) merkeWeg(); }
+  if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !RUHIG.matches) inhalt.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); if (!vomBand && !still) merkeWeg(); }
 }
-function merkeWeg() { const h = ort === jetzt ? '#heute' : `#${ort}`; if (location.hash !== h) history.pushState(null, '', h); }
-addEventListener('popstate', () => zeige(ausHash()));
-const ausHash = () => { const h = decodeURIComponent(location.hash.slice(1)); return !h || h === 'heute' ? jetzt : h; };
+function merkeWeg() { const h = ort === jetzt ? '#heute' : `#${ort}`; if (location.hash !== h) { history.pushState({ von: gemerkt }, '', h); gemerkt = ort; } }
+addEventListener('popstate', () => zeige(ausHash(), { zurueck: true }));
+const ausHash = () => { const roh = location.hash.slice(1), h = sicher(() => decodeURIComponent(roh), ''); return !h || h === 'heute' ? jetzt : h; };
 const nacht = matchMedia('(prefers-color-scheme: dark)');
 function faerbeRand() { const f = istTag(ort) ? farbe(tagNr(ort)) : null, m = document.querySelector('meta[name=theme-color]'); m.content = nacht.matches ? (f ? `oklch(.215 ${(.034 * f.c).toFixed(4)} ${f.h.toFixed(1)})` : '#1c1d20') : f ? `oklch(${KLEIN ? .935 : .95} ${(.004 + (KLEIN ? .046 : .021) * f.c).toFixed(4)} ${f.h.toFixed(1)})` : '#fbfbfc'; }
 nacht.addEventListener('change', faerbeRand);
@@ -83,8 +86,9 @@ const baldRest = () => {
 };
 let kopfWie = '';
 /** Der Weg nach oben: zuerst der kürzeste, dann alle anderen Seiten, die hierher zeigen. */
-const wegOben = (id) => { const b = baum(), p = b.pfad(id), rest = b.eltern(id).filter((e) => !p.includes(e)); return [...p.map((x) => [x, name(x), 'pfad']), ...rest.map((x) => [x, name(x), 'auch'])]; };
-const zeichneWeg = (id) => { const w = wegOben(id); return el('nav.oben', { 'aria-label': 'Weg nach oben', hidden: !w.length }, ...w.flatMap(([x, t, art], i) => [i ? el('i', { html: art === 'pfad' ? zeichen('rechts') : '' }, art === 'auch' ? '·' : null) : null, el('button', { onclick: () => zeige(x) }, t)]).filter(Boolean)); };
+const wegOben = (id) => { const b = baum(), p = b.pfad(id), rest = b.alleEltern(id).filter((e) => !p.includes(e)); return [...p.map((x) => [x, name(x), 'pfad']), ...rest.map((x) => [x, name(x), 'auch'])]; };
+const vonHier = () => (herkunft && herkunft !== ort && (istTag(herkunft) || herkunft === SPAETER || lebt(lager.seite(herkunft))) ? herkunft : null);
+const zeichneWeg = (id) => { const w = wegOben(id), von = vonHier(), kam = von && !w.some(([x]) => x === von) ? von : null; return el('nav.oben', { 'aria-label': 'Weg nach oben', hidden: !w.length && !kam }, kam ? el('button.kam', { 'aria-label': `Zurück zu ${name(kam)}`, onclick: () => history.back() }, el('i', { html: zeichen('links') }), name(kam)) : null, ...w.flatMap(([x, t, art], i) => [i ? el('i', { html: art === 'pfad' ? zeichen('rechts') : '' }, art === 'auch' ? '·' : null) : null, el('button', { onclick: () => (x === von ? history.back() : zeige(x)) }, t)]).filter(Boolean)); };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
   zeichneKopf(); zeichneAuswahl(); zeichneOffen(); zeichneWeiter(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
@@ -94,15 +98,16 @@ function zeichneRest() {
 lager.beobachte((was) => {
   if (was.art === 'gesichert') { if (!lager.gesichert) hinweis('Der Speicher auf diesem Gerät nimmt gerade nichts an. Deine Änderungen sind noch hier, aber nicht sicher. Lass die App offen.', null, 20000); return; }
   vollSet = null; staende.clear(); baumDa = null;
+  if (was.doppelt) setTimeout(() => hinweis(`${was.doppelt === 1 ? 'Eine Zeile wurde' : `${was.doppelt} Zeilen wurden`} auf zwei Geräten zugleich geändert. Beide Fassungen stehen untereinander.`, null, 12000));
   if (!istTag(ort) && ort !== SPAETER && !lebt(lager.seite(ort))) { zeige(jetzt); return; }
   zeichne(); baldRest();
 });
 
 function untertitel() { const n = abstand(jetzt, ort), w = TAGE[wochentag(ort)]; return `${n === 1 ? 'Morgen, ' : n === -1 ? 'Gestern, ' : ''}${w}${jahrVon(ort) !== jahrVon(jetzt) ? `, ${jahrVon(ort)}` : ''}`; }
 function zeichneKopf() {
-  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), wegOben(s.id).map(([id, t]) => [id, t])]]); if (wie === kopfWie) return;
+  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), wegOben(s.id).map(([id, t]) => [id, t]), vonHier() && [herkunft, name(herkunft)]]]); if (wie === kopfWie) return;
   const gleicheSeite = s && kopf.dataset.ort === ort; kopfWie = wie; kopf.dataset.ort = ort;
-  if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (document.activeElement !== t) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); kopf.querySelector('.tagname').replaceWith(seitenZeile(s)); return; }
+  if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (t.value !== s.titel) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); kopf.querySelector('.tagname').replaceWith(seitenZeile(s)); return; }
   const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr);
   if (istTag(ort)) {
     const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, anderen Tag wählen`, onclick: () => zeigeKalender({ bei: datum, tag: ort, voll, waehle: (t) => zeige(t) }) }, datumText(ort));
@@ -111,7 +116,8 @@ function zeichneKopf() {
   else {
     const ta = el('textarea', { rows: 1, 'aria-label': 'Titel der Seite', placeholder: 'Titel', enterkeyhint: 'next', spellcheck: 'false' }), t = el('div.titel', { 'data-t': s.titel }, ta); ta.value = s.titel;
     ta.addEventListener('input', () => { if (ta.value.includes('\n')) ta.value = ta.value.replace(/\n/g, ' '); t.dataset.t = ta.value; lager.tue((x) => x.seite(ort, { titel: ta.value }), { buendel: `titel:${ort}` }); });
-    ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak') { e.preventDefault(); const erste = zeilen.firstElementChild?.dataset.id; if (erste) editor.fokussiere(erste, 0); } });
+    let hiess = s.titel; ta.addEventListener('focus', () => { hiess = lager.seite(s.id)?.titel ?? ''; }); ta.addEventListener('blur', () => { const n = lager.seite(s.id); if (lebt(n) && n.titel !== hiess) taten.benenneNach(s.id, hiess, n.titel); hiess = n?.titel ?? ''; }); // der neue Name zieht auch in den Texten nach, die hierher verweisen
+    ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); rueckgaengig(e.inputType === 'historyRedo'); return; } if (e.inputType === 'insertLineBreak') { e.preventDefault(); const erste = zeilen.firstElementChild?.dataset.id; if (erste) editor.fokussiere(erste, 0); } });
     ta.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); editor.fokussiere(zeilen.firstElementChild.dataset.id, 0); } if (e.key === 'Escape') ta.blur(); });
     const zk = el('button.seitenzeichen', { 'aria-label': 'Zeichen der Seite ändern', html: zeichen(bild(s)), onclick: () => zeichenWahl(zk) });
     kopf.replaceChildren(rechts, zeichneWeg(s.id), zk, el('h1', {}, t), seitenZeile(s));
@@ -127,15 +133,16 @@ function seitenZeile(s) {
 }
 /* Eine leere Seite bietet leise an, mit einer Vorlage zu beginnen. Wer losschreibt, sieht das Angebot nicht mehr. */
 function zeichneAuswahl() {
+  if (!KLEIN && !konto.an && istTag(ort) && !lager.zeilen().some((z) => z.text.trim()) && !seiten().length) { auswahl.hidden = false; auswahl.replaceChildren(el('p', {}, 'Schon Notizen auf einem anderen Gerät?'), el('div', {}, el('button', { onclick: () => oeffneBlatt('einstellungen') }, el('i', { html: zeichen('person') }), 'Anmelden'))); return; }
   const s = seite(), l = s && !s.vorlage && !lager.von(s.id).some((z) => z.text.trim() || z.art === 'seite' || z.art === 'strich') ? taten.vorlagen().filter((v) => v.fuer === 'seite') : []; auswahl.hidden = !l.length;
   auswahl.replaceChildren(...(l.length ? [el('p', {}, 'Oder mit Vorlage beginnen'), el('div', {}, ...l.map((v) => ohneFokus(el('button', { onclick: () => nimmVorlage(s.id, v) }, el('i', { html: zeichen(v.zeichen || ahne(v.titel)) }), v.titel))))] : []));
 }
 function nimmVorlage(id, v) {
   taten.fegeEnde(id); const r = taten.fuelleAus(id, v.id); if (!lager.seite(id).titel) fokusTitel(); else if (r && !GROB.matches) editor.fokussiere(r.id, r.pos);
-  hinweis(`Vorlage „${v.titel}“ eingesetzt`, zurueckTat, 4000);
+  const unter = v.unter && baum().alleEltern(id).find((e) => glatt(name(e)) === glatt(v.unter)); hinweis(unter ? `Vorlage eingesetzt. Die Seite steht unter „${name(unter)}“.` : `Vorlage „${v.titel}“ eingesetzt`, zurueckTat, 5000);
 }
 function zeichenWahl(bei) {
-  const s = seite(); zeigeMenue({ bei, titel: 'Zeichen', eintraege: SEITENZEICHEN.map((n) => ({ name: '', bild: n, an: false, tut: () => lager.tue((t) => t.seite(s.id, { zeichen: n })) })) });
+  const s = seite(); zeigeMenue({ bei, titel: 'Zeichen', eintraege: SEITENZEICHEN.map((n) => ({ name: '', titel: `Zeichen ${n}`, bild: n, an: false, tut: () => lager.tue((t) => t.seite(s.id, { zeichen: n })) })) });
   schwebendes().kasten.classList.add('raster');
 }
 function mehrMenue(bei) {
@@ -148,11 +155,12 @@ function mehrMenue(bei) {
     s?.vorlage && !taten.mitgebracht(s.id) && { name: s.vorlage === 'tag' ? 'Lieber für neue Seiten' : 'Lieber zum Einsetzen mit „/“', bild: 'blatt', tut: () => { taten.fuerTage(s.id); } },
     s && istMensch(s) && { name: 'Treffen eintragen', bild: 'person', tut: () => trageTreffenEin(s) },
     s && !s.vorlage && { name: 'Neue Seite darin', bild: 'plus', tut: () => { const n = taten.neueSeite(''); taten.ordneEin(n.id, s.id); zeige(n.id); fokusTitel(); } },
+    seiten().some((x) => x.id !== ort) && { name: 'Andere Seite verlinken …', bild: 'at', tut: () => { const schon = lager.von(ort).filter((z) => z.art === 'seite').map((z) => z.ziel), l = seiten().filter((x) => x.id !== ort && !schon.includes(x.id)); zeigeMenue({ bei, rechts: true, suche: true, titel: 'Welche Seite?', eintraege: l.length ? l.map((x) => ({ name: x.titel || 'Ohne Titel', bild: bild(x), tut: () => { taten.ordneEin(x.id, ort); zeilen.querySelector('.phantom')?.scrollIntoView({ block: 'nearest' }); hinweis(`„${x.titel || 'Ohne Titel'}“ steht jetzt hier`, zurueckTat); } })) : [{ name: 'Alle Seiten stehen schon hier', bild: 'fertig', tut: () => {} }] }); } },
     s && !s.vorlage && seiten().length > 1 && { name: 'Einordnen unter …', bild: 'rein', tut: () => { const b = baum(), schon = b.eltern(s.id), l = seiten().filter((x) => x.id !== s.id && !b.pfad(x.id).includes(s.id) && !schon.includes(x.id)); zeigeMenue({ bei, rechts: true, suche: true, titel: 'Einordnen unter', eintraege: l.map((x) => ({ name: x.titel || 'Ohne Titel', bild: bild(x), tut: () => { taten.ordneEin(s.id, x.id); hinweis(`Steht jetzt auch auf „${x.titel || 'Ohne Titel'}“`, zurueckTat); } })) }); } },
     s && !s.vorlage && l.some((z) => z.art === 'aufgabe' && z.fertig) && { name: 'Alle Haken entfernen', bild: 'aufgabe', tut: () => { taten.ohneHaken(s.id); hinweis('Alles wieder offen', zurueckTat); } },
     s && !s.vorlage && l.length > 1 && { name: 'Als Vorlage sichern', bild: 'blatt', tut: () => { const n = taten.alsVorlage(s.id); hinweis(`„${n.titel}“ ist jetzt auch eine Vorlage`, { name: 'Ansehen', tut: () => zeige(n.id) }); } },
     s && null, s?.vorlage && { name: taten.mitgebracht(s.id) ? 'Auf Anfang zurücksetzen' : 'Vorlage löschen', bild: taten.mitgebracht(s.id) ? 'zurueck' : 'korb', schlimm: !taten.mitgebracht(s.id), tut: () => { taten.loescheSeite(s.id); zeige(jetzt); oeffneBlatt('vorlagen'); hinweis(taten.mitgebracht(s.id) ? `„${s.titel}“ ist wieder wie am Anfang` : `Vorlage „${s.titel || 'Ohne Titel'}“ gelöscht`, zurueckTat); } },
-    s && !s.vorlage && { name: 'Seite löschen', bild: 'korb', schlimm: true, tut: () => { taten.loescheSeite(s.id); hinweis(`„${s.titel || 'Ohne Titel'}“ gelöscht`, zurueckTat); } },
+    s && !s.vorlage && { name: 'Seite löschen', bild: 'korb', schlimm: true, tut: () => { taten.loescheSeite(s.id); hinweis(`„${s.titel || 'Ohne Titel'}“ gelöscht`, { name: 'Rückgängig', tut: () => { rueckgaengig(); zeige(s.id); } }); } },
   ].filter((x) => x !== false && x !== 0 && x !== undefined);
   zeigeMenue({ bei, rechts: true, titel: 'Mehr', eintraege: s ? e : e.filter(Boolean) });
 }
@@ -180,7 +188,7 @@ const absatz = (z, tag) => el(`p.${z.art}${z.einzug > 0 ? `.e${Math.min(2, z.ein
 function zeichneErwaehnt() {
   const l = seite() ? erwaehnt(lager.zeilen(), ort).filter((x) => istTag(x.ort) || x.ort === SPAETER || lebt(lager.seite(x.ort))) : []; frueher.hidden = !l.length; wurzel.classList.toggle('mitrand', !!l.length); frueher.setAttribute('aria-label', 'Erwähnt');
   const titel = (o) => (istTag(o) ? `${datumText(o)}${jahrVon(o) === jahrVon(jetzt) ? '' : ` ${jahrVon(o)}`}` : name(o)), max = KLEIN ? 3 : 8;
-  frueher.replaceChildren(l.length ? el('p.rand', {}, 'Aus deinen Tagen') : '', ...l.slice(0, KLEIN ? 3 : 40).map((x) => el('section.jahr.tag', {}, el('button.zahl', { onclick: () => zeige(x.ort), title: GROB.matches ? null : istTag(x.ort) ? 'Diesen Tag öffnen' : 'Öffnen' }, titel(x.ort)), ...x.zeilen.slice(0, max).map((z) => absatz(z, istTag(x.ort) ? x.ort : undefined)), x.zeilen.length > max ? el('button.still.leise', { onclick: () => zeige(x.ort) }, `${x.zeilen.length - max} weitere`) : null)));
+  frueher.replaceChildren(l.length ? el('p.rand', {}, l.every((x) => istTag(x.ort)) ? 'Aus deinen Tagen' : 'Hier erwähnt') : '', ...l.slice(0, KLEIN ? 3 : 40).map((x) => el('section.jahr.tag', {}, el('button.zahl', { onclick: () => zeige(x.ort), title: GROB.matches ? null : istTag(x.ort) ? 'Diesen Tag öffnen' : 'Öffnen' }, titel(x.ort)), ...x.zeilen.slice(0, max).map((z) => absatz(z, istTag(x.ort) ? x.ort : undefined)), x.zeilen.length > max ? el('button.still.leise', { onclick: () => zeige(x.ort) }, `${x.zeilen.length - max} weitere`) : null)));
 }
 /* Auf heute steht daneben, was in den nächsten Tagen kommt. */
 let bald = false;
@@ -211,39 +219,46 @@ function neueSeite() { schliesseBlatt(); const s = taten.neueSeite(''); zeige(s.
 /* ---------- Eingabefeld ---------- */
 function macheEingabe() {
   const ta = el('textarea', { rows: 1, placeholder: 'Aufschreiben …', 'aria-label': 'Aufschreiben', enterkeyhint: 'send', autocapitalize: 'sentences' }), tx = el('div.tx', {}, ta), marken = el('span.marken'), plusKnopf = el('button.plus', { 'aria-label': 'Hinzufügen', html: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg>' });
-  const kasten = el('div.eing', {}, tx, marken, plusKnopf); let ziel = null, ohneTag = false, menue = null, gelesen = { text: '', tag: null };
+  const kasten = el('div.eing', {}, tx, marken, plusKnopf); const LAGE = `tagein-entwurf${KLEIN ? '-klein' : ''}`; let ziel = null, zu = [], ohneTag = false, menue = null, gelesen = { text: '', tag: null }, abbruch = -1;
+  sicher(() => { const e = JSON.parse(localStorage.getItem(LAGE)); if (e?.t) { ta.value = e.t; ziel = e.ziel && lebt(lager.seite(e.ziel)) ? e.ziel : null; zu = (e.zu || []).filter((x) => lebt(lager.seite(x))); } });
   ohneFokus(plusKnopf);
   function lies() {
     const t = ta.value; tx.dataset.t = t; if (!t) ohneTag = false; kasten.classList.toggle('hat', !!t.trim());
+    sicher(() => (t.trim() ? localStorage.setItem(LAGE, JSON.stringify({ t, ziel, zu })) : localStorage.removeItem(LAGE))); // halb Geschriebenes übersteht einen Neustart
     gelesen = ohneTag || t.includes('\n') ? { text: t.trim(), tag: null } : leseEingabe(t, jetzt);
-    marken.replaceChildren(...[ziel && [lager.seite(ziel)?.titel || 'Seite', () => { ziel = null; }], gelesen.tag && [naehe(gelesen.tag, jetzt), () => { ohneTag = true; }]].filter(Boolean).map(([n, weg]) => ohneFokus(el('button.marke', { 'aria-label': `${n} entfernen`, onclick: () => { weg(); lies(); } }, n, el('i', { html: zeichen('weg') })))));
-    const m = t.slice(0, ta.selectionStart).match(/(?:^|\s)@([^@\n]{0,24})$/), l = m ? seiten().filter((s) => glatt(s.titel).includes(glatt(m[1]))) : [];
-    if (!l.length) { if (menue) { menue = null; schliesse('leer'); } return; }
-    const eintraege = l.slice(0, 7).map((s) => ({ name: s.titel || 'Ohne Titel', bild: bild(s), tut: () => { menue = null; ziel = s.id; const i = ta.selectionStart - m[1].length - 1; ta.value = (ta.value.slice(0, i) + ta.value.slice(ta.selectionStart)).replace(/\s+$/, ' ').replace(/^\s+/, ''); lies(); ta.focus({ preventScroll: true }); } }));
-    if (menue) menue.fuelle(eintraege); else menue = zeigeMenue({ bei: kasten, eintraege, fremd: true, titel: 'Seite', zu: () => { menue = null; } });
+    marken.replaceChildren(...[ziel && [`Auf „${lager.seite(ziel)?.titel || 'Seite'}“`, () => { ziel = null; }], gelesen.tag && [naehe(gelesen.tag, jetzt), () => { ohneTag = true; }]].filter(Boolean).map(([n, weg]) => ohneFokus(el('button.marke', { 'aria-label': `${n} entfernen`, onclick: () => { weg(); lies(); } }, n, el('i', { html: zeichen('weg') })))));
+    const m = t.slice(0, ta.selectionStart).match(/(?:^|\s)@([^@\n]{0,34})$/), frage = m ? glatt(m[1].trim()) : '', i = m ? ta.selectionStart - m[1].length - 1 : -1, l = m && abbruch !== i ? seiten().filter((s) => s.titel && glatt(s.titel).includes(frage)).sort((a, b) => glatt(b.titel).startsWith(frage) - glatt(a.titel).startsWith(frage)) : []; if (!m) abbruch = -1;
+    const roh = m?.[1].trim(), neu = roh && abbruch !== i && !l.some((s) => glatt(s.titel) === frage) && roh.split(/\s+/).length < 6;
+    const leer = m && !roh && abbruch !== i && !l.length; if (!l.length && !neu && !leer) { if (menue) { menue = null; schliesse('leer'); } return; }
+    const nimm = (hole, drauf) => () => { menue = null; const s = hole(), a = ta.value.slice(0, i), b = ta.value.slice(i + 1 + m[1].length); if (drauf) ziel = s.id; else zu = [...new Set([...zu, s.id])]; const mitte = drauf ? '' : s.titel; ta.value = drauf ? (a + b).replace(/\s+$/, ' ').replace(/^\s+/, '') : a + mitte + b; const p = drauf ? ta.value.length : i + mitte.length; ta.focus({ preventScroll: true }); ta.setSelectionRange(p, p); lies(); };
+    const eintraege = leer ? [{ name: 'Namen der Seite tippen', bild: 'plus', leise: true, tut: () => { menue = null; } }] : [...l.slice(0, 5).map((s) => ({ name: s.titel, bild: bild(s), tut: nimm(() => s) })), neu && { name: `Neue Seite „${roh}“`, bild: 'plus', leise: /\s/.test(m[1]), tut: nimm(() => taten.seiteNamens(roh)) }, ...(l.length && frage ? [null, { name: `Auf „${l[0].titel}“ legen`, bild: 'rechts', tut: nimm(() => l[0], true) }] : [])].filter((x) => x !== false && x !== '' && x !== undefined);
+    if (menue) menue.fuelle(eintraege); else menue = zeigeMenue({ bei: kasten, eintraege, fremd: true, titel: 'Seite verlinken', zu: (w) => { menue = null; if (w === 'esc' || w === 'daneben') abbruch = i; } });
   }
   function ab() {
     const roh = ta.value; if (!roh.trim()) { ta.focus({ preventScroll: true }); return; }
-    const wo = ziel || ort, viele = roh.split('\n').filter((x) => x.trim()), neue = (viele.length > 1 ? viele.map((text) => ({ text, tag: null })) : [gelesen]).map((x) => taten.lege({ text: x.text, tag: x.tag, ort: wo })).filter(Boolean);
-    ta.value = ''; ziel = null; ohneTag = false; lies(); const z = neue.at(-1); if (!z) return;
+    const wo = ziel || ort, viele = roh.split('\n').filter((x) => x.trim()), neue = (viele.length > 1 ? viele.map((text) => ({ text, tag: null })) : [gelesen]).map((x) => taten.lege({ text: x.text, tag: x.tag, ort: wo, zu: zu.filter((s) => lebt(lager.seite(s)) && glatt(x.text).includes(glatt(lager.seite(s).titel))) })).filter(Boolean);
+    ta.value = ''; ziel = null; zu = []; ohneTag = false; lies(); const z = neue.at(-1); if (!z) return;
     const da = z.ort === ort || z.tag === ort;
     if (da) { const e = zeilen.querySelector(`[data-id="${z.id}"]`); e?.classList.add('neu'); setTimeout(() => e?.classList.remove('neu'), 600); e?.scrollIntoView({ block: 'nearest', behavior: RUHIG.matches ? 'auto' : 'smooth' }); }
     const wohin = z.ort !== wo && istTag(z.ort) ? z.ort : z.tag; if (!da || (wohin && wohin !== ort)) hinweis(`Liegt auf ${wohin ? `${/^(Heute|Morgen|Gestern)/.test(naehe(wohin, jetzt)) ? naehe(wohin, jetzt).toLowerCase() : naehe(wohin, jetzt)}${istTag(z.ort) ? '' : ` und „${name(z.ort)}“`}` : `„${name(z.ort)}“`}`, { name: 'Ansehen', tut: () => zeige(da ? wohin : z.ort) }, 4000);
   }
   ta.addEventListener('input', lies); plusKnopf.addEventListener('click', ab);
-  ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); if (menue) menue.waehle(); else ab(); } });
-  ta.addEventListener('keydown', (e) => { if (e.isComposing || menue?.taste(e)) return; if (e.key === 'Escape') { if (KLEIN && !ta.value) return; e.stopPropagation(); if (ta.value) { ta.value = ''; ziel = null; lies(); } else ta.blur(); } if (e.key === 'ArrowDown' && KLEIN) { const x = zeilen.firstElementChild; if (x) { e.preventDefault(); editor.fokussiere(x.dataset.id, 0); } } });
+  ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); if (menue?.gewaehlt) menue.waehle(); else { if (menue) { menue = null; schliesse('leer'); } ab(); } } });
+  ta.addEventListener('keydown', (e) => { if (e.isComposing || menue?.taste(e)) return; if (e.key === 'Escape') { if (KLEIN && !ta.value) return; e.stopPropagation(); if (ta.value) { ta.value = ''; ziel = null; zu = []; lies(); } else ta.blur(); } if (e.key === 'ArrowDown' && KLEIN) { const x = zeilen.firstElementChild; if (x) { e.preventDefault(); editor.fokussiere(x.dataset.id, 0); } } });
   ta.addEventListener('focus', () => { app.classList.add('schreibt'); passeAn(); }); ta.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ta) { app.classList.remove('schreibt'); passeAn(); } }, 60));
-  return { kasten, fokus: () => ta.focus({ preventScroll: true }), platz: () => { ta.placeholder = istTag(ort) || KLEIN ? 'Aufschreiben …' : `Auf „${name(ort).slice(0, 18)}${name(ort).length > 18 ? '…' : ''}“ …`; } };
+  if (ta.value) queueMicrotask(lies);
+  return { kasten, fokus: () => ta.focus({ preventScroll: true }), platz: () => { ta.placeholder = istTag(ort) || KLEIN ? 'Aufschreiben …' : `Auf „${name(ort).slice(0, 15).trim()}${name(ort).length > 15 ? '…' : ''}“`; } };
 }
 
 /* ---------- Seiten, Suche, Einstellungen: ein Blatt ---------- */
 let blatt = null;
-function schliesseBlatt() { if (!blatt) return; const b = blatt; blatt = null; b.schleier.classList.add('geht'); if (b.schleier.contains(document.activeElement)) document.activeElement.blur(); setTimeout(() => b.schleier.remove(), RUHIG.matches ? 0 : 200); if (!GROB.matches) b.davor?.focus?.({ preventScroll: true }); }
+function schliesseBlatt() { if (!blatt) return; const b = blatt; blatt = null; hinten(false); b.schleier.classList.add('geht'); if (b.schleier.contains(document.activeElement)) document.activeElement.blur(); setTimeout(() => b.schleier.remove(), RUHIG.matches ? 0 : 200); if (!GROB.matches) b.davor?.focus?.({ preventScroll: true }); }
+/** Was hinter dem Blatt liegt, ist so lange nicht erreichbar. */
+function hinten(zu) { for (const e of app.children) if (!e.matches('.schleier, .hinweis')) e.inert = zu; }
 function oeffneBlatt(sicht = 'suche') {
-  if (blatt) { blatt.sicht = sicht; blatt.zeichne(); return; } schliesse('weg');
+  if (blatt) { blatt.sicht = sicht; blatt.zeichne(); return; } schliesse('weg'); document.querySelector('.hinweis')?.remove();
   const feld = el('input', { type: 'text', placeholder: GROB.matches ? 'Suchen' : 'Suchen oder aufschreiben', 'aria-label': 'Suchen', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }), suchzeile = el('label.suchfeld', {}, el('i', { html: zeichen('suche') }), feld), koerper = el('div.koerper');
-  const b = el('div.blatt', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Seiten und Suche' }, el('div.zug'), suchzeile, koerper), schleier = el('div.schleier', { onpointerdown: (e) => { if (e.target === schleier) { e.preventDefault(); schliesseBlatt(); } } }, b); let an = 0, reihen = [];
+  const b = el('div.blatt', { tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Seiten und Suche' }, el('div.zug'), suchzeile, koerper), schleier = el('div.schleier', { onpointerdown: (e) => { if (e.target === schleier) { e.preventDefault(); schliesseBlatt(); } } }, b); let an = 0, reihen = [];
   const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: '-1', onpointermove: () => { if (!GROB.matches && an !== i) markiere(i); } }, el('i', { html: zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null); reihen.push(e); return e; };
   const markiere = (i) => { an = i; reihen.forEach((r, n) => r.classList.toggle('an', n === i && !GROB.matches)); if (!GROB.matches) reihen[i]?.scrollIntoView({ block: 'nearest' }); };
   const geh = (o, id) => () => { schliesseBlatt(); zeige(o); if (id) { const e = zeilen.querySelector(`[data-id="${id}"]`); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('neu'); setTimeout(() => e.classList.remove('neu'), 900); } } };
@@ -267,7 +282,7 @@ function oeffneBlatt(sicht = 'suche') {
   function zeichneEinstellungen() {
     reihen = []; const iphone = GROB.matches && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !MAC;
     const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { const n = lager.spieleEin(JSON.parse(await datei.files[0].text())); hinweis(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} zurückgeholt` : 'Alles war schon da'); } catch (e) { hinweis(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); } } });
-    koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), iphone ? el('div.kasten', {}, el('b', {}, 'Auf den Home-Bildschirm'), el('p', {}, 'In Safari auf Teilen tippen, dann auf „Zum Home-Bildschirm“. So bekommt Koyomi ein eigenes Symbol und dein Text bleibt dauerhaft gespeichert.')) : null, konto.kasten(), reihe('blatt', 'Vorlagen', '', () => { blatt.sicht = 'vorlagen'; blatt.zeichne(); }), el('h3', {}, 'Sichern'),
+    koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), iphone ? el('div.kasten', {}, el('b', {}, 'Auf den Home-Bildschirm'), el('p', {}, 'In Safari auf Teilen tippen, dann auf „Zum Home-Bildschirm“. So bekommt Koyomi ein eigenes Symbol. ', konto.an ? 'Dort einmal anmelden, dann ist alles da.' : 'Das iPhone trennt beide Speicher: Melde dich vorher hier an oder sichere deine Texte, sonst fängt die App dort leer an.')) : null, konto.kasten(), reihe('blatt', 'Vorlagen', '', () => { blatt.sicht = 'vorlagen'; blatt.zeichne(); }), el('h3', {}, 'Sichern'),
       reihe('blatt', 'Alles als Text', '', () => gib(`Koyomi ${jetzt}.md`, allesAlsText(lager.zeilen(), lager.seiten()), 'text/markdown')), reihe('kalender', 'Sicherung speichern', '', () => gib(`Koyomi-Sicherung ${jetzt}.json`, JSON.stringify(lager.sicherung()), 'application/json')), reihe('zurueck', 'Sicherung zurückspielen', '', () => datei.click()), datei, el('hr'),
       reihe('korb', 'Papierkorb', '', () => { blatt.sicht = 'papierkorb'; blatt.zeichne(); }), GROB.matches ? null : reihe('schraeg', 'Tasten', '', () => { blatt.sicht = 'tasten'; blatt.zeichne(); })].filter(Boolean));
   }
@@ -277,21 +292,21 @@ function oeffneBlatt(sicht = 'suche') {
     koerper.replaceChildren(zurueck('Vorlagen', 'einstellungen'), el('p.nichts', {}, 'Tippe eine an, um sie zu ändern. Was schon geschrieben ist, bleibt, wie es ist.'), ...gruppe('Für neue Seiten', 'seite'), ...gruppe('Zum Einsetzen mit „/“', 'tag'), el('hr'), reihe('plus', 'Neue Vorlage', '', () => { const n = taten.neueVorlage(); schliesseBlatt(); zeige(n.id); fokusTitel(); }, '.leise'));
   }
   function zeichneKorb() {
-    reihen = []; const k = lager.papierkorb(), aufSeite = new Set(k.seiten.map((s) => `${s.id}:${s.geloescht}`)), einzeln = k.zeilen.filter((z) => !aufSeite.has(`${z.ort}:${z.geloescht}`)).slice(0, 100);
+    reihen = []; const k = lager.papierkorb(), aufSeite = new Set(k.seiten.map((s) => `${s.id}:${s.geloescht}`)), einzeln = k.zeilen.filter((z) => !aufSeite.has(`${z.ort}:${z.geloescht}`) && !(z.art === 'seite' && aufSeite.has(`${z.ziel}:${z.geloescht}`))).slice(0, 100);
     const r = (zn, titel, tut) => el('div.reihe.korb', {}, el('i', { html: zeichen(zn) }), el('span.n', {}, titel), el('button.still', { onclick: () => { tut(); zeichneKorb(); } }, 'Zurückholen'));
     koerper.replaceChildren(zurueck('Papierkorb', 'einstellungen'), el('p.nichts', {}, k.seiten.length + einzeln.length ? 'Gelöschtes bleibt hier 30 Tage.' : 'Leer. Gelöschtes bleibt hier 30 Tage.'), ...k.seiten.map((s) => r(bild(s), s.titel || 'Ohne Titel', () => taten.holeSeite(s.id))), ...einzeln.map((z) => r(z.art === 'aufgabe' ? 'heute' : z.art === 'seite' ? 'offen' : 'menue', z.art === 'seite' ? `Verweis auf „${z.text}“` : z.text, () => taten.holeZeile(z.id))));
   }
   function zeichneTasten() {
     reihen = []; const mac = /Mac/.test(navigator.platform), c = mac ? '⌘' : 'Strg ', a = mac ? '⌥' : 'Alt ', s = mac ? '⇧' : 'Umschalt ';
-    koerper.replaceChildren(zurueck('Tasten', 'einstellungen'), el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)])));
+    koerper.replaceChildren(zurueck('Tasten', 'einstellungen'), el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)])));
   }
-  blatt = { sicht, schleier, davor: document.activeElement, zeichne() { suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, tasten: zeichneTasten })[this.sicht](); koerper.scrollTop = 0; } };
+  blatt = { sicht, schleier, davor: document.activeElement, zeichne() { suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, tasten: zeichneTasten })[this.sicht](); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
   feld.addEventListener('input', zeichneSuche);
-  schleier.addEventListener('keydown', (e) => { if (!blatt) return; if (e.key === 'Escape') { e.stopPropagation(); if (feld.value && blatt.sicht === 'suche') { feld.value = ''; zeichneSuche(); } else schliesseBlatt(); } else if (e.isComposing || blatt.sicht !== 'suche') return; else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markiere((an + (e.key === 'ArrowDown' ? 1 : -1) + reihen.length) % reihen.length); } else if (e.key === 'Enter') { e.preventDefault(); reihen[an]?.click(); } });
+  schleier.addEventListener('keydown', (e) => { if (!blatt) return; if (e.key === 'Escape') { e.stopPropagation(); if (feld.value && blatt.sicht === 'suche') { feld.value = ''; zeichneSuche(); } else schliesseBlatt(); } else if (e.isComposing || (blatt.sicht !== 'suche' && e.target.matches('input, button'))) return; else if (!reihen.length) return; else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markiere((an + (e.key === 'ArrowDown' ? 1 : -1) + reihen.length) % reihen.length); } else if (e.key === 'Enter') { e.preventDefault(); reihen[an]?.click(); } });
   const zug = b.firstChild; let y0 = null; b.addEventListener('touchstart', (e) => { y0 = zug.contains(e.target) || (koerper.scrollTop <= 0 && !e.target.closest('input')) ? e.touches[0].clientY : null; }, { passive: true });
   b.addEventListener('touchmove', (e) => { if (y0 == null) return; const um = e.touches[0].clientY - y0; if (um < 0 && koerper.scrollHeight > koerper.clientHeight) { y0 = null; b.style.transform = ''; return; } if (um > 0) { e.preventDefault(); b.style.transform = `translateY(${um}px)`; b.style.transition = 'none'; } }, { passive: false });
   b.addEventListener('touchend', (e) => { if (y0 == null) return; const um = e.changedTouches[0].clientY - y0; y0 = null; b.style.transition = ''; if (um > 90) schliesseBlatt(); else b.style.transform = ''; });
-  app.append(schleier); blatt.zeichne(); if (sicht === 'suche' && !GROB.matches) feld.focus({ preventScroll: true });
+  app.append(schleier); hinten(true); blatt.zeichne(); if (sicht === 'suche' && !GROB.matches) feld.focus({ preventScroll: true });
 }
 async function gib(name, inhalt, typ) {
   if (MAC) { sageMac('datei', { name, inhalt }); return; }
@@ -304,7 +319,8 @@ async function gib(name, inhalt, typ) {
 function rueckgaengig(vor = false) {
   const f = vor === true ? lager.vor() : lager.zurueck(); if (!f) { hinweis(vor === true ? 'Nichts zu wiederholen' : 'Nichts mehr rückgängig zu machen', null, 2500); return; }
   const z = f.id && lager.zeile(f.id), da = lebt(z) && zeilen.querySelector(`[data-id="${f.id}"]`);
-  if (da && (editor.aktiv || !GROB.matches) && !document.activeElement?.closest?.('.eing')) editor.fokussiere(f.id, f.pos);
+  if (da && (editor.aktiv || !GROB.matches) && !document.activeElement?.closest?.('.eing, .kopf .titel')) editor.fokussiere(f.id, f.pos);
+  else if (!da && lebt(z) && z.ort !== ort && z.tag !== ort) hinweis(`Geändert auf „${name(z.ort)}“`, { name: 'Ansehen', tut: () => zeige(z.ort) }, 4000);
 }
 addEventListener('keydown', (e) => {
   if (e.isComposing) return; const t = e.target, imFeld = t.matches?.('input, .eing textarea'), k = e.key.toLowerCase();
@@ -312,21 +328,24 @@ addEventListener('keydown', (e) => {
   if (befehl(e) && (k === 'k' || k === 'f') && !e.shiftKey) { e.preventDefault(); if (blatt) schliesseBlatt(); else oeffneBlatt(); return; }
   if (befehl(e) && k === 'j') { e.preventDefault(); schliesseBlatt(); zeige(jetzt); return; }
   if (blatt || schwebendes()) return;
-  if (e.altKey && !befehl(e) && !e.ctrlKey && istTag(ort) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !t.value) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1)); return; }
+  if (e.altKey && !befehl(e) && !e.ctrlKey && istTag(ort) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !t.value && !e.defaultPrevented) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1)); return; }
   if (e.key === 'Escape' && KLEIN) { sageMac('zu'); return; }
   if (t === document.body || t === roller) { if (e.key === 'ArrowLeft' && istTag(ort)) zeige(plus(ort, -1)); else if (e.key === 'ArrowRight' && istTag(ort)) zeige(plus(ort, 1)); else if (e.key === 'Enter' || (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== ' ')) { if (KLEIN) eingabe.fokus(); else editor.fokusEnde(); if (e.key === 'Enter') e.preventDefault(); } }
 });
-roller.addEventListener('click', (e) => { if (e.target === roller || e.target === inhalt || e.target.matches('.blattseite, .zeilen')) { if (!GROB.matches || !document.activeElement?.closest?.('.z')) editor.fokusEnde(); else document.activeElement.blur(); } });
+let gedruecktIn = null; addEventListener('pointerdown', (e) => { gedruecktIn = e.target; }, true);
+roller.addEventListener('click', (e) => { if (gedruecktIn?.tagName === 'TEXTAREA') return; if (e.target === roller || e.target === inhalt || e.target.matches('.blattseite, .zeilen')) { if (!GROB.matches || !document.activeElement?.closest?.('.z')) editor.fokusEnde(); else document.activeElement.blur(); } });
 function beiFokus(id) { const an = !!id && GROB.matches; if (app.classList.contains('tippt') === an) return; app.classList.toggle('tippt', an); passeAn(); }
 
 /* Tastatur auf dem iPhone: Die App füllt genau den sichtbaren Rest. */
-const vv = window.visualViewport;
+const vv = window.visualViewport, volle = new Map(); // volle Höhe je Breite, ohne Tastatur gemessen: Das iPhone verkleinert manchmal auch innerHeight
 function passeAn() {
-  const hoch = vv && GROB.matches && window.innerHeight - vv.height > 120; app.classList.toggle('tastatur', !!hoch);
+  const schreibt = vv && GROB.matches && !!document.activeElement?.matches?.('textarea,input'); if (!schreibt) volle.set(innerWidth, Math.max(volle.get(innerWidth) || 0, innerHeight));
+  const hoch = schreibt && Math.max(volle.get(innerWidth) || 0, innerHeight) - vv.height > 40; app.classList.toggle('tastatur', !!hoch);
   app.style.height = hoch ? `${vv.height}px` : ''; app.style.transform = hoch && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
-  if (hoch && editor.aktiv) { const e = document.activeElement; requestAnimationFrame(() => { const r = e.getBoundingClientRect(), a = roller.getBoundingClientRect(); if (r.bottom > a.bottom - 64) roller.scrollTop += r.bottom - a.bottom + 64; }); }
+  if (hoch && editor.aktiv) { const e = document.activeElement; requestAnimationFrame(() => { const r = e.getBoundingClientRect(), a = roller.getBoundingClientRect(), luft = Math.min(64, a.height * .15); if (r.bottom > a.bottom - luft) roller.scrollTop += r.bottom - a.bottom + luft; }); }
+  else if (hoch && document.activeElement.closest('.kopf')) requestAnimationFrame(() => document.activeElement?.closest('.titel')?.scrollIntoView({ block: 'nearest' }));
 }
-vv?.addEventListener('resize', passeAn); vv?.addEventListener('scroll', passeAn);
+passeAn(); vv?.addEventListener('resize', passeAn); vv?.addEventListener('scroll', passeAn);
 document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { app.style.height = ''; app.style.transform = ''; app.classList.remove('tastatur', 'tippt', 'schreibt'); scrollTo(0, 0); } }, 80));
 
 /* Seitlich wischen: ein Tag weiter oder zurück. Das Band läuft mit. */
@@ -338,9 +357,10 @@ roller.addEventListener('touchend', wischEnde); roller.addEventListener('touchca
 
 /* ---------- Zeit, Größe, Start ---------- */
 function forme() { if (KLEIN) band.form('ring', 28, 34); else if (BREIT.matches) band.form('jahr', 34, 38); else band.form('ring', 40, 44); }
-BREIT.addEventListener('change', () => { forme(); zeichneRest(); });
+let warBreit = BREIT.matches; const pruefeBreite = () => { if (warBreit === BREIT.matches) return; warBreit = BREIT.matches; forme(); zeichneRest(); };
+BREIT.addEventListener('change', pruefeBreite); addEventListener('resize', pruefeBreite); // die App vom Home-Bildschirm meldet das Drehen nicht immer über die Abfrage
 let weg = 0;
-function pruefeTag() { const h = heute(); if (h === jetzt) return; const war = ort === jetzt; jetzt = h; vollSet = null; staende.clear(); if (war) zeige(h); else { zeichne(); kopfWie = ''; zeichneRest(); } sichereTaeglich(); }
+function pruefeTag() { const h = heute(); if (h === jetzt) return; const war = ort === jetzt; if (war && editor.aktiv && performance.now() - getippt < 12e4) return; /* um Mitternacht nicht aus dem Satz reißen */ jetzt = h; vollSet = null; staende.clear(); if (war) zeige(h); else { zeichne(); kopfWie = ''; zeichneRest(); } sichereTaeglich(); }
 setInterval(pruefeTag, 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { weg = Date.now(); return; } pruefeTag(); if (weg && Date.now() - weg > 4 * 36e5) zeige(jetzt); band.neu(); });
 addEventListener('focus', pruefeTag);
@@ -350,7 +370,7 @@ const imFeld = () => document.activeElement?.matches?.('input, .eing textarea');
 /** Für die Mac-App. */
 window.tagein = { spieleEin: async (text) => { const n = lager.spieleEin(JSON.parse(text)); await lager.gespeichert(); sichereTaeglich(true); return n; }, heute: () => zeige(jetzt), zeige, fokus: () => (KLEIN ? eingabe.fokus() : editor.fokusEnde()), neueSeite, suche: () => oeffneBlatt(), einstellungen: () => oeffneBlatt('einstellungen'), pruefe: () => pruefeTag(), zurueck: () => (imFeld() ? document.execCommand('undo') : rueckgaengig()), vor: () => (imFeld() ? document.execCommand('redo') : rueckgaengig(true)), auf: () => { pruefeTag(); if (ort !== jetzt && Date.now() - weg > 6e5) zeige(jetzt); if (KLEIN) eingabe.fokus(); }, zu: () => { weg = Date.now(); schliesse('weg'); schliesseBlatt(); } };
 
-forme(); lager.raeumeAuf(); zeige(KLEIN ? jetzt : ausHash(), { still: true, sanft: false }); wurzel.classList.add('bereit');
+forme(); if (!konto.an) nachHoeren(); zeige(KLEIN ? jetzt : ausHash(), { still: true, sanft: false }); wurzel.classList.add('bereit');
 if (KLEIN) eingabe.fokus();
 sichereTaeglich(); konto.starte();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

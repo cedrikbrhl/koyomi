@@ -4,17 +4,21 @@ import { starteAbgleich } from './abgleich.js';
 import { el } from './teile.js';
 
 const MARKE = 'tagein-marke', AN = 'tagein-konto';
-export function macheKonto({ lager, beiStatus }) {
+export function macheKonto({ lager, beiStatus, beiGehoert = () => {} }) {
   let leitung = null, abgleich = null, status = '', nutzer = null, fehler = '', arbeitet = false;
   const sage = (s) => { status = s; beiStatus(); };
   async function verbinde() { leitung ??= (await import('./verbindung.js')).oeffneVerbindung(VERBINDUNG); return leitung; }
   function los(n) {
     nutzer = n; abgleich?.beende(); abgleich = null; if (!n) { sage(''); return; }
     const schluessel = `${MARKE}-${n.uid}`; localStorage.setItem(AN, '1');
+    if (!lager.zeilen().length && !lager.seiten().length) localStorage.removeItem(schluessel); // Hat das Gerät seine Datenbank verloren, holt es alles neu
     if (!localStorage.getItem(schluessel)) lager.allesNeuSenden();
-    abgleich = starteAbgleich({ lager, tor: leitung.tor(n.uid), marke: JSON.parse(localStorage.getItem(schluessel) || 'null'), merkeMarke: (m) => localStorage.setItem(schluessel, JSON.stringify(m)), beiStatus: sage });
+    abgleich = starteAbgleich({ lager, beiGehoert, tor: leitung.tor(n.uid), marke: JSON.parse(localStorage.getItem(schluessel) || 'null'), merkeMarke: (m) => localStorage.setItem(schluessel, JSON.stringify(m)), beiStatus: sage });
   }
+  // iOS hält die App kurz nach dem Verlassen an: Was noch wartet, geht deshalb sofort raus.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) abgleich?.sende(); else abgleich?.wecke(); }); addEventListener('pagehide', () => abgleich?.sende()); addEventListener('online', () => abgleich?.wecke());
   return {
+    get an() { return !!(VERBINDUNG && localStorage.getItem(AN)); },
     async starte() { if (VERBINDUNG && localStorage.getItem(AN)) { try { (await verbinde()).beiAnmeldung(los); } catch { sage('stockt'); } } },
     kasten() {
       if (!VERBINDUNG) return el('div.kasten', {}, el('b', {}, 'Nur auf diesem Gerät'), el('p', {}, 'Deine Texte liegen hier und nirgends sonst. Der Abgleich zwischen iPhone und Mac ist vorbereitet, aber noch nicht eingeschaltet.'));

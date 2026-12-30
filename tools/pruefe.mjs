@@ -2,9 +2,9 @@
 import { beispiel, chrome, warte } from './chrome.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 let fehler = 0; const blatt = new AsyncLocalStorage(), sage = (...x) => (blatt.getStore() || console).log(...x), ok = (t, w, mehr = '') => { if (!w) fehler++; sage(`${w ? 'ok    ' : 'FEHLER'} ${t}${w ? '' : `  → ${typeof mehr === 'string' ? mehr : JSON.stringify(mehr)}`}`); }, gl = (t, a, b) => ok(t, JSON.stringify(a) === JSON.stringify(b), `ist ${JSON.stringify(a)}, soll ${JSON.stringify(b)}`);
-const D = { breite: 1100, hoehe: 720, heute: '2026-12-30' }, U = 'http://127.0.0.1:4173/', nur = process.argv[2];
+const D = { breite: 1100, hoehe: 720, heute: '2026-12-30' }, U = 'http://127.0.0.1:4173/', nur = process.argv[2] === 'teil' ? null : process.argv[2], teil = process.argv[2] === 'teil' ? process.argv[3].split('/').map(Number) : null; let nummer = 0;
 // Jeder Abschnitt hat sein eigenes Chrome; vier laufen gleichzeitig, die Ausgabe bleibt je Abschnitt zusammen.
-const schlange = [], lauf = (name, opt, fn) => { if (!nur || name.includes(nur)) schlange.push(async () => { const zeilen = [`\n${name}`]; await blatt.run({ log: (...x) => zeilen.push(x.map((y) => (typeof y === 'string' ? y : JSON.stringify(y))).join(' ')) }, () => einer(name, opt, fn)); console.log(zeilen.join('\n')); }); };
+const schlange = [], lauf = (name, opt, fn) => { if (teil ? nummer++ % teil[1] === teil[0] - 1 : !nur || name.includes(nur)) schlange.push(async () => { const ab = Date.now(), zeilen = [`\n${name}`]; await blatt.run({ log: (...x) => zeilen.push(x.map((y) => (typeof y === 'string' ? y : JSON.stringify(y))).join(' ')) }, () => einer(name, opt, fn)); zeilen[0] += `  (${((Date.now() - ab) / 1000).toFixed(1)} s)`; console.log(zeilen.join('\n')); }); };
 const einer = async (name, opt, fn) => { const c = await chrome({ heute: '2026-12-30', ...opt }); try { await c.lade(opt.url); await fn(c); } catch (e) { ok(name, false, e.stack.split('\n').slice(0, 3).join(' ')); } ok('keine Fehlermeldungen', !c.meldungen.length, c.meldungen.slice(0, 3)); await c.ende(); };
 const fokus = (c) => c.js(`document.activeElement.tagName==='TEXTAREA'?[document.activeElement.value,document.activeElement.selectionStart]:null`);
 
@@ -58,7 +58,7 @@ lauf('Zeitband', D, async (c) => {
 lauf('iPhone-Größe', {}, async (c) => {
   await c.klick('.eing textarea'); await c.tippe('Blumen gießen{Enter}'); await warte(80); ok('Eingabefeld legt an', (await c.zeilen()).at(-2) === 'oBlumen gießen', await c.zeilen()); ok('Fokus bleibt im Feld', await c.js(`document.activeElement.matches('.eing textarea')`));
   await c.tippe('Tickets am Freitag'); await warte(80); ok('Datumsmarke', await c.js(`!!document.querySelector('.marke')`)); sage('      ', await c.js(`document.querySelector('.marke').textContent`)); await c.klick('.plus'); await warte(80); sage('      ', await c.js(`document.querySelector('.hinweis')?.textContent`));
-  await c.tippe('Pullover @gesch'); await warte(80); await c.klick('.menue button'); await warte(80); gl('Seite als Marke', await c.js(`document.querySelector('.marke').textContent`), 'Geschenkideen'); await c.tippe('{Enter}'); await warte(80); await c.js('document.activeElement.blur()'); await warte(150);
+  await c.tippe('Pullover @gesch'); await warte(80); await c.klick('.menue button:last-child'); await warte(80); gl('Seite als Marke', await c.js(`document.querySelector('.marke').textContent`), 'Auf „Geschenkideen“'); await c.tippe('{Enter}'); await warte(80); await c.js('document.activeElement.blur()'); await warte(150);
   await c.klick('.sk'); await warte(400); await c.js(`[...document.querySelectorAll('.reihe')].find(e=>e.textContent==='Geschenkideen').click()`); await warte(300); ok('liegt auf der Seite', (await c.zeilen()).some((z) => z.endsWith('Pullover')), await c.zeilen());
   await c.js(`tagein.heute()`); await warte(300); await c.ziehe({ x: 300, y: 300 }, { x: 120, y: 306 }); await warte(400); gl('Wischen: morgen', await c.js(`document.querySelector('h1').textContent`), '31. Dezember'); await c.ziehe({ x: 100, y: 300 }, { x: 300, y: 296 }); await warte(400); gl('Wischen: zurück', await c.js(`document.querySelector('h1').textContent`), '30. Dezember');
   const k = await c.ort('.zeilen .z:nth-child(2) .k'); await c.klick(k); await warte(100); ok('Haken antippen', (await c.zeilen())[1].startsWith('x')); ok('Tastatur bleibt zu', await c.js(`document.activeElement.tagName!=='TEXTAREA'`));
@@ -94,7 +94,7 @@ lauf('Weiterschieben mit >>', D, async (c) => {
 const texte = (c, w) => c.js(`[...document.querySelectorAll(${JSON.stringify(w)})].map(e=>e.innerText.replace(/\\s+/g,' ').trim())`), menue = async (c, name) => { await c.klick('.kopf .mehr'); await warte(150); await c.js(`[...document.querySelectorAll('.menue [role^=menuitem],.menue button')].find(e=>e.innerText.includes(${JSON.stringify(name)})).click()`); await warte(250); };
 lauf('Vorlagen', N, async (c) => {
   await c.js('tagein.neueSeite()'); await warte(250); await c.tippe('Mara'); await warte(200); const da = await texte(c, '.auswahl button'); ok('leere Seite bietet Vorlagen an', da.includes('Mensch') && da.includes('Hochzeit') && !da.includes('Treffen'), da);
-  await c.js(`[...document.querySelectorAll('.auswahl button')].find(e=>e.innerText.includes('Mensch')).click()`); await warte(250); ok('gefüllt, Cursor bei Geburtstag', (await c.zeilen()).length > 6 && (await fokus(c))[0].startsWith('Geburtstag'), await fokus(c)); ok('Angebot ist weg', await c.js(`document.querySelector('.auswahl').hidden`)); gl('liegt unter Menschen', await c.js(`document.querySelector('.oben').textContent`), 'Menschen');
+  await c.js(`[...document.querySelectorAll('.auswahl button')].find(e=>e.innerText.includes('Mensch')).click()`); await warte(250); ok('gefüllt, Cursor bei Geburtstag', (await c.zeilen()).length > 6 && (await fokus(c))[0].startsWith('Geburtstag'), await fokus(c)); ok('Angebot ist weg', await c.js(`document.querySelector('.auswahl').hidden`)); gl('liegt unter Menschen', await c.js(`[...document.querySelectorAll('.oben button')].map((b) => b.textContent).join(' · ')`), 'Heute · Menschen');
   await c.tippe('14. März 1994'); await warte(150); await c.klick('.zeilen .geburtstag'); await warte(200); ok('Geburtstag übernommen', !(await c.js(`!!document.querySelector('.zeilen .geburtstag')`)));
   await c.js(`tagein.zeige('2027-03-14')`); await warte(250); ok('Alter am Tag', await c.js(`document.querySelector('.blattseite').innerText.includes('wird 33')`), await c.js(`document.querySelector('.blattseite').innerText`)); await c.klick('.zeilen .ziel'); await warte(250); gl('führt zum Menschen', await titel(c), 'Mara');
   await c.js(`[...document.querySelectorAll('.tagname .heim')].find(e=>/Treffen/.test(e.textContent)).click()`); await warte(250); ok('Treffen steht heute', (await c.zeilen()).some((x) => x.includes('Treffen mit Mara'))); await c.tippe('neue Wohnung'); await warte(150);
@@ -111,5 +111,62 @@ lauf('Demnächst und lange Listen', { ...D, daten: [...beispiel('2026-12-30', tr
   ok('steht neben heute', await c.js(`document.querySelector('.bald').innerText.includes('Neujahr anstoßen')`)); await c.klick('.bald button'); await warte(250); gl('führt zum Tag', await titel(c), '1. Januar');
   await c.js(`tagein.zeige('lang3')`); await warte(200); await menue(c, 'Einordnen'); ok('Suchfeld hat den Fokus', await c.js(`document.activeElement.matches('.menue .filter')`)); await c.tippe('Oskar'); await warte(120); await c.tippe('{Enter}'); await warte(250); ok('gefiltert eingeordnet', (await c.js(`document.querySelector('.oben').textContent`)).endsWith('Oskar'));
 });
-await Promise.all([1, 2, 3, 4].map(async () => { for (let f; (f = schlange.shift());) await f(); }));
+/* ---------- Verlinken, Abbrechen, Tastatur: aus den Befunden der Tester vom 30.12.2026 ---------- */
+const M = { daten: beispiel('2026-12-30', true) }, knopfLeiste = (c, n) => c.klick(`.tasten button[aria-label="${n}"]`), eintrag = async (c, n) => { ok(`Eintrag „${n}“ da`, await c.js(`(()=>{const e=[...document.querySelectorAll('.menue button')].find(e=>e.innerText.trim().startsWith(${JSON.stringify(n)}));if(!e)return false;e.click();return true})()`), await c.js(`document.querySelector('.menue')?.innerText`)); await warte(150); };
+const verweis = (c, n) => c.js(`(()=>{const u=[...document.querySelectorAll('.verweis u')].find(e=>e.textContent===${JSON.stringify(n)});if(!u)return null;const r=u.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`), feldText = (c) => c.js('document.activeElement.value');
+lauf('Verlinken am Handy', M, async (c) => {
+  await c.js(`tagein.zeige('2026-12-20')`); await warte(300); await c.klick(await verweis(c, 'Tilda')); await warte(300); gl('Name im Text öffnet die Seite', await titel(c), 'Tilda'); ok('Tastatur bleibt zu', await c.js(`document.activeElement.tagName!=='TEXTAREA'`));
+  gl('Zurück steht oben', await c.js(`document.querySelector('.kam')?.textContent`), '20. Dez.'); await c.klick('.kam'); await warte(300); gl('und führt zurück', await titel(c), '20. Dezember');
+  await c.js(`tagein.zeige('s2')`); await warte(300); await c.klick('.zeilen .z:nth-child(3) textarea'); await c.js('document.activeElement.setSelectionRange(99,99)'); const vor = await feldText(c);
+  await knopfLeiste(c, 'Seite verlinken'); await warte(150); ok('@ zeigt Seiten', await c.js(`!!document.querySelector('.menue')`)); await knopfLeiste(c, 'Seite verlinken'); await warte(120); gl('Abbrechen lässt nichts zurück', await feldText(c), vor);
+  await knopfLeiste(c, 'Seite verlinken'); await c.tippe('Tild'); await warte(120); await c.klick('.menue button'); await warte(150); gl('verlinkt', await feldText(c), `${vor} Tilda`); ok('kein @ übrig', !(await feldText(c)).includes('@'));
+  await c.tippe(' am @Neue Liste'); await warte(120); await eintrag(c, 'Neue Seite „Neue Liste“'); gl('neue Seite mit zwei Wörtern', await feldText(c), `${vor} Tilda am Neue Liste`); await c.klick('.fertigKnopf'); await warte(250);
+  await c.klick(await verweis(c, 'Neue Liste')); await warte(300); gl('beide Namen antippbar', await titel(c), 'Neue Liste');
+  await c.klick('.titel textarea'); await c.tippe('n'); await c.js('document.activeElement.blur()'); await warte(200); await c.js('history.back()'); await warte(300); ok('neuer Name zieht im Text nach', (await c.zeilen()).some((z) => z.endsWith('am Neue Listen')), await c.zeilen());
+});
+lauf('Listen untereinander', M, async (c) => {
+  await c.js(`tagein.zeige('s4')`); await warte(300); await menue(c, 'Andere Seite verlinken'); await warte(150); await eintrag(c, 'Gelesen'); ok('Verweis steht auf der Seite', await c.js(`[...document.querySelectorAll('.z.seite textarea')].some(e=>e.value==='Gelesen')`));
+  await c.js(`tagein.zeige('s5')`); await warte(300); await menue(c, 'Andere Seite verlinken'); await warte(150); await eintrag(c, 'Geschenkideen'); ok('und zurück verlinkt', await c.js(`[...document.querySelectorAll('.z.seite textarea')].some(e=>e.value==='Geschenkideen')`)); ok('beide zeigen aufeinander', (await c.js(`document.querySelector('.oben').textContent`)).includes('Geschenkideen'));
+  await c.klick('.z.seite .tx'); await warte(300); gl('öffnet', await titel(c), 'Geschenkideen'); ok('Gegenrichtung sichtbar', (await c.js(`document.querySelector('.oben').textContent`)).includes('Gelesen'));
+  await menue(c, 'Seite löschen'); await warte(300); await c.klick('.hinweis .tat'); await warte(300); gl('Rückgängig führt auf die Seite zurück', await titel(c), 'Geschenkideen');
+});
+lauf('Mehr-Knopf über der Tastatur', M, async (c) => {
+  await c.klick('.zeilen .z:nth-child(4) textarea'); await warte(150); const vor = await feldText(c), n = (await c.zeilen()).length;
+  await knopfLeiste(c, 'Mehr'); await warte(200); await eintrag(c, 'Nach oben'); ok('Menü bleibt beim Verschieben offen', await c.js(`!!document.querySelector('.menue')`)); gl('eine Zeile höher', (await c.zeilen())[2].slice(1), vor); gl('Cursor bleibt', await feldText(c), vor); await knopfLeiste(c, 'Mehr'); await warte(120); gl('Text unberührt', await feldText(c), vor);
+  await knopfLeiste(c, 'Mehr'); await warte(150); await eintrag(c, 'Auf eine Seite legen'); await eintrag(c, 'Neue Seite'); await warte(300); ok('neue Seite, Titel bereit', await c.js(`document.activeElement.matches('.kopf .titel textarea')`)); await c.tippe('Sammlung'); gl('die Zeile liegt darauf', (await c.zeilen()).map((z) => z.slice(1)), [vor]);
+  await c.js('tagein.heute()'); await warte(300); gl('und heute nicht mehr', (await c.zeilen()).length, n - 1); await c.klick('.zeilen .z:nth-child(2) textarea'); await warte(120); await knopfLeiste(c, 'Mehr'); await warte(120); await eintrag(c, 'Löschen'); gl('Löschen', (await c.zeilen()).length, n - 2);
+});
+lauf('Tastatur zu, Menü zu', M, async (c) => {
+  await c.klick('.zeilen .z:nth-child(4) textarea'); await warte(150); const vor = await feldText(c); await knopfLeiste(c, 'Seite verlinken'); await warte(150); await c.js('document.activeElement.blur()'); await warte(250);
+  ok('Menü ist zu', !(await c.js(`!!document.querySelector('.menue')`))); gl('kein @ bleibt stehen', (await c.zeilen())[3].slice(1), vor);
+  await c.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 440, deviceScaleFactor: 2, mobile: true }); await c.klick('.zeilen .z:nth-child(1) textarea'); await warte(200); await knopfLeiste(c, 'Mehr'); await warte(200);
+  ok('angeschnittener Eintrag zeigt, dass es weitergeht', await c.js(`(()=>{const m=document.querySelector('.menue'),r=m.getBoundingClientRect();return m.scrollHeight>m.clientHeight&&r.top>=0&&[...m.querySelectorAll('button')].some(b=>{const q=b.getBoundingClientRect();return q.top<r.bottom-15&&q.bottom>r.bottom+8})})()`));
+});
+lauf('Automatische Großschreibung', { daten: null }, async (c) => {
+  const um = async () => { for (const type of ['keyDown', 'keyUp']) await c.s('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 8, ...(type === 'keyDown' ? { text: '\r' } : {}) }); await warte(60); };
+  await c.klick('.phantom textarea'); await c.tippe('Eins'); await um(); await um(); await c.tippe('Notiz'); gl('Enter auf leerer Aufgabe beendet die Liste', await c.zeilen(), ['oEins', 'Notiz']);
+});
+lauf('iPhone verkleinert das Fenster mit', M, async (c) => {
+  await c.klick('.eing textarea'); await c.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 440, deviceScaleFactor: 2, mobile: true }); await warte(250); ok('Tastatur erkannt', await c.js(`document.querySelector('.app').classList.contains('tastatur')`));
+  await c.tippe('Ganz neue Aufgabe{Enter}'); await warte(500); ok('Gesendetes ist zu sehen', await c.js(`(()=>{const e=[...document.querySelectorAll('.zeilen textarea')].find(e=>e.value==='Ganz neue Aufgabe'),r=e.getBoundingClientRect(),f=document.querySelector('.eing').getBoundingClientRect();return r.top>=0&&r.bottom<=f.top&&f.bottom<=innerHeight})()`));
+  await c.js('document.activeElement.blur()'); await c.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await warte(250); ok('danach wieder volle Höhe', await c.js(`document.querySelector('.app').getBoundingClientRect().height===innerHeight&&!document.querySelector('.app').classList.contains('tastatur')`));
+});
+lauf('Telefon quer', { ...M, breite: 844, hoehe: 390, finger: true }, async (c) => {
+  ok('Eingabe und Band nebeneinander', await c.js(`(()=>{const a=document.querySelector('.eing').getBoundingClientRect(),b=document.querySelector('.band').getBoundingClientRect();return a.width>250&&b.left>=a.right&&b.width>250&&b.bottom<=innerHeight})()`)); await c.klick('.zeilen .z:nth-child(2) textarea'); await warte(200);
+  ok('Knöpfe groß genug', await c.js(`[...document.querySelectorAll('.tasten button')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth&&r.bottom<=innerHeight})`)); ok('Zeile bleibt sichtbar', await c.js(`(()=>{const r=document.activeElement.getBoundingClientRect(),t=document.querySelector('.tasten').getBoundingClientRect();return r.top>=0&&r.bottom<=t.top})()`));
+});
+lauf('Abbrechen und Zurückfinden', N, async (c) => {
+  await c.klick('.phantom textarea'); await c.tippe('halb /'); await warte(100); await c.tippe('{Escape}'); await c.tippe('halb'); await warte(100); ok('nach Escape bleibt das Menü zu', !(await c.js(`!!document.querySelector('.menue')`))); gl('und der Schrägstrich steht', await feldText(c), 'halb /halb');
+  await c.js('document.activeElement.blur()'); await c.js(`tagein.zeige('h2')`); await warte(250); await c.js(`document.querySelector('.roller').scrollTop=180`); await c.js(`tagein.zeige('h3')`); await warte(250); await c.js('history.back()'); await warte(300); ok('Zurück an dieselbe Stelle', Math.abs((await c.js(`document.querySelector('.roller').scrollTop`)) - 180) < 3);
+  await c.js(`location.hash='#100%'`); await warte(200); ok('kaputte Adresse schadet nicht', (await titel(c)).includes('Dezember'));
+  await c.js('tagein.einstellungen()'); await warte(250); await c.tippe('{ArrowDown}'); await warte(60); ok('Einstellungen mit Pfeilen', await c.js(`!!document.querySelector('.reihe.an')`)); await c.tippe('{Escape}'); await warte(300); ok('Escape schließt', !(await c.js(`!!document.querySelector('.blatt')`)));
+});
+lauf('Erster Sprung hat einen Rückweg', N, async (c) => {
+  await c.js(`tagein.zeige('h2')`); await warte(250); ok('Zurück zu Heute ist da', await c.js(`!!document.querySelector('.oben .kam, .oben button[aria-label^="Zurück"]')`)); await c.js(`document.querySelector('.oben .kam').click()`); await warte(300); ok('und führt zu Heute', (await titel(c)).includes('Dezember'));
+});
+lauf('Eingabefeld verlinkt und vergisst nichts', M, async (c) => {
+  await c.klick('.eing textarea'); await c.tippe('Kuchen für @Tild'); await warte(100); await c.klick('.menue button'); await warte(100); gl('Name im Text', await c.js(`document.querySelector('.eing textarea').value`), 'Kuchen für Tilda'); await c.lade(); gl('Entwurf übersteht Neuladen', await c.js(`document.querySelector('.eing textarea').value`), 'Kuchen für Tilda');
+  await c.klick('.plus'); await warte(200); ok('bleibt heute, verlinkt', (await c.zeilen()).includes('oKuchen für Tilda') && !!(await verweis(c, 'Tilda'))); gl('Entwurf ist weg', await c.js(`localStorage.getItem('tagein-entwurf')`), null);
+});
+await Promise.all((teil ? [1, 2] : [1, 2, 3, 4]).map(async () => { for (let f; (f = schlange.shift());) await f(); }));
 console.log(fehler ? `\n${fehler} Fehler` : '\nAlles gut'); process.exit(fehler ? 1 : 0);

@@ -27,21 +27,22 @@ export function beispiel(heute = '2026-12-30', mehr = false) {
   return p;
 }
 /** Ein einziges Chrome für alle Abschnitte. Jeder bekommt darin ein eigenes, leeres Profil. */
+const ARG = (profil) => ['--headless=new', '--no-first-run', '--hide-scrollbars', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', `--user-data-dir=${profil}`, '--remote-debugging-port=0', 'about:blank'];
 let gemeinsam = null;
 async function starte() {
-  const profil = mkdtempSync(join(tmpdir(), 'tagein-')), p = spawn(CHROME, ['--headless=new', '--no-first-run', '--hide-scrollbars', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', `--user-data-dir=${profil}`, '--remote-debugging-port=0', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const profil = mkdtempSync(join(tmpdir(), 'tagein-')), p = spawn(...(process.arch === 'arm64' ? ['/usr/bin/arch', ['-arm64', CHROME, ...ARG(profil)]] : [CHROME, ARG(profil)]), { stdio: ['ignore', 'ignore', 'pipe'] }); // sonst startet es unter einem Intel-Programm (etwa Homebrews timeout) übersetzt und quälend langsam
   process.on('exit', () => { p.kill('SIGKILL'); try { rmSync(profil, { recursive: true, force: true, maxRetries: 5 }); } catch { /* räumt das System auf */ } });
   const adresse = await new Promise((r) => { let t = ''; p.stderr.on('data', (d) => { t += d; const m = t.match(/ws:\/\/\S+/); if (m) r(m[0]); }); }), ws = new WebSocket(adresse); await new Promise((r) => { ws.onopen = r; });
   let nr = 0; const offen = new Map(); ws.onmessage = (m) => { const d = JSON.parse(m.data); offen.get(d.id)?.(d.result); offen.delete(d.id); };
   return { port: new URL(adresse).port, rufe: (method, params = {}) => new Promise((r) => { offen.set(++nr, r); ws.send(JSON.stringify({ id: nr, method, params })); }) };
 }
-export async function chrome({ breite = 390, hoehe = 844, finger = breite < 700, dunkel = false, url = 'http://127.0.0.1:4173/', daten = beispiel(), heute = null } = {}) {
+export async function chrome({ breite = 390, hoehe = 844, finger = breite < 700, dunkel = false, url = 'http://127.0.0.1:4173/', daten = beispiel(), heute = null, dichte = +process.env.DICHTE || 2 } = {}) {
   const b = await (gemeinsam ??= starte()), { browserContextId } = await b.rufe('Target.createBrowserContext'), { targetId } = await b.rufe('Target.createTarget', { url: 'about:blank', browserContextId });
   const ws = new WebSocket(`ws://127.0.0.1:${b.port}/devtools/page/${targetId}`); await new Promise((r) => { ws.onopen = r; }); let nr = 0; const offen = new Map(), meldungen = [], ereignisse = new Map();
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) offen.get(d.id)?.(d); ereignisse.get(d.method)?.(d.params); if (d.method === 'Runtime.exceptionThrown') meldungen.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type)) meldungen.push(d.params.args.map((a) => a.value ?? a.description).join(' ')); if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') meldungen.push(d.params.entry.text + ' ' + (d.params.entry.url || '')); };
   const s = (method, params = {}) => new Promise((r, nein) => { const n = ++nr, uhr = setTimeout(() => nein(new Error(`Keine Antwort: ${method} ${JSON.stringify(params).slice(0, 160)}`)), 8000); offen.set(n, (d) => { clearTimeout(uhr); offen.delete(n); r(d); }); ws.send(JSON.stringify({ id: n, method, params })); });
   const js = async (expression) => { const r = (await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-  await s('Runtime.enable'); await s('Page.enable'); await s('Log.enable'); await s('Emulation.setDeviceMetricsOverride', { width: breite, height: hoehe, deviceScaleFactor: 2, mobile: finger }); if (finger) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await s('Runtime.enable'); await s('Page.enable'); await s('Log.enable'); await s('Emulation.setDeviceMetricsOverride', { width: breite, height: hoehe, deviceScaleFactor: dichte, mobile: finger }); if (finger) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dunkel ? 'dark' : 'light' }] });
   let start = heute ? `{const D=Date,d=new D('${heute}T09:41:00')-D.now();globalThis.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+d)}static now(){return D.now()+d}}};` : '';
   start += `if(location.protocol==='http:'&&!localStorage.da){localStorage.da=1;${daten ? `localStorage.setItem('tagein-notiz-beispiel',${JSON.stringify(JSON.stringify(daten))})` : ''}}`;

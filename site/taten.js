@@ -10,9 +10,16 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
   function bringe(t, id, ort, felder = {}) {
     const teile = anhang(id), basis = teile[0]?.einzug || 0;
     const spur = (z) => { const l = istTag(ort) ? (z.war || []).filter((x) => x < ort) : z.war || []; if (z.art === 'aufgabe' && !z.fertig && z.text.trim() && istTag(z.ort) && istTag(ort) && z.ort <= jetzt() && z.ort < ort && !l.includes(z.ort)) l.push(z.ort); return l.length ? l : undefined; };
-    teile.forEach((z, i) => t.zeile(z.id, { ort, war: spur(z), rang: t.platz(ort), einzug: (z.einzug || 0) - basis, ruht: undefined, tag: undefined, ...(i ? {} : { von: undefined, ...felder }) }));
+    teile.forEach((z, i) => t.zeile(z.id, { ort, war: spur(z), rang: t.platz(ort), einzug: (z.einzug || 0) - basis, ruht: undefined, tag: istTag(ort) || ort === SPAETER ? undefined : z.tag ?? (!i && istTag(z.ort) && z.ort > jetzt() && z.art === 'aufgabe' && !z.fertig ? z.ort : undefined), ...(i ? {} : { von: undefined, ...felder }) }));
   }
 
+  const mitZielen = (l) => ({ ziel: l[0], auch: l.length > 1 ? l.slice(1) : undefined });
+  /** Zwei Zeilen werden eine: Verknüpfungen und Termin der zweiten kommen mit. */
+  const vereint = (d, z) => ({ text: d.text + z.text, ...(z.ziel ? mitZielen([...new Set([...ziele(d), ...ziele(z)])]) : {}), ...(z.tag && !d.tag ? { tag: z.tag } : {}), ...(z.jaehrlich && !d.jaehrlich ? { jaehrlich: true, ...(z.geboren ? { geboren: z.geboren } : {}) } : {}) });
+  /** In einem Text steht der alte Name einer Seite, als ganzes Wort. */
+  const namen = (alt) => new RegExp(`(?<![\\p{L}\\p{N}])${alt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu');
+  /** Der längste Text einer Zeile, seit man in ihr schreibt. Wird sie leergemacht, kommt er in den Papierkorb. */
+  const spitze = new Map();
   const hinten = () => Math.max(0, ...lager.seiten().filter(lebt).map((s) => s.rang)) + 1024;
   /** Eine Seite nach ihrem Titel. Gibt es sie noch nicht, entsteht sie. */
   const seiteNamens = (t, titel) => lager.seiten().find((s) => lebt(s) && !s.vorlage && glatt(s.titel) === glatt(titel)) || t.neueSeite({ titel, rang: hinten() });
@@ -50,6 +57,10 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     },
     ohneTag(id) { lager.tue((t) => t.zeile(id, { tag: undefined })); },
     aufSeite(id, seite) { lager.tue((t) => bringe(t, id, seite, { jaehrlich: undefined })); },
+    /** Eine neue Seite, und die Zeile liegt darauf. */
+    aufNeueSeite(id, titel = '') { return lager.tue((t) => { const s = t.neueSeite({ titel, rang: hinten() }); bringe(t, id, s.id, { jaehrlich: undefined }); return s; }); },
+    /** Die Zeile bleibt, wo sie ist, und merkt sich die Seite. */
+    merkeSeite(id, seite) { const l = [...new Set([...ziele(lager.zeile(id)).filter((x) => lebt(lager.seite(x))), seite])]; lager.tue((t) => t.zeile(id, mitZielen(l))); },
     jaehrlich(id) { const z = lager.zeile(id); lager.tue((t) => t.zeile(id, { jaehrlich: z.jaehrlich ? undefined : true })); return !z.jaehrlich; },
     inEinemJahr(id) {
       const z = lager.zeile(id), ab = istTag(z.ort) ? z.ort : z.tag || jetzt(), ziel = imJahr(ab, Math.max(jahrVon(ab), jahrVon(jetzt())) + 1);
@@ -91,7 +102,7 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     },
 
     /* ---------- Schreiben ---------- */
-    schreib(id, text, pos) { const los = !text.trim() && lager.zeile(id)?.ziel; lager.tue((t) => t.zeile(id, { text, ...(los ? { ziel: undefined, auch: undefined } : {}) }), { buendel: `t:${id}`, fokus: { vor: { id, pos: null }, nach: { id, pos } } }); },
+    schreib(id, text, pos) { const alt = lager.zeile(id)?.text || ''; if (alt.length > (spitze.get(id) || '').length) spitze.set(id, alt); const los = !text.trim() && lager.zeile(id)?.ziel; lager.tue((t) => t.zeile(id, { text, ...(los ? { ziel: undefined, auch: undefined } : {}) }), { buendel: (lager.zeile(id)?.text.length ?? 0) - text.length > 1 ? `t:${id}:weg` : `t:${id}`, fokus: { vor: { id, pos: null }, nach: { id, pos } } }); },
     /** Enter. Gibt zurück, wo der Cursor danach steht. */
     teile(id, pos, { bis = pos, weich = false, ort = null } = {}) {
       const z = lager.zeile(id), a = z.text.slice(0, pos), b = z.text.slice(bis), fremd = ort != null && z.ort !== ort;
@@ -107,8 +118,9 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
           return { id, pos: 0 };
         }
         const kinder = !fremd && anhang(id).length > 1, tiefer = weich || (kinder && !b);
-        if (pos !== bis || b) t.zeile(id, { text: a });
-        const n = t.neueZeile({ ort: wohin, art: weich || z.art === 'seite' ? 'text' : istKopf(z) ? nachKopf(z) : z.art, text: b, einzug: fremd ? 0 : Math.min(2, z.einzug + (tiefer ? 1 : 0)), fertig: b && z.art === 'aufgabe' ? z.fertig : null, rang: t.platz(wohin, fremd ? null : id) });
+        const mit = b && !fremd && z.art !== 'seite' ? ziele(z).filter((s) => { const n = glatt(lager.seite(s)?.titel || ''); return n && glatt(b).includes(n) && !glatt(a).includes(n); }) : []; // Verknüpfungen gehen mit dem Teil, in dem der Name steht
+        if (pos !== bis || b) t.zeile(id, { text: a, ...(mit.length ? mitZielen(ziele(z).filter((s) => !mit.includes(s))) : {}) });
+        const n = t.neueZeile({ ort: wohin, art: weich || z.art === 'seite' ? 'text' : istKopf(z) ? nachKopf(z) : z.art, text: b, einzug: fremd ? 0 : Math.min(2, z.einzug + (tiefer ? 1 : 0)), fertig: b && z.art === 'aufgabe' ? z.fertig : null, ...(mit.length ? { ziel: mit[0], ...(mit.length > 1 ? { auch: mit.slice(1) } : {}) } : {}), rang: t.platz(wohin, fremd ? null : id) });
         return { id: n.id, pos: 0 };
       }, { fokus: { vor: { id, pos }, nach: { id, pos } } });
     },
@@ -122,11 +134,17 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       if (d.art === 'seite') { if (!z.text) lager.tue((t) => t.loesche(id), { fokus: fokus(id, 0, d.id, 0) }); return z.text ? { id, pos: 0 } : { id: d.id, pos: 0 }; }
       if (d.art === 'strich') { lager.tue((t) => t.loesche(d.id), { fokus: fokus(id, 0) }); return { id, pos: 0 }; }
       const naht = d.text.length;
-      lager.tue((t) => { t.zeile(d.id, { text: d.text + z.text }); t.loesche(id); }, { fokus: fokus(id, 0, d.id, naht) });
+      lager.tue((t) => { t.zeile(d.id, vereint(d, z)); t.loesche(id); }, { fokus: fokus(id, 0, d.id, naht) });
       return { id: d.id, pos: naht };
     },
+    /** Entf am Zeilenende: Die nächste Zeile kommt heran. Nur, wenn beide am selben Ort liegen. */
+    ziehHeran(id, naechste) {
+      const d = lager.zeile(id), z = lager.zeile(naechste); if (!d || !z || d.ort !== z.ort) return false;
+      if (z.art === 'strich') lager.tue((t) => t.loesche(naechste)); else if (z.art === 'seite') return false; else lager.tue((t) => { t.zeile(id, vereint(d, z)); t.loesche(naechste); }, { fokus: fokus(id, d.text.length) });
+      return true;
+    },
     /** Mehrzeiliges einfügen. */
-    fuegeEin(id, von, bis, text) {
+    fuegeEin(id, von, bis, text, { dazu = false } = {}) {
       const z = lager.zeile(id), bau = /^\s*(#{1,3} |\[[ x]?\] |[-*+•] |-{3})/m.test(text), neu = leseText(text, !bau && (z.art === 'aufgabe' || z.art === 'liste') ? z.art : 'text').filter((x, i, l) => x.text || x.art === 'strich' || (l[i - 1]?.text && l[i - 1].art === 'text' && l.slice(i).find((y) => y.text)?.art === 'text')); // eine Leerzeile zwischen Absätzen bleibt
       if (!neu.length) return { id, pos: von };
       return lager.tue((t) => {
@@ -136,17 +154,18 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
         if (a.trim()) t.zeile(id, { text: a + erste.text }); else t.zeile(id, { art: erste.art, ...(erste.ziel ? { ziel: erste.ziel } : {}), text: erste.text, einzug: Math.min(2, z.einzug + erste.einzug), fertig: fertig(erste) });
         letzter = lager.zeile(id);
         for (const x of neu.slice(1)) { letzter = t.neueZeile({ ort: z.ort, art: x.art, text: x.text, ...(x.ziel ? { ziel: x.ziel } : {}), einzug: Math.min(2, z.einzug + x.einzug), fertig: fertig(x), rang: t.platz(z.ort, nach) }); nach = letzter.id; }
+        if (b && (letzter.art === 'seite' || letzter.art === 'strich')) { const r = t.neueZeile({ ort: z.ort, art: 'text', text: b.trimStart(), einzug: z.einzug, rang: t.platz(z.ort, letzter.id) }); return { id: r.id, pos: 0 }; }
         const pos = letzter.text.length; if (b) t.zeile(letzter.id, { text: letzter.text + b });
         return { id: letzter.id, pos };
-      }, { fokus: fokus(id, von), buendel: z.text ? null : `t:${id}` });
+      }, { fokus: fokus(id, von), buendel: z.text ? null : `t:${id}`, dazu });
     },
     /** Aus dem Eingabefeld. An einem Tag stellt sich eine Aufgabe zu den Aufgaben, sonst kommt sie ans Ende. */
-    lege({ text, ort, tag }) {
+    lege({ text, ort, tag, zu = [] }) {
       const [x] = leseText(text, 'aufgabe'); if (!x || !(x.text || x.art === 'strich')) return null;
       const seite = ort && !istTag(ort) && ort !== SPAETER, wohin = seite ? ort : tag || ort;
       return lager.tue((t) => {
         const l = lager.von(wohin), letzte = istTag(wohin) && x.art === 'aufgabe' ? l.findLast((z) => z.art === 'aufgabe') : null;
-        return t.neueZeile({ ort: wohin, art: x.art, text: x.text, ...(x.art === 'seite' ? { ziel: seiteNamens(t, x.text).id } : {}), fertig: x.fertig ? jetzt() : null, ...(seite && tag ? { tag } : {}), rang: t.platz(wohin, letzte ? mitAnhang(l, letzte.id).at(-1).id : undefined) });
+        return t.neueZeile({ ort: wohin, art: x.art, text: x.text, ...(x.art === 'seite' ? { ziel: seiteNamens(t, x.text).id } : zu.length ? { ziel: zu[0], ...(zu.length > 1 ? { auch: zu.slice(1) } : {}) } : {}), fertig: x.fertig ? jetzt() : null, ...(seite && tag ? { tag } : {}), rang: t.platz(wohin, letzte ? mitAnhang(l, letzte.id).at(-1).id : undefined) });
       });
     },
     /** Beim Verlassen: leere Zeilen am Ende verschwinden wieder. */
@@ -158,6 +177,16 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     /* ---------- Seiten ---------- */
     neueSeite(titel = '', zeichen = '') { return lager.tue((t) => t.neueSeite({ titel, zeichen, rang: hinten() })); },
     seiteNamens(titel) { return lager.tue((t) => seiteNamens(t, titel)); },
+    /** Eine Seite heißt jetzt anders: Wo sie im Text verlinkt ist, zieht der Name nach. */
+    benenneNach(id, alt, neu) {
+      if (!alt.trim() || !neu.trim() || alt === neu) return 0; const muster = namen(alt.trim()), l = lager.zeilen().filter((z) => lebt(z) && z.art !== 'seite' && ziele(z).includes(id) && z.text.search(muster) >= 0);
+      if (l.length) lager.tue((t) => l.forEach((z) => t.zeile(z.id, { text: z.text.replace(muster, () => neu.trim()) })), { buendel: `titel:${id}` }); return l.length;
+    },
+    /** Lebende Zeilen, deren Seite schon länger gelöscht ist (ein anderes Gerät schrieb noch hinein), wären unsichtbar. Sie kommen nach „Später“. */
+    rette(jetztMs = Date.now()) {
+      const l = lager.zeilen().filter((z) => { if (!lebt(z) || istTag(z.ort) || z.ort === SPAETER || !z.text.trim() || z.art === 'seite') return false; const s = lager.seite(z.ort); return s?.geloescht && !s.vorlage && jetztMs - s.geloescht > 6e4; });
+      if (l.length) lager.tue((t) => l.forEach((z) => t.zeile(z.id, { ort: SPAETER, einzug: 0, tag: undefined, rang: t.platz(SPAETER) })), { still: true }); return l.length;
+    },
     /** Macht aus einer Zeile eine eigene Seite. Eingerücktes zieht mit hinein, an der Stelle bleibt der Weg dorthin. */
     alsSeite(id) {
       const z = lager.zeile(id), unter = anhang(id).slice(1);
@@ -171,20 +200,20 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     /** @Seite: Der Titel steht im Text, und die Zeile merkt sich, dass es um diese Seite geht. Gibt die Stelle dahinter zurück. */
     verknuepfe(id, text, ziel, pos) { const titel = lager.seite(ziel).titel || 'Ohne Titel'; const da = ziele(lager.zeile(id)).filter((x) => lebt(lager.seite(x))), alle = [...new Set([...da, ziel])]; lager.tue((t) => t.zeile(id, { ziel: alle[0], auch: alle.length > 1 ? alle.slice(1) : undefined, text: text.slice(0, pos) + titel + text.slice(pos) }), { fokus: fokus(id, pos) }); return pos + titel.length; },
     /** Steht in einer Zeile nichts als der Titel ihrer Seite, wird sie zum Weg dorthin. Erst beim Verlassen, damit man „Mara kommt um acht“ schreiben kann. */
-    festige(id) { const z = lager.zeile(id), s = z?.ziel && lager.seite(z.ziel); if (!lebt(z) || !lebt(s) || z.auch?.length || !['text', 'liste'].includes(z.art) || z.ort === s.id || z.text.trim() !== s.titel) return false; lager.tue((t) => t.zeile(id, { art: 'seite' }), { still: true }); return true; },
+    festige(id) { const z = lager.zeile(id), war = spitze.get(id); spitze.delete(id); if (z && !z.text.trim() && z.art !== 'strich' && z.art !== 'seite' && war?.trim().length > 2 && !/^\s*[/@#[+*-]/.test(war)) lager.tue((t) => t.neueZeile({ ort: z.ort, art: z.art, text: war, rang: z.rang, geloescht: Date.now() }), { still: true }); const s = z?.ziel && lager.seite(z.ziel); if (!lebt(z) || !lebt(s) || z.auch?.length || !['text', 'liste'].includes(z.art) || z.ort === s.id || z.text.trim() !== s.titel) return false; lager.tue((t) => t.zeile(id, { art: 'seite' }), { still: true }); return true; },
     loese(id, welche = null) { const rest = welche ? ziele(lager.zeile(id)).filter((x) => x !== welche) : []; lager.tue((t) => t.zeile(id, { ziel: rest[0], auch: rest.length > 1 ? rest.slice(1) : undefined })); },
     ordneEin(id, unter) { if (id === unter || lager.von(unter).some((z) => z.art === 'seite' && z.ziel === id)) return false; lager.tue((t) => t.neueZeile({ ort: unter, art: 'seite', ziel: id, text: lager.seite(id).titel, rang: t.platz(unter) })); return true; },
     loescheSeite(id) { lager.tue((t) => { zeilenVon(lager.zeilen(), id).forEach((z) => t.loesche(z.id)); lager.zeilen().filter((z) => lebt(z) && z.art === 'seite' && z.ziel === id).forEach((z) => t.loesche(z.id)); t.loescheSeite(id); }); },
     holeSeite(id) { const am = lager.seite(id).geloescht; lager.tue((t) => { t.seite(id, { geloescht: undefined }); for (const z of lager.zeilen()) if ((z.ort === id || (z.art === 'seite' && z.ziel === id)) && z.geloescht === am) t.zeile(z.id, { geloescht: undefined }); }); },
     /** Zurück aus dem Papierkorb. Gibt es die Seite nicht mehr, kommt die Zeile nach „Später“. */
-    holeZeile(id) { const z = lager.zeile(id), da = istTag(z.ort) || z.ort === SPAETER || lebt(lager.seite(z.ort)); lager.tue((t) => t.zeile(id, { geloescht: undefined, ...(da ? {} : { ort: SPAETER }) })); return da ? z.ort : SPAETER; },
+    holeZeile(id) { const z = lager.zeile(id); if (z.art === 'seite' && lager.seite(z.ziel)?.geloescht) this.holeSeite(z.ziel); const da = istTag(z.ort) || z.ort === SPAETER || lebt(lager.seite(z.ort)); lager.tue((t) => t.zeile(id, { geloescht: undefined, ...(da ? {} : { ort: SPAETER }) })); return da ? z.ort : SPAETER; },
 
     /* ---------- Vorlagen ---------- */
     vorlagen,
     /** Zum Bearbeiten: Die mitgebrachte Fassung wird eine eigene Seite. Feste Kennungen, damit zwei Geräte nicht zwei daraus machen. */
     oeffneVorlage(id) {
       if (lebt(lager.seite(id))) return id; const v = MITGEBRACHT.find((x) => x.id === id);
-      lager.tue((t) => { t.neueSeite({ id, titel: v.titel, zeichen: v.zeichen, rang: 0, vorlage: v.fuer, ...(v.unter ? { unter: v.unter } : {}) }); zeilenAus(v).forEach((z, i) => t.neueZeile({ ...z, id: `${id}-${i}`, ort: id, rang: (i + 1) * 1024 })); }, { still: true });
+      lager.tue((t) => { t.neueSeite({ id, titel: v.titel, zeichen: v.zeichen, rang: 0, vorlage: v.fuer, ...(v.unter ? { unter: v.unter } : {}) }); zeilenAus(v).forEach((z, i) => t.neueZeile({ ...z, id: `${id}-${i}`, ort: id, rang: (i + 1) * 1024 })); }, { still: true, uralt: !lager.seite(id) }); // uralt: Wer nur nachsieht, überschreibt nicht, was ein anderes Gerät daran geändert hat
       return id;
     },
     /** Füllt eine leere Seite und stellt sie unter ihre Sammelseite. Gibt die Zeile zurück, an der es losgeht. */

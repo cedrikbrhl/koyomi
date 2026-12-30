@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { oeffneLager } from '../site/lager.js';
 import { macheTaten } from '../site/taten.js';
-import { tagesblatt, offenVonVorher, liegenGeblieben, SPAETER } from '../site/kern.js';
+import { tagesblatt, offenVonVorher, liegenGeblieben, seitenbaum, SPAETER } from '../site/kern.js';
 const T = '2026-12-30';
 async function auf(zeilen = [], ort = T) {
   const l = await oeffneLager({ platte: { async lies() { return []; }, async lege() {} } }), t = macheTaten(l, { jetzt: () => T }), ids = {};
@@ -103,3 +103,41 @@ test('Treffen eintragen steht heute und zeigt auf den Menschen; mehrere @ bleibe
   t.loese(kopf.id, a.id); assert.deepEqual([l.zeile(kopf.id).ziel, l.zeile(kopf.id).auch], [b.id, undefined]);
 });
 test('Geburtstag jedes Jahr', async () => { const { l, t } = await auf(), s = t.neueSeite('Mara'); assert.equal(t.hatGeburtstag(s.id), false); t.geburtstag(s.id, { tag: '2027-03-14', jahr: 1994 }); assert.equal(t.hatGeburtstag(s.id), true); assert.equal(tagesblatt(l.zeilen(), '2028-03-14').wieder[0].geboren, 1994); });
+
+/* ---------- Verknüpfungen, Termine und Gelöschtes überstehen jede Bedienung ---------- */
+test('Auf eine Seite legen: Der Termin bleibt', async () => {
+  const { l, t, ids } = await auf([['Zahnarzt', 'aufgabe', 0, { ort: '2027-02-03' }], ['Heute', 'aufgabe']]), s = t.neueSeite('Gesundheit');
+  t.aufSeite(ids.Zahnarzt, s.id); assert.equal(l.zeile(ids.Zahnarzt).ort, s.id); assert.equal(l.zeile(ids.Zahnarzt).tag, '2027-02-03');
+  const n = t.aufNeueSeite(ids.Heute); assert.equal(l.zeile(ids.Heute).ort, n.id); assert.equal(l.zeile(ids.Heute).text, 'Heute'); l.zurueck(); assert.equal(l.zeile(ids.Heute).ort, T); assert.ok(!l.seite(n.id) || l.seite(n.id).geloescht);
+});
+test('Teilen und Verbinden: Die Verknüpfung geht mit dem Namen', async () => {
+  const { l, t } = await auf(), a = t.neueSeite('Alpha'), b = t.neueSeite('Beta'), z = t.lege({ text: 'Alpha und Beta', ort: T, zu: [a.id, b.id] });
+  assert.deepEqual([z.ziel, z.auch], [a.id, [b.id]]); const r = t.teile(z.id, 6);
+  assert.equal(l.zeile(z.id).ziel, a.id); assert.ok(!l.zeile(z.id).auch?.length); assert.equal(l.zeile(r.id).ziel, b.id);
+  assert.equal(t.ziehHeran(z.id, r.id), true); assert.deepEqual([l.zeile(z.id).ziel, l.zeile(z.id).auch], [a.id, [b.id]]); assert.equal(l.zeile(z.id).text.replace(/\s+/g, ' '), 'Alpha und Beta');
+});
+test('Entf zieht nur heran, was am selben Ort liegt', async () => {
+  const { l, t, ids } = await auf([['a'], ['b', 'aufgabe', 0, { ort: '2027-01-05' }]]);
+  assert.equal(t.ziehHeran(ids.a, ids.b), false); assert.equal(l.zeile(ids.b).text, 'b'); assert.ok(!l.zeile(ids.b).geloescht);
+});
+test('Seite umbenennen: Verlinkte Texte ziehen nach, andere nicht', async () => {
+  const { l, t, ids } = await auf([['Ohne Bezug zu Garten', 'text']]), s = t.neueSeite('Garten'), z = t.lege({ text: 'Samen für Garten kaufen', ort: T, zu: [s.id] });
+  assert.equal(t.benenneNach(s.id, 'Garten', 'Balkon'), 1); assert.equal(l.zeile(z.id).text, 'Samen für Balkon kaufen'); assert.equal(l.zeile(ids['Ohne Bezug zu Garten']).text, 'Ohne Bezug zu Garten'); assert.equal(t.benenneNach(s.id, 'Balkon', ''), 0);
+});
+test('Zeilen auf einer woanders gelöschten Seite kommen nach Später', async () => {
+  const { l, t } = await auf(), s = t.neueSeite('Weg'), z = t.lege({ text: 'spät geschrieben', ort: s.id }); l.tue((x) => x.loescheSeite(s.id)); const am = l.seite(s.id).geloescht;
+  assert.equal(t.rette(am + 1000), 0); assert.equal(t.rette(am + 61000), 1); assert.equal(l.zeile(z.id).ort, SPAETER); assert.equal(t.rette(am + 61000), 0);
+});
+test('Leer getippte Zeilen liegen im Papierkorb, Menüzeichen nicht', async () => {
+  const { l, t, ids } = await auf([['Wichtiger Satz', 'text'], ['', 'text']]), leer = l.von(T)[1].id, korb = () => l.zeilen().filter((z) => z.geloescht).map((z) => z.text);
+  t.schreib(ids['Wichtiger Satz'], 'Wich', 4); t.schreib(ids['Wichtiger Satz'], '', 0); t.festige(ids['Wichtiger Satz']); assert.deepEqual(korb(), ['Wichtiger Satz']);
+  t.schreib(leer, '/über', 5); t.schreib(leer, '', 0); t.festige(leer); assert.deepEqual(korb(), ['Wichtiger Satz']);
+});
+test('Zwei Seiten verweisen aufeinander', async () => {
+  const { l, t } = await auf(), a = t.neueSeite('A'), b = t.neueSeite('B'); assert.ok(t.ordneEin(b.id, a.id)); assert.ok(t.ordneEin(a.id, b.id)); assert.equal(t.ordneEin(a.id, a.id), false); assert.equal(t.ordneEin(b.id, a.id), false);
+  const m = seitenbaum(l.zeilen(), l.seiten()); assert.deepEqual(m.alleEltern(a.id), [b.id]); assert.deepEqual(m.alleEltern(b.id), [a.id]);
+});
+test('Einfügen in die leere Zeile ist ein Schritt, auch auf einem langsamen Gerät', async () => {
+  let ms = 0; const l = await oeffneLager({ uhr: () => ms, platte: { async lies() { return []; }, async lege() {} } }), t = macheTaten(l, { jetzt: () => T });
+  l.tue((x) => x.neueZeile({ id: 'neu', ort: T, art: 'aufgabe', rang: 1 }), { buendel: 't:neu' }); ms = 9000; t.fuegeEin('neu', 0, 0, 'a\nb', { dazu: true }); assert.equal(l.von(T).length, 2); l.zurueck(); assert.equal(l.von(T).length, 0);
+});

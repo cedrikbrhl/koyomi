@@ -48,7 +48,7 @@ export function macheBand(canvas, { istVoll, stand, beiTag, beiLos = () => {} })
   }
   const starte = () => { if (!lauf) { zuletzt = performance.now(); lauf = requestAnimationFrame(schritt); } };
   function schritt(jetzt) {
-    const dt = Math.min(40, jetzt - zuletzt); zuletzt = jetzt;
+    const dt = Math.max(0, Math.min(40, jetzt - zuletzt)); zuletzt = jetzt;
     if (!zieht) { p += (ziel - p) * (1 - Math.exp(-dt / 75)); if (Math.abs(ziel - p) < .004) p = ziel; }
     const s = stand(tag); for (let i = 0; i < 4; i++) { pegelV += ((s - pegel) * 190 - pegelV * 17) * dt / 4000; pegel += pegelV * dt / 4000; }
     if (Math.abs(s - pegel) < .002 && Math.abs(pegelV) < .01) { pegel = s; pegelV = 0; }
@@ -96,6 +96,7 @@ export function macheBand(canvas, { istVoll, stand, beiTag, beiLos = () => {} })
   canvas.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || art !== 'ring') return; e.preventDefault(); rad += e.deltaX; const n = Math.trunc(rad / 22); if (n) { rad -= n * 22; const t = plus(tag, n); ziel = nr(t); melde(t, 'zieht'); starte(); } }, { passive: false });
   let rad = 0;
   canvas.addEventListener('keydown', (e) => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return;
     const um = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1, PageUp: -30, PageDown: 30 }[e.key], t = um ? plus(tag, um) : e.key === 'Home' ? heute() : null;
     if (t) { e.preventDefault(); band.setze(t); beiTag(t, 'taste'); }
   });
