@@ -40,6 +40,16 @@ h1 .datum{font:inherit;letter-spacing:inherit;padding:4px 0;margin:-4px 0}
 .oben{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px;color:var(--leise);font-size:15px;line-height:24px;margin:-6px 0 16px;padding-right:44px}.oben button{padding:5px 0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oben i svg.zn{width:13px;height:13px;opacity:.7}
 .oben .kam{display:flex;align-items:center;gap:3px;color:var(--akzent);font-weight:600;margin-right:9px}.oben .kam i svg.zn{opacity:1;width:14px;height:14px}
 @media (pointer:coarse){.oben button{padding:10px 0}.oben{margin-top:-11px;margin-bottom:11px}}
+/* Am Telefon gibt es keine Seitenleiste: Dort bleibt die Zeile mit dem Rückweg beim Rollen oben stehen. Beim Schreiben rollt sie mit, da zählt jede Zeile. */
+@media (max-width:699px),(max-width:999px) and (max-height:479px){
+ :root:not(.klein).zeitlos{--ob:calc(env(safe-area-inset-top) + 24px)}:root.mac:not(.klein).zeitlos{--ob:46px}
+ :root:not(.klein).zeitlos .inhalt{position:relative;display:block}:root:not(.klein).zeitlos :is(.kopf,.blattseite){display:contents}
+ :root:not(.klein).zeitlos .oben{position:sticky;top:0;z-index:3;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none;margin:calc(var(--ob)*-1) calc(var(--rand)*-1) 6px;padding:calc(var(--ob) - 11px) 0 0 var(--rand);border-right:calc(var(--rand) + 32px) solid transparent;background:var(--grund);box-shadow:0 6px 8px var(--grund)}
+ :root:not(.klein).zeitlos .oben button{padding:10px 0;flex:none}
+ :root:not(.klein).zeitlos .tippt .oben{position:relative}
+ :root:not(.klein).zeitlos .rechts{top:calc(var(--ob) - 9px);right:calc(var(--rand) - 9px);z-index:4}
+ :root:not(.klein).zeitlos .roller{scroll-padding-top:calc(env(safe-area-inset-top) + 24px)}
+}
 .seitenzeichen{width:56px;height:56px;border-radius:17px;background:var(--tief);display:grid;place-items:center;margin-bottom:16px}.seitenzeichen svg.zn{width:30px;height:30px;stroke-width:1.3}
 .zeitlos h1{font-size:38px;line-height:1.06}.zeitlos .rechts{top:4px;bottom:auto}
 
@@ -181,6 +191,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
  .nav .zweig button:first-child{padding-left:calc(10px + var(--t,0)*18px)}.nav .zweig:has(.auf) button:first-child{padding-right:30px}.nav .zweig .auf{width:26px;height:26px;min-height:0;margin-top:-13px;padding:0;display:grid;gap:0;border-radius:7px}.nav .zweig .auf svg.zn{width:13px;height:13px}
  .nav .seiten{margin-top:22px}.nav .unten{margin-top:auto}.nav .zieht{opacity:.75}
  :root:not(.klein) .roller{grid-area:1/2}
+ .oben .ersatz,.oben:has(>.ersatz:only-child){display:none}
  :root:not(.klein) .fuss{grid-area:2/1/auto/3;padding:6px 28px 12px}:root:not(.klein) .fuss:before{left:232px;height:26px}
  :root:not(.klein) .tasten{grid-area:2/1/auto/3;justify-content:center;gap:10px}:root:not(.klein) .tippt .fuss{display:none}
  :root:not(.klein) .unt{display:none}:root:not(.klein) .band{margin-top:0}
@@ -220,6 +231,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 .klein .z{padding-top:6px;padding-bottom:6px;min-height:34px}.klein .z.e1{--e:29px}.klein .z.e2{--e:58px}.klein .k{width:18px;height:18px;margin-right:11px}.klein .z.text,.klein .z.liste{line-height:22px;padding-top:2px;padding-bottom:2px;min-height:0}.klein .aufgabe+.text,.klein .aufgabe+.liste{padding-top:6px}.klein .z.titel,.klein .z.unter{min-height:0}.klein .z.titel{padding:14px 0 3px;line-height:22px;font-size:inherit}.klein .z.unter{padding:9px 0 1px;line-height:22px}.klein .z.seite{min-height:30px;padding-top:4px;padding-bottom:4px}.klein .seite>.k svg.zn{width:17px;height:17px}.klein .oben{margin:-4px 0 4px;font-size:13.5px;line-height:20px;padding-right:80px}.klein .oben button{padding:2px 0}.klein .wann{font-size:13.5px}.klein .wann button{line-height:22px}.klein .liste .tx:before{top:8.500px}
 .klein .offenzeile{font-size:14px;padding:3px 0 5px}.klein li{font-size:14.5px;line-height:20px;padding:6px 0}.klein .still{font-size:13.5px}
 .klein .frueher{padding-top:12px}.klein .jahr{margin:0}.klein .zahl{font-size:16px;line-height:22px}.klein .jahr p{font-size:14px;line-height:20px}.klein .jahr p.aufgabe:before{top:5.500px}
+.klein .oben .ersatz,.klein .oben:has(>.ersatz:only-child){display:none}
 .klein .fuss{padding-bottom:10px}.klein .band{margin-top:0}.klein .hinweis{bottom:58px;font-size:14px;line-height:20px;padding:8px 6px 8px 16px}.klein .blatt{max-height:calc(100% - 24px)}.klein .reihe{min-height:38px;padding-top:6px;padding-bottom:6px;font-size:15px}.klein .menue button{min-height:32px}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -229,7 +241,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 
 /* ---------- Telefon quer: wenig Höhe, darum Eingabe und Jahresband nebeneinander ---------- */
 @media (max-height:479px) and (max-width:999px) and (min-width:480px){
- :root:not(.klein) .inhalt{max-width:720px;width:100%;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:28px}
+ :root:not(.klein) .inhalt{max-width:720px;width:100%;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:28px}:root:not(.klein).zeitlos{--ob:calc(env(safe-area-inset-top) + 14px)}
  :root:not(.klein) h1{font-size:34px}:root:not(.klein) .tagname{margin:4px 0 8px}
  :root:not(.klein) .fuss{display:flex;align-items:center;gap:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}:root:not(.klein) .fuss .unt{flex:1 1 52%;min-width:0}:root:not(.klein) .fuss .band{flex:1 1 48%;min-width:0;width:0;margin:0 14px 0 0}:root:not(.klein) .fuss:before{height:18px}
  :root:not(.klein) .tippt .fuss,:root:not(.klein).zeitlos .fuss .band,:root:not(.klein) .tastatur .band{display:none}

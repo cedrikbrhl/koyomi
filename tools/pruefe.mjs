@@ -164,6 +164,16 @@ lauf('Abbrechen und Zurückfinden', N, async (c) => {
 lauf('Erster Sprung hat einen Rückweg', N, async (c) => {
   await c.js(`tagein.zeige('h2')`); await warte(250); ok('Zurück zu Heute ist da', await c.js(`!!document.querySelector('.oben .kam, .oben button[aria-label^="Zurück"]')`)); await c.js(`document.querySelector('.oben .kam').click()`); await warte(300); ok('und führt zu Heute', (await titel(c)).includes('Dezember'));
 });
+const RUECK = `(()=>{const e=document.querySelector('.oben .kam');if(!e)return 'fehlt';const r=e.getBoundingClientRect(),m=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e.contains(m)?e.textContent:'verdeckt'})()`;
+lauf('Am Telefon kommt man immer zurück', M, async (c) => {
+  await c.lade(`${U}#h0`); gl('Direkt geöffnet: Heute steht oben', await c.js(RUECK), 'Heute'); await c.klick('.kam'); await warte(300); gl('und führt hin', await titel(c), '30. Dezember');
+  await c.js(`tagein.zeige('h1')`); await warte(200); await c.js(`tagein.zeige('h2')`); await warte(300); gl('Rückweg zur Sammelseite trägt den Pfeil', await c.js(RUECK), 'Freunde');
+  await c.js(`document.querySelector('.roller').scrollTop=9999`); await warte(200); gl('bleibt beim Rollen stehen', await c.js(RUECK), 'Freunde');
+  await c.s('Page.reload'); await warte(300); await c.bis(`document.documentElement.classList.contains('bereit')`); await warte(300); gl('Neu geladen: weiß noch, woher', await c.js(RUECK), 'Freunde'); await c.klick('.kam'); await warte(300); gl('führt zurück', await titel(c), 'Freunde'); await c.klick('.kam'); await warte(300); gl('und weiter zu Heute', await titel(c), '30. Dezember');
+  await c.js(`tagein.zeige('h1')`); await warte(250); await c.js(`history.back=()=>{}`); await c.klick('.kam'); await warte(800); gl('auch ohne Verlauf', await titel(c), '30. Dezember');
+  await c.js(`tagein.zeige('spaeter')`); await warte(250); gl('Später hat ihn auch', await c.js(RUECK), 'Heute');
+});
+lauf('Am Telefon quer kommt man zurück', { ...M, breite: 844, hoehe: 390, finger: true, url: `${U}#h2` }, async (c) => { gl('Heute steht oben', await c.js(RUECK), 'Heute'); await c.js(`document.querySelector('.roller').scrollTop=9999`); await warte(200); gl('auch gerollt', await c.js(RUECK), 'Heute'); });
 lauf('Eingabefeld verlinkt und vergisst nichts', M, async (c) => {
   await c.klick('.eing textarea'); await c.tippe('Kuchen für @Tild'); await warte(100); await c.klick('.menue button'); await warte(100); gl('Name im Text', await c.js(`document.querySelector('.eing textarea').value`), 'Kuchen für Tilda'); await c.lade(); gl('Entwurf übersteht Neuladen', await c.js(`document.querySelector('.eing textarea').value`), 'Kuchen für Tilda');
   await c.klick('.plus'); await warte(200); ok('bleibt heute, verlinkt', (await c.zeilen()).includes('oKuchen für Tilda') && !!(await verweis(c, 'Tilda'))); gl('Entwurf ist weg', await c.js(`localStorage.getItem('tagein-entwurf')`), null);

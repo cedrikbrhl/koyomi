@@ -57,7 +57,7 @@ const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf 
 function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false } = {}) {
   if (!istTag(neu) && neu !== SPAETER && !lebt(lager.seite(neu))) neu = jetzt;
   const anders = neu !== ort; schliesse('weg');
-  if (anders) { gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck ? history.state?.von ?? null : still ? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : baum().pfad(ort)); offenAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
+  if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : baum().pfad(ort)); offenAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
@@ -88,7 +88,14 @@ let kopfWie = '';
 /** Der Weg nach oben: zuerst der kürzeste, dann alle anderen Seiten, die hierher zeigen. */
 const wegOben = (id) => { const b = baum(), p = b.pfad(id), rest = b.alleEltern(id).filter((e) => !p.includes(e)); return [...p.map((x) => [x, name(x), 'pfad']), ...rest.map((x) => [x, name(x), 'auch'])]; };
 const vonHier = () => (herkunft && herkunft !== ort && (istTag(herkunft) || herkunft === SPAETER || lebt(lager.seite(herkunft))) ? herkunft : null);
-const zeichneWeg = (id) => { const w = wegOben(id), von = vonHier(), kam = von && !w.some(([x]) => x === von) ? von : null; return el('nav.oben', { 'aria-label': 'Weg nach oben', hidden: !w.length && !kam }, kam ? el('button.kam', { 'aria-label': `Zurück zu ${name(kam)}`, onclick: () => history.back() }, el('i', { html: zeichen('links') }), name(kam)) : null, ...w.flatMap(([x, t, art], i) => [i ? el('i', { html: art === 'pfad' ? zeichen('rechts') : '' }, art === 'auch' ? '·' : null) : null, el('button', { onclick: () => (x === von ? history.back() : zeige(x)) }, t)]).filter(Boolean)); };
+/** Zurück, woher man kam. Hat das System den Verlauf inzwischen vergessen, geht es trotzdem dorthin. */
+let wechsel = 0; function geheZurueck(von) { const war = wechsel; history.back(); setTimeout(() => { if (wechsel === war) zeige(von); }, 400); }
+/** Steht über jeder Seite: links der Rückweg, daneben, wo sie sonst noch liegt. Ohne Herkunft (frisch geöffnet) führt er zu Heute; wo Heute ohnehin danebensteht, blendet app.css diesen Ersatz aus. */
+const zeichneWeg = (id) => {
+  const von = vonHier(), w = (id === SPAETER ? [] : wegOben(id)).filter(([x]) => x !== von), ziel = von ?? jetzt;
+  return el('nav.oben', { 'aria-label': 'Zurück und nach oben' }, el(`button.kam${von ? '' : '.ersatz'}`, { 'aria-label': `Zurück zu ${name(ziel)}`, onclick: () => (von ? geheZurueck(von) : zeige(jetzt)) }, el('i', { html: zeichen('links') }), name(ziel)),
+    ...w.flatMap(([x, t, art], i) => [i ? el('i', { html: art === 'pfad' ? zeichen('rechts') : '' }, art === 'auch' ? '·' : null) : null, el('button', { onclick: () => zeige(x) }, t)]).filter(Boolean));
+};
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
   zeichneKopf(); zeichneAuswahl(); zeichneOffen(); zeichneWeiter(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
@@ -105,14 +112,14 @@ lager.beobachte((was) => {
 
 function untertitel() { const n = abstand(jetzt, ort), w = TAGE[wochentag(ort)]; return `${n === 1 ? 'Morgen, ' : n === -1 ? 'Gestern, ' : ''}${w}${jahrVon(ort) !== jahrVon(jetzt) ? `, ${jahrVon(ort)}` : ''}`; }
 function zeichneKopf() {
-  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), wegOben(s.id).map(([id, t]) => [id, t]), vonHier() && [herkunft, name(herkunft)]]]); if (wie === kopfWie) return;
+  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), wegOben(s.id).map(([id, t]) => [id, t])], vonHier() && [herkunft, name(herkunft)]]); if (wie === kopfWie) return;
   const gleicheSeite = s && kopf.dataset.ort === ort; kopfWie = wie; kopf.dataset.ort = ort;
   if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (t.value !== s.titel) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); kopf.querySelector('.tagname').replaceWith(seitenZeile(s)); return; }
   const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr);
   if (istTag(ort)) {
     const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, anderen Tag wählen`, onclick: () => zeigeKalender({ bei: datum, tag: ort, voll, waehle: (t) => zeige(t) }) }, datumText(ort));
     kopf.replaceChildren(rechts, el('h1', {}, datum), el('p.tagname', {}, untertitel(), ort !== jetzt ? el('button.heim', { onclick: () => zeige(jetzt) }, 'Heute') : null));
-  } else if (!s) kopf.replaceChildren(rechts, el('h1', {}, 'Später'), el('p.tagname', {}, 'Ohne Tag, ohne Eile', KLEIN ? el('button.heim', { onclick: () => zeige(jetzt) }, 'Heute') : null));
+  } else if (!s) kopf.replaceChildren(rechts, zeichneWeg(SPAETER), el('h1', {}, 'Später'), el('p.tagname', {}, 'Ohne Tag, ohne Eile', KLEIN ? el('button.heim', { onclick: () => zeige(jetzt) }, 'Heute') : null));
   else {
     const ta = el('textarea', { rows: 1, 'aria-label': 'Titel der Seite', placeholder: 'Titel', enterkeyhint: 'next', spellcheck: 'false' }), t = el('div.titel', { 'data-t': s.titel }, ta); ta.value = s.titel;
     ta.addEventListener('input', () => { if (ta.value.includes('\n')) ta.value = ta.value.replace(/\n/g, ' '); t.dataset.t = ta.value; lager.tue((x) => x.seite(ort, { titel: ta.value }), { buendel: `titel:${ort}` }); });
