@@ -39,51 +39,58 @@ function schwebe(kasten, { bei, zu, rechts = false, behalte = false }) {
   return s;
 }
 
+/** Öffnet ein Menüeintrag ein weiteres Menü oder den Kalender, führt dort oben eine Zeile eine Ebene zurück. `stufe` gilt nur, solange der Eintrag ausgeführt wird. */
+let stufe = null; const nimmStufe = () => { const s = stufe; stufe = null; return s; };
+const eineZurueck = (s) => { schliesse('zurueck'); s.auf(); };
+const zurueckZeile = (s) => el('button.zurueck', { 'aria-label': `Zurück zu ${s.titel}`, tabindex: '-1', onclick: () => eineZurueck(s) }, el('span.bild', { html: zeichen('links') }), el('span.n', {}, s.titel));
 /** `suche`: Lange Listen bekommen oben ein Feld zum Filtern. */
 /** Einträge: { name, kurz, bild, an, tut } oder null für eine Trennung. `fremd`: Der Fokus bleibt im Textfeld, Tasten kommen über taste(). */
-export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, rechts = false, titel = 'Auswahl', zu = null }) {
+export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, rechts = false, titel = 'Auswahl', zu = null, auf = null, wieder = null, davor = null, ueber = fremd ? null : nimmStufe() }) {
+  const hoch = ueber ? zurueckZeile(ueber) : null; davor ??= ueber?.davor ?? document.activeElement;
   const kasten = el('div.menue', { role: 'menu', 'aria-label': titel, tabindex: '-1' }), feld = suche && eintraege.length > 8 ? el('input.filter', { type: 'text', placeholder: 'Suchen', 'aria-label': `${titel}, suchen`, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }) : null; let knoepfe = [], an = fremd ? 0 : -1;
-  const waehle = (i) => { const k = knoepfe[i]; if (!k) return; if (k.bleibt) { k.tut(); return; } schliesse('gewählt'); k.tut(); if (!fremd && !schwebt && document.activeElement === document.body && davor?.isConnected) davor.focus?.({ preventScroll: true }); };
+  const waehle = (i) => { const k = knoepfe[i]; if (!k) return; if (k.bleibt) { k.tut(); return; } const rolle = kasten.scrollTop; schliesse('gewählt');
+    stufe = { titel, davor, auf: () => { const m = wieder ? wieder() : (auf?.(), zeigeMenue({ bei, eintraege, suche, rechts, titel, zu, auf, davor, ueber })); m?.steh(k.name, rolle); } }; try { k.tut(); } finally { stufe = null; }
+    if (!fremd && !schwebt && document.activeElement === document.body && davor?.isConnected) davor.focus?.({ preventScroll: true }); };
   const zeige = (i) => { an = i; knoepfe.forEach((k, n) => { k.e.classList.toggle('an', n === i); if (n === i) { k.e.scrollIntoView({ block: 'nearest' }); if (!fremd && !feld) k.e.focus({ preventScroll: true }); } }); };
   const fuelle = (liste) => {
-    knoepfe = []; let kacheln = null; kasten.replaceChildren(...(feld ? [feld] : []), ...liste.map((x) => {
+    knoepfe = []; let kacheln = null; kasten.replaceChildren(...(hoch ? [hoch] : []), ...(feld ? [feld] : []), ...liste.map((x) => {
       if (!x) { kacheln = null; return el('hr'); }
       const i = knoepfe.length, e = el('button', { role: 'menuitem', tabindex: '-1', 'aria-label': x.titel || null, title: x.kachel && !GROB.matches ? x.name : null, onpointermove: () => { if (an !== i && !GROB.matches) zeige(i); }, onclick: () => waehle(i) }, x.bild ? el('span.bild', { html: zeichen(x.bild) }) : null, el('span.n', {}, x.name), x.an ? el('span.bild', { html: zeichen('fertig') }) : x.kurz ? el('em', {}, x.kurz) : null);
       if (x.schlimm) e.classList.add('schlimm'); knoepfe.push({ ...x, e }); if (!x.kachel) return e; if (kacheln) { kacheln.append(e); return null; } return kacheln = el('div.kacheln', { role: 'group' }, e);
     }).filter(Boolean)); if (feld && !knoepfe.length) kasten.append(el('p.nichts', {}, 'Nichts gefunden')); if (liste[0]?.leise) zeige(-1); else if (fremd ? !liste[0]?.kachel : feld && !GROB.matches) zeige(0); else an = -1;
   };
   fuelle(eintraege); if (fremd) ohneFokus(kasten);
-  const davor = document.activeElement;
-  schwebe(kasten, { bei, rechts, behalte: fremd, zu: (w) => { if (!fremd && w !== 'neu' && w !== 'gewählt') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
+  schwebe(kasten, { bei, rechts, behalte: fremd, zu: (w) => { if (!fremd && w !== 'neu' && w !== 'gewählt' && w !== 'zurueck') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
   const taste = (e) => {
     const flach = kasten.classList.contains('raster'), quer = flach || knoepfe[an]?.kachel, um = quer && flach ? { ArrowDown: 5, ArrowUp: -5, ArrowRight: 1, ArrowLeft: -1 }[e.key] : quer ? { ArrowDown: knoepfe.filter((k) => k.kachel).length - an, ArrowUp: -an - 1, ArrowRight: 1, ArrowLeft: -1 }[e.key] : { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (um) zeige((an + um + knoepfe.length * 2 + (an < 0 && um < 0 ? 1 : 0)) % knoepfe.length); else if (e.key === 'Escape') schliesse('esc'); else if (e.key === 'Tab') waehle(Math.max(0, an)); else if (e.key === 'Enter' && !fremd) waehle(Math.max(0, an)); else return false;
+    if (um) zeige((an + um + knoepfe.length * 2 + (an < 0 && um < 0 ? 1 : 0)) % knoepfe.length); else if (ueber && (e.key === 'Escape' || (e.key === 'ArrowLeft' && !feld?.value))) eineZurueck(ueber); else if (e.key === 'Escape') schliesse('esc'); else if (e.key === 'Tab') waehle(Math.max(0, an)); else if (e.key === 'Enter' && !fremd) waehle(Math.max(0, an)); else return false;
     e.preventDefault(); e.stopPropagation(); return true;
   };
   if (feld) feld.addEventListener('input', () => { const w = glatt(feld.value).split(/\s+/).filter(Boolean); fuelle(w.length ? eintraege.filter((x) => x && w.every((y) => glatt(x.name).includes(y))) : eintraege); feld.focus({ preventScroll: true }); });
   if (!fremd) { kasten.addEventListener('keydown', taste); (feld && !GROB.matches ? feld : kasten).focus({ preventScroll: true }); }
-  return { fuelle, taste, waehle: () => waehle(an), get leer() { return !knoepfe.length; }, get gewaehlt() { return an >= 0; } };
+  return { fuelle, taste, steh: (name, rolle) => { kasten.scrollTop = rolle; if (!GROB.matches) zeige(knoepfe.findIndex((k) => k.name === name)); }, waehle: () => waehle(an), get leer() { return !knoepfe.length; }, get gewaehlt() { return an >= 0; } };
 }
 
 /** Ein Monat zum Auswählen. Tage mit Inhalt tragen ihre Jahresfarbe. */
 export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = false, zu }) {
-  let [j, m] = (tag || heute()).split('-').map(Number); const jetzt = heute(), kasten = el('div.kalender', { role: 'dialog', 'aria-label': 'Tag wählen' }), davor = document.activeElement;
+  const ueber = nimmStufe(), hoch = ueber ? [zurueckZeile(ueber)] : [];
+  let [j, m] = (tag || heute()).split('-').map(Number); const jetzt = heute(), kasten = el('div.kalender', { role: 'dialog', 'aria-label': 'Tag wählen' }), davor = ueber?.davor ?? document.activeElement;
   const nimm = (t) => { schliesse('gewählt'); waehle(t); };
   let monate = false; const blaettere = (um) => { if (monate) j += um; else m += um; j += Math.floor((m - 1) / 12); m = (m - 1 + 120) % 12 + 1; zeichne(); };
   const oben = () => el('header', {}, el('button.monat', { 'aria-expanded': String(monate), 'aria-label': `${MONATE[m - 1]} ${j}, ${monate ? 'Tage zeigen' : 'anderen Monat wählen'}`, onclick: () => { monate = !monate; zeichne(); } }, monate ? String(j) : `${MONATE[m - 1]} ${j}`, el('i', { html: zeichen('runter') })), el('span', {}, knopf('links', monate ? 'Ein Jahr zurück' : 'Ein Monat zurück', () => blaettere(-1)), knopf('rechts', monate ? 'Ein Jahr weiter' : 'Ein Monat weiter', () => blaettere(1))));
   function zeichne(fokus) {
-    if (monate) { kasten.replaceChildren(oben(), el('div.monate', {}, ...MONATE.map((n, i) => el(`button${i === m - 1 ? '.an' : ''}`, { onclick: () => { m = i + 1; monate = false; zeichne(); } }, n)))); return; }
+    if (monate) { kasten.replaceChildren(...hoch, oben(), el('div.monate', {}, ...MONATE.map((n, i) => el(`button${i === m - 1 ? '.an' : ''}`, { onclick: () => { m = i + 1; monate = false; zeichne(); } }, n)))); return; }
     const erster = `${j}-${String(m).padStart(2, '0')}-01`, start = plus(erster, -((wochentag(erster) + 6) % 7)), zellen = [];
     for (let i = 0; i < 42; i++) {
       const t = plus(start, i), f = farbe(tagNr(t));
       zellen.push(el(`button${+t.slice(5, 7) === m ? '' : '.fremd'}${voll(t) ? '.voll' : ''}${t === jetzt ? '.heute' : ''}${t === tag ? '.an' : ''}`, { style: `--h:${f.h.toFixed(0)};--c:${f.c.toFixed(2)}`, 'data-t': t, 'aria-label': `${datumText(t)} ${t.slice(0, 4)}`, 'aria-current': t === jetzt ? 'date' : null, onclick: () => nimm(t) }, String(tagImMonat(t))));
     }
-    kasten.replaceChildren(oben(), el('div.wt', { 'aria-hidden': 'true' }, ...['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((x) => el('span', {}, x))), el('div.gitter', {}, ...zellen), el('footer', {}, el('button.still', { onclick: () => nimm(jetzt) }, 'Heute')));
+    kasten.replaceChildren(...hoch, oben(), el('div.wt', { 'aria-hidden': 'true' }, ...['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((x) => el('span', {}, x))), el('div.gitter', {}, ...zellen), el('footer', {}, el('button.still', { onclick: () => nimm(jetzt) }, 'Heute')));
     if (fokus) kasten.querySelector(`[data-t="${fokus}"]`)?.focus();
   }
   zeichne();
   kasten.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.stopPropagation(); schliesse('esc'); return; }
+    if (e.key === 'Escape') { e.stopPropagation(); if (ueber) eineZurueck(ueber); else schliesse('esc'); return; }
     const t = document.activeElement.dataset?.t, um = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!t || !um) return;
     e.preventDefault(); const n = plus(t, um); j = +n.slice(0, 4); m = +n.slice(5, 7); zeichne(n);
   });

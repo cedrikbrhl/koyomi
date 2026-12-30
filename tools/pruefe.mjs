@@ -17,6 +17,7 @@ lauf('Schreiben am Mac', { ...D, daten: null }, async (c) => {
   await c.tippe('{Meta+z}'); ok('⌘Z nimmt den Haken zurück', (await c.zeilen()).at(-1) === 'oHaken', await c.zeilen());
   for (let i = 0; i < 30; i++) await c.tippe('{Meta+z}'); gl('⌘Z bis leer', await c.zeilen(), []);
   for (let i = 0; i < 40; i++) await c.tippe('{Meta+Shift+z}'); ok('Wiederholen bis zum Ende', (await c.zeilen()).length === 8 && (await c.zeilen()).at(-1) === 'xHaken', await c.zeilen());
+  gl('nur Erledigtes trägt einen Strich', await c.js(`[...document.querySelectorAll('.zeilen .z.aufgabe:not(.phantom)')].every(e=>(getComputedStyle(e.querySelector('textarea')).textDecorationLine==='line-through')===e.classList.contains('fertig'))`), true); // sonst streicht Chrome Tippfehler durch
   await c.lade(); gl('nach Neuladen alles da', (await c.zeilen()).length, 8);
 });
 lauf('Teilen, Verbinden, Pfeile', { ...D, daten: null }, async (c) => {
@@ -177,6 +178,20 @@ lauf('Am Telefon quer kommt man zurück', { ...M, breite: 844, hoehe: 390, finge
 lauf('Eingabefeld verlinkt und vergisst nichts', M, async (c) => {
   await c.klick('.eing textarea'); await c.tippe('Kuchen für @Tild'); await warte(100); await c.klick('.menue button'); await warte(100); gl('Name im Text', await c.js(`document.querySelector('.eing textarea').value`), 'Kuchen für Tilda'); await c.lade(); gl('Entwurf übersteht Neuladen', await c.js(`document.querySelector('.eing textarea').value`), 'Kuchen für Tilda');
   await c.klick('.plus'); await warte(200); ok('bleibt heute, verlinkt', (await c.zeilen()).includes('oKuchen für Tilda') && !!(await verweis(c, 'Tilda'))); gl('Entwurf ist weg', await c.js(`localStorage.getItem('tagein-entwurf')`), null);
+});
+/* ---------- Untermenüs gehen eine Ebene zurück ---------- */
+const obenauf = (c) => c.js(`(()=>{const m=document.querySelector('.menue,.kalender');return m&&[m.getAttribute('aria-label'),m.querySelector('.zurueck')?.innerText.trim()||'']})()`), eineHoch = async (c) => { await c.klick('.zurueck'); await warte(150); };
+for (const [name, opt] of [['am Telefon', M], ['am Mac', { ...D, daten: M.daten }]]) lauf(`Eine Ebene zurück ${name}`, opt, async (c) => {
+  await c.js(`tagein.zeige('s2')`); await warte(250); await menue(c, 'Einordnen'); gl('Untermenü nennt die Ebene darüber', await obenauf(c), ['Einordnen unter', 'Mehr']); await eineHoch(c); gl('zurück im Menü', await obenauf(c), ['Mehr', '']);
+  await eintrag(c, 'Andere Seite'); gl('von dort in ein anderes', await obenauf(c), ['Welche Seite?', 'Mehr']); await c.tippe('{Escape}'); await warte(120); gl('Escape geht eine Ebene zurück', (await obenauf(c))?.[0], 'Mehr'); await c.tippe('{Escape}'); await warte(120); gl('dann zu', await obenauf(c), null);
+  await c.js(`tagein.heute()`); await warte(250); await c.klick('.zeilen .z:nth-child(2) textarea'); await warte(100); await c.tippe('{End} /'); await warte(120); await eintrag(c, 'Wann'); gl('Wann aus dem Schreibmenü', await obenauf(c), ['Wann?', 'Einfügen']); const vorher = await c.zeilen();
+  await eintrag(c, 'Anderer Tag'); gl('Kalender', await obenauf(c), ['Tag wählen', 'Wann?']); await c.klick('.kalender .monat'); await warte(80); gl('bleibt beim Monatswechsel', (await obenauf(c))[1], 'Wann?'); await eineHoch(c); gl('zurück zu Wann', await obenauf(c), ['Wann?', 'Einfügen']); await eineHoch(c); gl('zurück zum ersten Menü', await obenauf(c), ['Einfügen', '']); gl('Text unverändert', await c.zeilen(), vorher);
+  await eintrag(c, 'Überschrift'); ok('Eintrag wirkt danach noch', (await c.zeilen())[1].startsWith('#'), await c.zeilen()); gl('alles zu', await obenauf(c), null);
+  await c.js('tagein.einstellungen()'); await warte(250); await c.js(`[...document.querySelectorAll('.koerper button')].find(e=>e.innerText.includes('Vorlagen')).click()`); await warte(150); await c.tippe('{Escape}'); await warte(150); gl('Escape im Blatt: eine Ebene', await c.js(`document.querySelector('.koerper header b')?.textContent`), 'Einstellungen');
+});
+lauf('Daneben tippen schließt alles', M, async (c) => {
+  await c.js(`tagein.zeige('s2')`); await warte(250); await menue(c, 'Einordnen'); const r = await c.js(`(()=>{const r=document.querySelector('.menue').getBoundingClientRect();return{x:20,y:Math.min(innerHeight-90,r.bottom+40),w:innerWidth,b:r.bottom,k:document.querySelector('.menue .zurueck').offsetHeight}})()`); ok('groß genug für den Finger', r.k >= 44, r); await c.klick({ x: r.x, y: r.y }); await warte(200); gl('alles zu', await obenauf(c), null);
+  await c.klick('.zeilen .z:nth-child(1) textarea'); await warte(120); await knopfLeiste(c, 'Mehr'); await warte(150); await eintrag(c, 'Auf eine Seite'); gl('Auf eine Seite legen', await obenauf(c), ['Auf welche Seite?', 'Mehr']); await eineHoch(c); gl('zurück', await obenauf(c), ['Mehr', '']); ok('Menü ganz im Bild', await c.js(`(()=>{const r=document.querySelector('.menue').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})()`));
 });
 await Promise.all((teil ? [1, 2] : [1, 2, 3, 4]).map(async () => { for (let f; (f = schlange.shift());) await f(); }));
 console.log(fehler ? `\n${fehler} Fehler` : '\nAlles gut'); process.exit(fehler ? 1 : 0);

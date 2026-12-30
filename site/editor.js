@@ -163,15 +163,16 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   function zeilenMenue(id, bei) {
     if (id === phantom?.id) return;
     const o = els.get(id); o.e.classList.add('gemeint');
-    if (z(id).art === 'seite') { zeigeMenue({ bei, titel: 'Seite', zu: () => o.e.classList.remove('gemeint'), eintraege: [{ name: 'Öffnen', bild: 'offen', tut: () => oeffne(id) }, { name: 'Auf eine Seite legen …', bild: 'rechts', tut: () => wohin(id, bei) }, { name: 'In Text verwandeln', bild: 'text', tut: () => { taten.art(id, 'text'); taten.loese(id); } }, null, { name: 'Hier entfernen', bild: 'weg', tut: () => { taten.loesche(id); hinweis('Entfernt. Die Seite selbst bleibt.', { name: 'Rückgängig', tut: rueckgaengig }); } }] }); return; }
-    zeigeMenue({ bei, titel: 'Zeile', zu: () => o.e.classList.remove('gemeint'), eintraege: [...(z(id).art === 'strich' ? [] : [...arten(id).filter((a) => a.art !== 'strich').map((a) => ({ ...a, kachel: true, kurz: '' })), null]), ...wege(id, () => bei), null, ...(z(id).art === 'strich' ? [] : [...mitSeite(id, false, bei), null]), { name: 'Löschen', bild: 'korb', schlimm: true, tut: () => loesche(id) }] });
+    if (z(id).art === 'seite') { zeigeMenue({ bei, titel: 'Seite', auf: () => o.e.classList.add('gemeint'), zu: () => o.e.classList.remove('gemeint'), eintraege: [{ name: 'Öffnen', bild: 'offen', tut: () => oeffne(id) }, { name: 'Auf eine Seite legen …', bild: 'rechts', tut: () => wohin(id, bei) }, { name: 'In Text verwandeln', bild: 'text', tut: () => { taten.art(id, 'text'); taten.loese(id); } }, null, { name: 'Hier entfernen', bild: 'weg', tut: () => { taten.loesche(id); hinweis('Entfernt. Die Seite selbst bleibt.', { name: 'Rückgängig', tut: rueckgaengig }); } }] }); return; }
+    zeigeMenue({ bei, titel: 'Zeile', auf: () => o.e.classList.add('gemeint'), zu: () => o.e.classList.remove('gemeint'), eintraege: [...(z(id).art === 'strich' ? [] : [...arten(id).filter((a) => a.art !== 'strich').map((a) => ({ ...a, kachel: true, kurz: '' })), null]), ...wege(id, () => bei), null, ...(z(id).art === 'strich' ? [] : [...mitSeite(id, false, bei), null]), { name: 'Löschen', bild: 'korb', schlimm: true, tut: () => loesche(id) }] });
   }
 
   /** Der Knopf mit den drei Punkten über der Tastatur: alles, was sonst „/“ und der Kreis können. Der Text bleibt unberührt, die Tastatur offen. */
   function schreibMenue(id, bei) {
     if (menue) { schliesse('esc'); return; } if (fest(z(id))) { zeilenMenue(id, bei); return; }
     const ta = feld(id), stelle = () => els.get(id).tx, leer = !z(id).text.trim(), hat = (n) => (x) => x.name.startsWith(n); nachPos = ta.selectionStart; const w = wege(id, stelle), v = mitVorlage(id, stelle);
-    menue = zeigeMenue({ bei, fremd: true, rechts: true, titel: 'Mehr', zu: () => { menue = null; }, eintraege: [...arten(id, true).map((a) => ({ ...a, kachel: true, kurz: '', an: false })), null, ...(leer ? [] : w.filter(hat('Auf eine'))), ...mitSeite(id, true).slice(1), ...v, ...(leer ? [] : w.filter((x) => /Jahr/.test(x.name))), ...(id === phantom?.id ? [] : [null, ...[['Nach oben', 'hoch', -1], ['Nach unten', 'runter', 1]].map(([name, bild, um]) => ({ name, bild, bleibt: true, tut: () => { const p = feld(id).selectionStart; taten.hebe(id, um); fokussiere(id, p); } })), null, { name: 'Löschen', bild: 'korb', schlimm: true, tut: () => loesche(id) }])] });
+    const eintraege = [...arten(id, true).map((a) => ({ ...a, kachel: true, kurz: '', an: false })), null, ...(leer ? [] : w.filter(hat('Auf eine'))), ...mitSeite(id, true).slice(1), ...v, ...(leer ? [] : w.filter((x) => /Jahr/.test(x.name))), ...(id === phantom?.id ? [] : [null, ...[['Nach oben', 'hoch', -1], ['Nach unten', 'runter', 1]].map(([name, bild, um]) => ({ name, bild, bleibt: true, tut: () => { const p = feld(id).selectionStart; taten.hebe(id, um); fokussiere(id, p); } })), null, { name: 'Löschen', bild: 'korb', schlimm: true, tut: () => loesche(id) }])];
+    menue = zeigeMenue({ bei, fremd: true, rechts: true, titel: 'Mehr', zu: () => { menue = null; }, eintraege, wieder: () => zeigeMenue({ bei: stelle(), titel: 'Mehr', eintraege, davor: feld(id) }) });
   }
   /** Setzt „@“ an die Schreibstelle und merkt sich, wie es vorher war. Wer abbricht, bekommt genau das zurück. */
   function setzeZeichen(id, ta, was) {
@@ -199,10 +200,10 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
       if (!l.length) { if (menue) { menue = null; schliesse('leer'); } } else if (menue) menue.fuelle(l); else menue = zeigeMenue({ bei: stelle(), eintraege: l, fremd: true, titel: 'Seite verlinken', zu: zugemacht(id, ab) });
       return;
     }
-    const alle = [...arten(id, true), null, ...mitSeite(id, true), ...mitVorlage(id, stelle, !!frage), null, ...wege(id, stelle), ...(id === phantom?.id || !(ta.value.slice(0, ab) + ta.value.slice(ab + 1 + m[2].length)).trim() ? [] : [null, { name: 'Löschen', bild: 'korb', schlimm: true, tut: () => loesche(id) }])].map(putze), liste = frage ? alle.filter((x) => x && glatt(x.name).split(/\s+/).some((w) => w.startsWith(frage)) || (x && glatt(x.name).startsWith(frage))) : alle;
+    const roh = [...arten(id, true), null, ...mitSeite(id, true), ...mitVorlage(id, stelle, !!frage), null, ...wege(id, stelle), ...(id === phantom?.id || !(ta.value.slice(0, ab) + ta.value.slice(ab + 1 + m[2].length)).trim() ? [] : [null, { name: 'Löschen', bild: 'korb', schlimm: true, tut: () => loesche(id) }])], alle = roh.map(putze), liste = frage ? alle.filter((x) => x && glatt(x.name).split(/\s+/).some((w) => w.startsWith(frage)) || (x && glatt(x.name).startsWith(frage))) : alle;
     if (!liste.length) { if (menue) { menue = null; schliesse('leer'); } return; }
     if (menue) { menue.fuelle(liste); return; }
-    menue = zeigeMenue({ bei: stelle(), eintraege: liste, fremd: true, titel: 'Einfügen', zu: zugemacht(id, ab) });
+    menue = zeigeMenue({ bei: stelle(), eintraege: liste, fremd: true, titel: 'Einfügen', zu: zugemacht(id, ab), wieder: () => zeigeMenue({ bei: stelle(), titel: 'Einfügen', eintraege: roh, davor: feld(id) }) });
   }
 
   /* ---------- Tippen ---------- */
