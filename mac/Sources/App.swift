@@ -203,6 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                              punkt("Ausschneiden", #selector(NSText.cut(_:)), "x"), punkt("Kopieren", #selector(NSText.copy(_:)), "c"), punkt("Einsetzen", #selector(NSText.paste(_:)), "v"), punkt("Alles auswählen", #selector(NSText.selectAll(_:)), "a")])
         reihe("Darstellung", [punkt("Heute", web, "j", was: "heute()"), .separator(), punkt("Vollbild", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
         reihe("Fenster", [punkt("Im Dock ablegen", #selector(NSWindow.performMiniaturize(_:)), "m"), punkt("Zoomen", #selector(NSWindow.performZoom(_:))), .separator(), punkt("Großes Fenster", #selector(oeffne), "0")])
+        reihe("Hilfe", [punkt("Koyomi-Hilfe", web, "?", was: "hilfe()")])
         NSApp.mainMenu = haupt
     }
     @objc private func befehl(_ p: NSMenuItem) {

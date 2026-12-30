@@ -1,0 +1,43 @@
+// Koyomi, Hilfe: hier steht alles, was die App kann, damit sie es sonst nirgends erklären muss.
+/** Abschnitte mit [Frage, Antwort]. `finger`: Handy oder Tablet, `mac`: die Mac-App. */
+export function hilfe({ finger, mac }) {
+  const w = (am, sonst) => (finger ? am : sonst);
+  return [
+    { name: 'Tage', bild: 'kalender', punkte: [
+      ['Ein Blatt für jeden Tag', 'Was du aufschreibst, bleibt an seinem Tag. Ein Jahr später steht es unter demselben Datum als Rückblick wieder da.'],
+      ['Blättern', w('Wische nach links oder rechts. Oder ziehe am bunten Band unten: Jede Scheibe ist ein Tag.', 'Klicke im bunten Band auf einen Tag oder ziehe daran.')],
+      ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. „Zu heute“ bringt dich zurück.`],
+      ['Jedes Jahr', `Für Jahrestage: ${w('Halte die Zeile gedrückt', 'Klicke mit rechts auf die Zeile')} und wähle „Jedes Jahr“.`],
+    ] },
+    { name: 'Aufgaben', bild: 'aufgabe', punkte: [
+      ['Aufschreiben', 'Schreib einfach los. Steht am Anfang oder Ende ein Tag, etwa „morgen“, „Freitag“ oder „12. März“, erkennt Koyomi ihn und schlägt ihn vor.'],
+      ['Abhaken', w('Tippe auf den Kreis.', 'Klicke auf den Kreis.')],
+      ['Umsortieren', w('Halte die Aufgabe kurz gedrückt und ziehe sie nach oben oder unten.', 'Ziehe die Aufgabe am Kreis nach oben oder unten.')],
+      ['Auf einen anderen Tag', `${w('Halte die Aufgabe gedrückt und ziehe sie an den rechten Rand', 'Ziehe die Aufgabe am Kreis an den rechten Rand')}: Das ist der nächste Tag. Bleibst du dort, geht es Tag für Tag weiter. Links geht es zurück. Losgelassen liegt sie auf dem Tag, der gerade dasteht. Weiter entfernte Tage wählst du über „Wann“.`],
+      ['Löschen', w('Tippe die Aufgabe an, dann auf den Papierkorb über der Tastatur.', 'Zeige auf die Zeile und klicke rechts auf den Papierkorb.')],
+      ['Nicht geschafft', 'Nichts wandert von selbst. Offenes von früher steht oben auf dem heutigen Blatt. Dort legst du es auf heute, auf morgen oder löschst es.'],
+      ['Später', `Der Ort für alles ohne Tag. ${w('Er steht oben, wenn du links unten auf die drei Striche tippst.', 'Er steht in der Seitenleiste und unter „Suchen“.')}`],
+    ] },
+    { name: 'Notizen und Seiten', bild: 'blatt', punkte: [
+      ['Text statt Aufgabe', w('Der erste Knopf über der Tastatur wechselt zwischen Aufgabe und Text. Überschriften und Listen liegen hinter den drei Punkten.', 'Tippe „/“ und wähle Text, Überschrift oder Liste.')],
+      ['Seiten', `Für alles, was nicht an einem Tag hängt, etwa Reisen, Menschen oder Ideen. ${w('Alle Seiten und „Neue Seite“ findest du über die drei Striche links unten.', 'Alle Seiten und „Neue Seite“ stehen in der Seitenleiste und unter „Suchen“.')}`],
+      ['Verknüpfen', 'Tippe „@“ und den Namen einer Seite. Auf der Seite steht dann auch, an welchen Tagen du über sie geschrieben hast.'],
+      ['Ordnen', 'Seiten können auf anderen Seiten liegen, auch auf mehreren. Das geht über die drei Punkte oben rechts.'],
+      ['Menschen', 'Auf Seiten unter „Menschen“ oder „Freunde“ trägst du mit „+ Treffen“ ein Treffen am heutigen Tag ein.'],
+    ] },
+    { name: 'Vorlagen', bild: 'fertig', punkte: [
+      ['Benutzen', `Eine leere Seite bietet dir Vorlagen an. In einer Zeile findest du sie ${w('hinter den drei Punkten über der Tastatur', 'mit „/“')}.`],
+      ['Ändern', 'Unter Einstellungen, Vorlagen. Was du damit schon geschrieben hast, bleibt, wie es ist.'],
+      ['Selbst machen', 'Öffne eine fertige Seite und wähle hinter den drei Punkten „Als Vorlage sichern“.'],
+    ] },
+    { name: 'Geräte und Sicherheit', bild: 'person', punkte: [
+      ['Abgleich', 'Melde dich auf jedem Gerät in den Einstellungen an, dann ist überall dasselbe. Ohne Anmeldung bleiben deine Texte nur auf diesem Gerät.'],
+      ['Ohne Netz', 'Koyomi läuft weiter. Deine Änderungen gehen raus, sobald wieder Verbindung da ist.'],
+      ['Papierkorb', 'Gelöschtes liegt dort 30 Tage. Direkt danach hilft auch „Rückgängig“.'],
+      ['Sicherung', '„Sicherung speichern“ legt alles in eine Datei. „Sicherung zurückspielen“ holt es wieder.'],
+      !mac && ['Aktualisieren', finger ? 'Ziehe das Blatt oben herunter oder tippe in den Einstellungen auf „Koyomi aktualisieren“.' : 'In den Einstellungen auf „Koyomi aktualisieren“.'],
+      finger && ['Auf den Home-Bildschirm', 'Tippe in Safari auf Teilen, dann auf „Zum Home-Bildschirm“. Melde dich vorher an oder sichere deine Texte, denn die App dort fängt leer an.'],
+      mac && ['In der Menüleiste', 'Ein Klick auf das Zeichen oben zeigt den heutigen Tag, auch mit ⌃⌥N. Ein Rechtsklick zeigt weitere Möglichkeiten.'],
+    ].filter(Boolean) },
+  ];
+}

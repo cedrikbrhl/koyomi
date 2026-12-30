@@ -108,20 +108,33 @@ export function hinweis(text, tat = null, dauer = 6000) {
 }
 
 /* ---------- Ziehen in einer Liste ---------- */
-/** Verschiebt ein Element senkrecht in seiner Liste. `ab(nachElement|null)` bekommt das Element, hinter dem es landen soll. */
-export function ziehe({ e, element, mit = [element], liste, roller, ab }) {
-  const block = new Set(mit), app = document.querySelector('.app'), strich = el('div.ablage'), y0 = e.clientY, s0 = roller.scrollTop; let y = y0, ziel, lauf = 0;
-  mit.forEach((x) => x.classList.add('zieht')); app.append(strich); app.classList.add('amZiehen');
-  const andere = () => liste().filter((x) => !block.has(x));
-  function lege() {
-    const a = app.getBoundingClientRect(), l = andere(); let nach = null; for (const x of l) { const r = x.getBoundingClientRect(); if (y > r.top + r.height / 2) nach = x; }
-    ziel = nach; const r = (nach || l[0] || element).getBoundingClientRect(); strich.style.cssText = `left:${r.left - a.left}px;width:${r.width}px;top:${(nach ? r.bottom : r.top) - a.top - 1}px`;
-    const um = y - y0 + roller.scrollTop - s0; mit.forEach((x) => { x.style.transform = `translateY(${um}px)`; });
+/** Verschiebt ein Element senkrecht in seiner Liste. `ab(nachElement|null)` bekommt das Element, hinter dem es landen soll.
+ *  `rand` macht die Seitenränder zu Nachbartagen: `schritt(tag|null, ±1)` nennt den nächsten, `wort` und `genau` benennen ihn, `zeig(tag|null)` meldet, was gerade gilt, `ab(tag)` legt ab. Wer am Rand bleibt, zählt weiter. */
+export function ziehe({ e, element, mit = [element], liste, roller, ab, rand = null }) {
+  const block = new Set(mit), app = document.querySelector('.app'), strich = el('div.ablage'), x0 = e.clientX, y0 = e.clientY, s0 = roller.scrollTop; let x = x0, y = y0, ziel, lauf = 0, seite = 0, tag = null, uhr = 0;
+  mit.forEach((q) => q.classList.add('zieht')); app.append(strich); app.classList.add('amZiehen');
+  const andere = () => liste().filter((q) => !block.has(q));
+  const griffe = rand ? [-1, 1].map((um) => { const t = rand.schritt(null, um); return t && el(`div.randtag${um < 0 ? '.links' : '.rechts'}`, { 'aria-hidden': 'true' }, el('span', {}, rand.wort(t))); }) : [], blase = el('div.randziel', { role: 'status' }); app.append(...griffe.filter(Boolean));
+  /** Am Handy ist es der Bildschirmrand, im breiten Fenster ein Streifen neben dem Text. */
+  const raender = () => { const r = roller.getBoundingClientRect(), t = element.parentNode.getBoundingClientRect(); return [Math.max(r.left, t.left - 90), Math.min(r.right, t.right + 90)]; };
+  const setze = (t) => { tag = t; rand.zeig(t); griffe.forEach((g, i) => { const um = i ? 1 : -1; if (g) g.firstChild.textContent = rand.wort(t && seite === um ? t : rand.schritt(null, um)); }); if (!t) { blase.remove(); return; } blase.replaceChildren(el('b', {}, rand.wort(t)), el('small', {}, rand.genau(t))); if (!blase.isConnected) app.append(blase); blase.style.animation = 'none'; void blase.offsetWidth; blase.style.animation = ''; };
+  const weiter = (um, warte) => { uhr = setTimeout(() => { const t = rand.schritt(tag, um); if (!t) return; const erster = !tag; setze(t); lege(); weiter(um, erster ? 950 : 600); }, warte); };
+  function amRand() {
+    if (!rand) return; const [l, r] = raender(), nah = GROB.matches ? 34 : 44, s = x < l + nah && x0 - x > 18 ? -1 : x > r - nah && x - x0 > 18 ? 1 : 0; if (s === seite) return;
+    seite = s; clearTimeout(uhr); if (tag) setze(null); if (s) weiter(s, 130);
   }
-  const roll = () => { const r = roller.getBoundingClientRect(), v = y < r.top + 50 ? y - r.top - 50 : y > r.bottom - 60 ? y - r.bottom + 60 : 0; if (v) { roller.scrollTop += v * .25; lege(); } lauf = requestAnimationFrame(roll); };
-  const zug = (x) => { x.preventDefault(); y = (x.touches?.[0] || x).clientY; lege(); };
-  const ende = (gilt) => { cancelAnimationFrame(lauf); for (const [n, f] of hoerer) removeEventListener(n, f, true); mit.forEach((x) => { x.classList.remove('zieht'); x.style.transform = ''; }); strich.remove(); app.classList.remove('amZiehen'); if (gilt && Math.abs(y - y0) > 4) ab(ziel); };
-  const hoerer = [['pointermove', zug], ['touchmove', zug], ['pointerup', () => ende(true)], ['pointercancel', () => { if (!GROB.matches) ende(false); }], ['touchend', () => ende(true)], ['touchcancel', () => ende(false)], ['keydown', (x) => { if (x.key === 'Escape') { x.preventDefault(); x.stopPropagation(); ende(false); } }]];
+  function lege() {
+    const a = app.getBoundingClientRect(), l = andere(); let nach = null; for (const q of l) { const r = q.getBoundingClientRect(); if (y > r.top + r.height / 2) nach = q; }
+    ziel = nach; const r = (nach || l[0] || element).getBoundingClientRect(); strich.hidden = !!tag || !l.length; strich.style.cssText = `left:${r.left - a.left}px;width:${r.width}px;top:${(nach ? r.bottom : r.top) - a.top - 1}px`;
+    const um = y - y0 + roller.scrollTop - s0; mit.forEach((q) => { q.style.transform = `translate(${rand ? (x - x0) * .3 : 0}px,${um}px)`; q.classList.toggle('geht-weg', !!tag); });
+    if (!rand) return; const [li, re] = raender(), h = Math.max(70, Math.min(a.height - 70, y - a.top));
+    griffe.forEach((g, i) => { if (!g) return; g.style.top = `${h}px`; g.style[i ? 'right' : 'left'] = `${i ? a.right - re : li - a.left}px`; g.classList.toggle('an', !!tag && seite === (i ? 1 : -1)); });
+    const oben = h > 170; blase.style.cssText = `top:${h + (oben ? -58 : 58)}px;${seite < 0 ? `left:${li - a.left + 40}px` : `right:${a.right - re + 40}px`}`;
+  }
+  const roll = () => { const r = roller.getBoundingClientRect(), v = seite ? 0 : y < r.top + 50 ? y - r.top - 50 : y > r.bottom - 60 ? y - r.bottom + 60 : 0; if (v) { roller.scrollTop += v * .25; lege(); } lauf = requestAnimationFrame(roll); };
+  const zug = (q) => { q.preventDefault(); const p = q.touches?.[0] || q; x = p.clientX; y = p.clientY; amRand(); lege(); };
+  const ende = (gilt) => { cancelAnimationFrame(lauf); clearTimeout(uhr); const t = tag; for (const [n, f] of hoerer) removeEventListener(n, f, true); mit.forEach((q) => { q.classList.remove('zieht', 'geht-weg'); q.style.transform = ''; }); for (const q of [strich, blase, ...griffe]) q?.remove(); app.classList.remove('amZiehen'); if (tag) rand.zeig(null); if (!gilt) return; if (t) rand.ab(t); else if (!seite && Math.abs(y - y0) > 4) ab(ziel); };
+  const hoerer = [['pointermove', zug], ['touchmove', zug], ['pointerup', () => ende(true)], ['pointercancel', () => { if (!GROB.matches) ende(false); }], ['touchend', () => ende(true)], ['touchcancel', () => ende(false)], ['keydown', (q) => { if (q.key === 'Escape') { q.preventDefault(); q.stopPropagation(); ende(false); } }]];
   for (const [n, f] of hoerer) addEventListener(n, f, { capture: true, passive: false }); lege(); roll();
 }
 export { abstand };

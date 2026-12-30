@@ -94,7 +94,10 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .z.neu{animation:neu .55s var(--weich)}@keyframes neu{0%{opacity:0;transform:translateY(8px)}}
 .z.gemeint:before,.z.zieht:before{content:"";position:absolute;inset:1px -10px;border-radius:11px;background:var(--tief);z-index:-1}
 .zeilen{isolation:isolate}
-.z.zieht{z-index:3;opacity:.92}
+.z.zieht{z-index:3;opacity:.92}.z.geht-weg{opacity:.5}
+.randtag{position:absolute;z-index:8;width:26px;height:112px;margin-top:-56px;display:grid;place-items:center;background:var(--tief);color:var(--akzent);font-size:13px;line-height:16px;font-weight:650;pointer-events:none;animation:neu .25s var(--weich);transition:background .15s,color .15s,width .15s}.randtag span{writing-mode:vertical-rl;white-space:nowrap}.randtag.links span{transform:rotate(180deg)}
+.randtag.links{border-radius:0 13px 13px 0}.randtag.rechts{border-radius:13px 0 0 13px}@media (pointer:fine){.randtag{border-radius:13px!important}}.randtag.an{width:32px;background:var(--akzent);color:var(--grund)}
+.randziel{position:absolute;z-index:26;transform:translateY(-50%);background:var(--tinte);color:var(--grund);border-radius:18px;padding:9px 17px 10px;pointer-events:none;box-shadow:0 12px 30px -12px #0008;animation:tippe .22s var(--weich);white-space:nowrap}.randziel b,.randziel small{display:block}.randziel b{font:650 20px/25px "Tagein Display";letter-spacing:-.02em}.randziel small{font-size:14px;line-height:19px;opacity:.75}@keyframes tippe{0%{opacity:.4;transform:translateY(-50%) scale(.94)}}
 .ablage{position:absolute;height:2.5px;border-radius:2px;background:var(--akzent);pointer-events:none;z-index:9}
 .amZiehen,.amZiehen *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
 .mess{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -123,12 +126,12 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 /* ---------- Früher ---------- */
 .frueher{padding-top:22px}
 .jahr{margin-bottom:24px}.zahl{font:650 21px/28px "Tagein Display","Tagein Text";letter-spacing:-.02em;display:block}
-.jahr p,.anfang p{font-size:15px;line-height:23px;color:var(--leise);overflow-wrap:anywhere}
+.jahr p{font-size:15px;line-height:23px;color:var(--leise);overflow-wrap:anywhere}
 .jahr p+p{margin-top:3px}.jahr p.titel,.jahr p.unter{display:block;font-weight:650;margin-top:8px}.jahr p.titel:after{display:none}
 .jahr p.aufgabe,.jahr p.liste{padding-left:18px;position:relative}.jahr p.aufgabe:before{content:"";position:absolute;left:0;top:7px;width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.4px currentColor}.jahr p.aufgabe.fertig:before{background:currentColor}.jahr p.fertig{text-decoration:line-through}.jahr p.liste:before{content:"";position:absolute;left:3px;top:10px;width:4px;height:4px;border-radius:50%;background:currentColor}
 .rand{color:var(--leise);font-size:15px;line-height:24px;margin-bottom:12px}.jahr.tag{margin-bottom:20px}.jahr.tag .zahl{font-size:17px;line-height:25px;letter-spacing:-.01em}.jahr p.seite{font-weight:600}
 .jahr p.e1{margin-left:16px}.jahr p.e2{margin-left:32px}
-.jahr .still,.anfang .still{margin-left:-8px}.anfang .still{margin-top:3px}
+.jahr .still{margin-left:-8px}
 
 /* ---------- Fuß ---------- */
 .fuss{position:relative;flex:none;padding-bottom:max(12px,calc(env(safe-area-inset-bottom) + 2px));z-index:2}
@@ -184,6 +187,9 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 .koerper header{display:flex;align-items:center;gap:4px;padding:0 4px 8px;color:var(--leise)}.koerper header b{flex:1;color:var(--tinte);font:650 19px/26px "Tagein Display";letter-spacing:-.02em}
 .koerper h3{font:650 15px/22px "Tagein Text";padding:14px 14px 4px}
 .kasten{background:var(--tief);border-radius:16px;padding:14px 16px;margin:2px 4px 10px;font-size:15px;line-height:22px}.kasten p{color:var(--leise);margin-top:2px}.kasten input{display:block;width:100%;height:44px;border-radius:11px;background:var(--grund);padding:0 14px;margin-top:8px;font-size:16px}.kasten .still{margin:10px 0 0 -8px}.kasten .fehler{color:var(--tinte);font-weight:600;margin-top:8px}
+[data-sicht=hilfe] .koerper header{position:sticky;top:0;z-index:1;background:var(--blatt)}.thema{scroll-margin-top:46px}
+.thema summary{display:flex;align-items:center;gap:13px;min-height:48px;padding:9px 14px;border-radius:12px;line-height:24px;cursor:pointer;list-style:none}.thema summary::-webkit-details-marker{display:none}.thema summary span{flex:1}.thema summary i{color:var(--akzent)}.thema .pfeil{color:var(--leise)}.thema .pfeil svg.zn{width:16px;height:16px;transition:transform .2s var(--weich)}.thema[open] .pfeil svg{transform:rotate(180deg)}.thema[open] summary{font-weight:650}
+.thema dl:not(.tastenliste){padding:0 14px 14px 45px;font-size:15px;line-height:22px}.thema dl:not(.tastenliste) dt{font-weight:650;margin-top:12px}.thema dl:not(.tastenliste) dt:first-child{margin-top:2px}.thema dl:not(.tastenliste) dd{margin:1px 0 0;color:var(--leise);overflow-wrap:anywhere}.thema .tastenliste{padding-left:45px}
 .tastenliste{display:grid;grid-template-columns:auto 1fr;gap:9px 20px;padding:4px 14px 12px;font-size:15px;line-height:22px}.tastenliste dt{color:var(--leise);white-space:pre}.tastenliste dd{margin:0}
 
 /* ---------- Seitenliste ---------- */

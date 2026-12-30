@@ -1,13 +1,13 @@
 // Koyomi, Editor: jede Zeile ein eigenes Textfeld. Zeichnet nur, was sich geändert hat, damit Cursor und Tastatur stehen bleiben.
 import { ahne, zeichen } from './zeichen.js';
-import { datumText, leseEingabe, leseGeburtstag, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt } from './kern.js';
+import { TAGE, datumText, leseEingabe, leseGeburtstag, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt } from './kern.js';
 import { GROB, el, ohneFokus, schliesse, schwebendes, umschalt, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
 
 const HAKEN = '<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>';
 const APFEL = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 export const befehl = (e) => (APFEL ? e.metaKey && !e.ctrlKey : e.ctrlKey);
 
-export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis, geheZu, neuDarin, beiFokus, rueckgaengig, nachOben = () => false }) {
+export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis, geheZu, neuDarin, beiFokus, rueckgaengig, nachOben = () => false, zeigeTag = () => {} }) {
   let ort = null, oben = [], eigene = [], leerText = '', kopfArt = 'text', phantom = null, menue = null, wandlung = null, weich = false, abbruch = null, ebenZu = false, eingesetzt = null, nachPos = null;
   const els = new Map(), tag = () => (istTag(ort) ? ort : null);
   const z = (id) => (id === phantom?.id ? phantom : lager.zeile(id));
@@ -126,8 +126,18 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   }
 
   /* ---------- Menüs ---------- */
+  function legeAuf(ids, t) {
+    const erste = lager.zeile([ids].flat()[0]), jedes = erste?.jaehrlich && erste.ort !== t; taten.aufTag(ids, t);
+    if (jedes) hinweis(`Kommt jetzt jedes Jahr am ${datumText(t)}`, { name: 'Rückgängig', tut: rueckgaengig }); else if (t !== ort) hinweis(`Liegt jetzt ${/^\d/.test(naehe(t, heute())) ? 'am' : 'auf'} ${naehe(t, heute()).replace(/^(Heute|Morgen|Gestern)$/, (x) => x.toLowerCase())}`, { name: 'Rückgängig', tut: rueckgaengig });
+  }
+  /** An den Rand gezogen: rechts der nächste Tag, links der vorige. Von „Später“ und von Seiten aus geht es rechts mit heute los. */
+  function randtage(id) {
+    const d = z(id); if (!istTag(ort) && ort !== SPAETER && d.art !== 'aufgabe') return null; // auf einer Seite bekommen nur Aufgaben einen Tag
+    const von = istTag(ort) ? ort : d.tag || null;
+    return { schritt: (t, um) => (t || von ? plus(t || von, um) : um > 0 ? heute() : null), wort: (t) => naehe(t, heute()).replace(/ \d{4}$/, ''), genau: (t) => { const w = TAGE[wochentag(t)], j = jahrVon(t) === jahrVon(heute()) ? '' : ` ${jahrVon(t)}`, n = naehe(t, heute()); return n === w ? `${datumText(t)}${j}` : /^\d/.test(n) ? `${w}${j}` : `${w}, ${datumText(t)}${j}`; }, zeig: zeigeTag, ab: (t) => legeAuf(id, t) };
+  }
   function wann(ids, bei, nachher = () => {}) {
-    const h = heute(), erste = lager.zeile([ids].flat()[0]), sa = (6 - wochentag(h) + 7) % 7, auf = (t) => () => { const jedes = erste?.jaehrlich && erste.ort !== t; taten.aufTag(ids, t); nachher(t); if (jedes) hinweis(`Kommt jetzt jedes Jahr am ${datumText(t)}`, { name: 'Rückgängig', tut: rueckgaengig }); else if (t !== ort) hinweis(`Liegt jetzt auf ${naehe(t, h) === 'Heute' ? 'heute' : naehe(t, h) === 'Morgen' ? 'morgen' : naehe(t, h)}`, { name: 'Rückgängig', tut: rueckgaengig }); };
+    const h = heute(), erste = lager.zeile([ids].flat()[0]), sa = (6 - wochentag(h) + 7) % 7, auf = (t) => () => { legeAuf(ids, t); nachher(t); };
     zeigeMenue({ bei, titel: 'Wann?', eintraege: [
       { name: 'Heute', bild: 'heute', tut: auf(h) }, { name: 'Morgen', bild: 'rechts', kurz: 'mo di mi do fr sa so'.split(' ')[(wochentag(plus(h, 1)) + 6) % 7].replace(/^./, (c) => c.toUpperCase()), tut: auf(plus(h, 1)) },
       sa > 1 && { name: 'Am Wochenende', bild: 'pflanze', kurz: 'Sa', tut: auf(plus(h, sa)) }, { name: 'Nächste Woche', bild: 'koffer', kurz: 'Mo', tut: auf(plus(h, (8 - wochentag(h)) % 7 || 7)) },
@@ -292,10 +302,10 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (!id || id === phantom?.id || e.button || !(griff || k || flaeche)) return;
     if (griff) e.preventDefault();
     const o = els.get(id), fremd = o.e.classList.contains('fremd'), x0 = e.clientX, y0 = e.clientY; let los = false, uhr = 0;
-    const beginne = (x) => { los = true; geradeGezogen = true; ende(); if (fremd) return; ziehe({ e: x, element: o.e, mit: taten.anhang(id).map((q) => els.get(q.id)?.e).filter(Boolean), liste: () => [...wurzel.children].filter((q) => !q.matches('.fremd,.phantom')), roller, ab: (n) => taten.setze(id, n?.dataset.id ?? null) }); };
+    const beginne = (x) => { los = true; geradeGezogen = true; ende(); ziehe({ e: x, element: o.e, mit: taten.anhang(id).map((q) => els.get(q.id)?.e).filter(Boolean), liste: () => (fremd ? [] : [...wurzel.children].filter((q) => !q.matches('.fremd,.phantom'))), roller, rand: randtage(id), ab: (n) => { if (!fremd) taten.setze(id, n?.dataset.id ?? null); } }); };
     const zug = (x) => { const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (griff || (k && maus) ? weit > 4 : gehalten && weit > 6) beginne(x); else if (!griff && !gehalten && weit > 8) ende(); };
-    let gehalten = false; const halt = (x) => { if (gehalten) x.preventDefault(); }, los1 = (x) => { if (gehalten && x.cancelable) x.preventDefault(); removeEventListener('touchend', los1, true); removeEventListener('touchcancel', los1, true); if (gehalten) setTimeout(() => { o.ta.readOnly = fest(z(id)); }, 350); }; // sonst ginge nach dem Halten die Tastatur auf
-    if (!maus) { addEventListener('touchend', los1, { capture: true, passive: false }); addEventListener('touchcancel', los1, true); }
+    let gehalten = false; const halt = (x) => { if (gehalten) x.preventDefault(); }, los1 = (x) => { if (gehalten && x.cancelable) x.preventDefault(); for (const w of [window, e.target]) { w.removeEventListener('touchend', los1, true); w.removeEventListener('touchcancel', los1, true); } if (gehalten) setTimeout(() => { o.ta.readOnly = fest(z(id)); }, 350); }; // sonst ginge nach dem Halten die Tastatur auf
+    if (!maus) for (const w of [window, e.target]) { w.addEventListener('touchend', los1, { capture: true, passive: false }); w.addEventListener('touchcancel', los1, true); } // auch an der Zeile selbst: Zieht sie beim Loslassen auf einen anderen Tag, kommt das Ende nur noch bei ihr an, und der nächste Tipp ginge verloren
     if (!griff && !maus) uhr = setTimeout(() => { gehalten = true; geradeGezogen = true; if (document.activeElement !== o.ta) o.ta.readOnly = true; o.e.classList.add('gemeint'); }, 380); // schreibgeschützt markiert iOS beim Halten keinen Text
     const hoch = () => { ende(); if (!los && (griff || gehalten)) zeilenMenue(id, griff || k || o.k.offsetParent && o.k || o.tx); };
     const ende = () => { clearTimeout(uhr); o.e.classList.remove('gemeint'); removeEventListener('pointermove', zug); removeEventListener('pointerup', hoch); removeEventListener('pointercancel', ende); removeEventListener('touchmove', halt); };
