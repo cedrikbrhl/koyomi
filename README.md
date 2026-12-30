@@ -1,10 +1,10 @@
 # Koyomi
 
-Ein ruhiger Ort für Aufgaben und Notizen. Jeder Tag hat ein Blatt, und jedes Blatt kommt im nächsten Jahr wieder. Dazu eigene Seiten, die sich ineinander legen und verknüpfen lassen, und Vorlagen für alles, was wiederkommt. Der Name ist japanisch für Kalender (暦). Am Anfang hieß die App „Tagein“; so heißen intern noch Speicher, Adresse und Ordner.
+Ein ruhiger Ort für Aufgaben und Notizen. Jeder Tag hat ein Blatt, und jedes Blatt kommt im nächsten Jahr wieder. Dazu eigene Seiten, die sich ineinander legen und verknüpfen lassen, und Vorlagen für alles, was wiederkommt. Der Name ist japanisch für Kalender (暦). Am Anfang hieß die App „Tagein“; so heißen intern noch Speicher und Ordner.
 
-- **Web-App** (`site/`): ohne Bauschritt, läuft ohne Netz, lässt sich auf dem iPhone auf den Home-Bildschirm legen
+- **Web-App** (`site/`, https://cedrikbrhl.github.io/koyomi/): ohne Bauschritt, läuft ohne Netz, lässt sich auf dem iPhone auf den Home-Bildschirm legen
 - **Mac-App** (`mac/`): dieselbe App als eigenes Fenster und in der Menüleiste, `./mac/bauen.sh installieren`
-- **Abgleich** (freiwillig): nach der Anmeldung in den Einstellungen gleichen sich die Geräte über ein eigenes Firebase-Projekt ab (`firestore.rules`, derzeit noch aus). Ohne Anmeldung bleiben alle Texte auf dem Gerät.
+- **Abgleich** (freiwillig): nach der Anmeldung in den Einstellungen gleichen sich die Geräte über ein eigenes Firebase-Projekt ab (`firestore.rules`). Ohne Anmeldung bleiben alle Texte auf dem Gerät.
 
 ## Entwickeln
 

@@ -1,3 +1,10 @@
-// Koyomi, Einstellungen: Verbindung für den Abgleich. Koyomi bekommt ein eigenes Firebase-Projekt, getrennt von allen anderen Apps.
+// Koyomi, Einstellungen: Verbindung für den Abgleich. Koyomi hat ein eigenes Firebase-Projekt, getrennt von allen anderen Apps.
 // Die Angaben sind öffentlich und kein Geheimnis: Den Schutz machen die Anmeldung und firestore.rules. null heißt: Alles bleibt auf dem Gerät.
-export const VERBINDUNG = null;
+export const VERBINDUNG = {
+  apiKey: 'AIzaSyBsHQUW0raFbNXnuEFGKNiqwhKFGpB-QPU',
+  authDomain: 'koyomi-4e5c1.firebaseapp.com',
+  projectId: 'koyomi-4e5c1',
+  storageBucket: 'koyomi-4e5c1.firebasestorage.app',
+  messagingSenderId: '538171803138',
+  appId: '1:538171803138:web:01728501f983073755491b',
+};
