@@ -19,6 +19,7 @@ export function macheKonto({ lager, beiStatus, beiGehoert = () => {} }) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) abgleich?.sende(); else abgleich?.wecke(); }); addEventListener('pagehide', () => abgleich?.sende()); addEventListener('online', () => abgleich?.wecke());
   return {
     get an() { return !!(VERBINDUNG && localStorage.getItem(AN)); },
+    wecke: () => abgleich?.wecke(),
     async starte() { if (VERBINDUNG && localStorage.getItem(AN)) { try { (await verbinde()).beiAnmeldung(los); } catch { sage('stockt'); } } },
     kasten() {
       if (!VERBINDUNG) return el('div.kasten', {}, el('b', {}, 'Nur auf diesem Gerät'), el('p', {}, 'Deine Texte liegen hier und nirgends sonst. Der Abgleich zwischen iPhone und Mac ist vorbereitet, aber noch nicht eingeschaltet.'));
