@@ -1,0 +1,13 @@
+rules_version = '2';
+// Koyomi hat ein eigenes Firebase-Projekt, getrennt von allen anderen Apps. Jedes Konto kommt nur an seinen eigenen Bereich.
+// Neue Konten sind in Firebase zusätzlich abgeschaltet. Was hier nicht steht, ist verboten.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /notizen/{uid}/dinge/{id} {
+      function selbst() { return request.auth != null && request.auth.uid == uid; }
+      allow read, delete: if selbst();
+      allow create, update: if selbst() && request.resource.data.keys().hasOnly(['d', 'server'])
+        && request.resource.data.d is map && request.resource.data.server == request.time;
+    }
+  }
+}

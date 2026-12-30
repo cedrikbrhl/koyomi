@@ -1,7 +1,7 @@
-// Zwei Geräte, eine Test-Datenbank: node tools/pruefe-abgleich.mjs. Braucht die Firebase-Emulatoren (Anmeldung 9099, Firestore 8080) mit Kauyos Regeln und tools/server.mjs.
+// Zwei Geräte, eine Test-Datenbank: node tools/pruefe-abgleich.mjs. Braucht die Firebase-Emulatoren (Anmeldung 9099, Firestore 8080) mit firestore.rules und tools/server.mjs.
 import { chrome, warte } from './chrome.mjs';
 let fehler = 0; const ok = (t, w, mehr = '') => { if (!w) fehler++; console.log(`${w ? 'ok    ' : 'FEHLER'} ${t}${w ? '' : `  → ${JSON.stringify(mehr)}`}`); };
-const P = 'demo-einkauf', ruf = (url, body, method = 'POST') => fetch(url, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer owner' }, body: body && JSON.stringify(body) });
+const P = 'demo-koyomi', ruf = (url, body, method = 'POST') => fetch(url, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer owner' }, body: body && JSON.stringify(body) });
 await ruf(`http://127.0.0.1:9099/emulator/v1/projects/${P}/accounts`, null, 'DELETE'); await ruf(`http://127.0.0.1:8080/emulator/v1/projects/${P}/databases/(default)/documents`, null, 'DELETE');
 for (const n of ['cedrik', 'fremd']) await ruf(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${P}/accounts`, { localId: n, email: `${n}@example.test`, password: 'nur-zum-testen' });
 const CONFIG = `export const VERBINDUNG = { apiKey: 'demo', projectId: '${P}', emulator: '127.0.0.1' };`;
@@ -40,6 +40,7 @@ ok('gelöschte Seite ist auf dem iPhone weg', await iph.js(`(()=>{tagein.suche()
 const viel = { app: 'tagein', zeilen: Array.from({ length: 3000 }, (_, i) => ({ id: `g${i}`, ort: `gs${i % 200}`, art: 'text', text: `Zeile ${i}`, einzug: 0, rang: i, fertig: null, am: 1e12 + i })), seiten: Array.from({ length: 200 }, (_, i) => ({ id: `gs${i}`, titel: `Seite ${i}`, zeichen: '', rang: i, am: 1e12 })) };
 let t0 = Date.now(); await mac.js(`tagein.spieleEin(${JSON.stringify(JSON.stringify(viel))})`); await mac.js('tagein.einstellungen()'); await mac.bis(`!/neuesten Stand/.test(${KONTO})`, 3000); const fertig = await mac.bis(`/neuesten Stand/.test(${KONTO})`, 90000); ok(`3.200 Dinge gesendet in ${((Date.now() - t0) / 1000).toFixed(1)} s`, fertig, await kasten(mac));
 await iph.js(`document.querySelector('.schleier')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`); ok('und auf dem iPhone angekommen', await iph.bis(`tagein.zeige('gs199'),document.querySelectorAll('.zeilen .z:not(.phantom)').length===15`, 20000), (await iph.zeilen()).length);
-const fremd = await geraet({ breite: 1100, hoehe: 720 }); await melde(fremd, 'fremd'); ok('fremdes Konto darf nicht', await fremd.bis(`/darf hier nicht/.test(document.querySelector('.kasten').innerText)`), await kasten(fremd));
+const fremd = await geraet({ breite: 1100, hoehe: 720 }); await melde(fremd, 'fremd'); await fremd.bis(`/neuesten Stand/.test(${KONTO})`); await warte(1500); const dort = await fremd.js(`(()=>{const z=[...document.querySelectorAll('.zeilen textarea')].map(e=>e.value).filter(Boolean);tagein.suche();return z.join('|')+document.querySelector('.koerper').innerText})()`);
+ok('ein fremdes Konto sieht nichts davon', /neuesten Stand/.test(await fremd.js(`(tagein.einstellungen(),${KONTO})`)) && !/Milch|notiert|Seite \d/.test(dort), dort);
 ok('keine Fehlermeldungen', !echt(mac).length && !echt(iph).length, [echt(mac), echt(iph)]);
 for (const c of [mac, iph, fremd]) await c.ende(); console.log(fehler ? `${fehler} Fehler` : 'Alles gut'); process.exit(fehler ? 1 : 0);

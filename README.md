@@ -4,7 +4,7 @@ Ein ruhiger Ort für Aufgaben und Notizen. Jeder Tag hat ein Blatt, und jedes Bl
 
 - **Web-App** (`site/`): ohne Bauschritt, läuft ohne Netz, lässt sich auf dem iPhone auf den Home-Bildschirm legen
 - **Mac-App** (`mac/`): dieselbe App als eigenes Fenster und in der Menüleiste, `./mac/bauen.sh installieren`
-- **Abgleich** (freiwillig): nach der Anmeldung in den Einstellungen gleichen sich die Geräte über Firestore ab. Ohne Anmeldung bleiben alle Texte auf dem Gerät.
+- **Abgleich** (freiwillig): nach der Anmeldung in den Einstellungen gleichen sich die Geräte über ein eigenes Firebase-Projekt ab ([einrichten](docs/abgleich-anleitung.md), derzeit noch aus). Ohne Anmeldung bleiben alle Texte auf dem Gerät.
 
 ## Entwickeln
 
@@ -13,6 +13,7 @@ node tools/server.mjs          # http://127.0.0.1:4173
 npm test                       # Rechenregeln, Speicher, Abgleich
 node tools/pruefe.mjs          # bedient die App in Chrome
 node tools/pruefe-offline.mjs  # Start ohne Netz
+node tools/pruefe-regeln.mjs   # wer an welche Daten kommt (Emulator)
 node tools/pruefe-abgleich.mjs # zwei Geräte gegen die Firebase-Testprogramme (Emulator)
 ```
 
