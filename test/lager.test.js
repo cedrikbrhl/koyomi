@@ -68,7 +68,7 @@ function falscherServer() {
   return { alle, tor(netz = { an: true }) {
     return { netz,
       lausche(marke, melde) { const l = { marke: marke ?? 0, stoss() { if (!netz.an) return; const neu = [...alle.values()].filter((x) => x.nr > l.marke); const erst = !l.erst; l.erst = true; if (neu.length || erst) { l.marke = nr; melde(structuredClone(neu.map(({ k, d }) => ({ k, d }))), nr); } } }; lauscher.add(l); queueMicrotask(l.stoss); return () => lauscher.delete(l); },
-      async schreibe({ k, d }) { if (!netz.an) throw { code: 'unavailable' }; const da = alle.get(k); if (da && da.d.am > d.am) throw { code: 'veraltet' }; alle.set(k, { k, d: structuredClone(d), nr: ++nr }); for (const l of lauscher) l.stoss(); } };
+      async schreibe(pakete) { if (!netz.an) throw { code: 'unavailable' }; netz.gleichzeitig = Math.max(netz.gleichzeitig || 0, netz.jetzt = (netz.jetzt || 0) + 1); await null; netz.jetzt--; const alt = []; for (const { k, d } of pakete) { const da = alle.get(k); if (da && da.d.am > d.am) alt.push(k); else alle.set(k, { k, d: structuredClone(d), nr: ++nr }); } for (const l of lauscher) l.stoss(); return alt; } };
   }, stoss() { for (const l of lauscher) l.stoss(); } };
 }
 const geraet = async (server, netz) => { const l = await oeffneLager({ platte: falschePlatte() }); return { l, a: starteAbgleich({ lager: l, tor: server.tor(netz), pause: 1, nochmal: 10 }) }; };
@@ -87,3 +87,9 @@ test('Abgleich: zwei verschiedene Zeilen gleichzeitig, keine verschwindet', asyn
   const s = falscherServer(), A = await geraet(s), B = await geraet(s); neu(A.l, 'a'); neu(B.l, 'b'); await warte(30); assert.equal(texte(A.l).length, 2); assert.deepEqual(texte(A.l), texte(B.l));
 });
 test('Abgleich: löschen kommt an', async () => { const s = falscherServer(), A = await geraet(s), B = await geraet(s), x = neu(A.l, 'weg'); await warte(20); B.l.tue((t) => t.loesche(x.id)); await warte(20); assert.deepEqual(texte(A.l), []); });
+test('Abgleich: Tausende auf einmal gehen in Bündeln, nichts bleibt liegen', async () => {
+  const s = falscherServer(), netz = { an: true }, A = await geraet(s, netz), B = await geraet(s);
+  A.l.spieleEin({ app: 'tagein', seiten: [], zeilen: Array.from({ length: 1500 }, (_, i) => ({ id: `v${i}`, ort: 's', art: 'text', text: `${i}`, einzug: 0, rang: i, fertig: null, am: i + 1 })) });
+  for (let i = 0; i < 100 && (A.l.ungesendet().length || B.l.zeilen().length < 1500); i++) await warte(10);
+  assert.equal(A.l.ungesendet().length, 0); assert.equal(B.l.zeilen().length, 1500); assert.equal(A.a.status, 'aktuell'); assert.ok(netz.gleichzeitig <= 4, String(netz.gleichzeitig));
+});

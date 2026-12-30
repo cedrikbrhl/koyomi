@@ -1,5 +1,5 @@
-// Tagein, Bausteine: Elemente, Menü, Kalender, Hinweis und Ziehen. Wissen nichts über Aufgaben.
-import { MONATE, abstand, datumText, farbe, heute, plus, tagImMonat, tagNr, wochentag } from './kern.js';
+// Koyomi, Bausteine: Elemente, Menü, Kalender, Hinweis und Ziehen. Wissen nichts über Aufgaben.
+import { MONATE, abstand, datumText, farbe, glatt, heute, plus, tagImMonat, tagNr, wochentag } from './kern.js';
 import { zeichen } from './zeichen.js';
 
 export const GROB = matchMedia('(pointer: coarse)');
@@ -36,27 +36,29 @@ function schwebe(kasten, { bei, zu, rechts = false, behalte = false }) {
   return s;
 }
 
+/** `suche`: Lange Listen bekommen oben ein Feld zum Filtern. */
 /** Einträge: { name, kurz, bild, an, tut } oder null für eine Trennung. `fremd`: Der Fokus bleibt im Textfeld, Tasten kommen über taste(). */
-export function zeigeMenue({ bei, eintraege, fremd = false, rechts = false, titel = 'Auswahl', zu = null }) {
-  const kasten = el('div.menue', { role: 'menu', 'aria-label': titel, tabindex: '-1' }); let knoepfe = [], an = fremd ? 0 : -1;
+export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, rechts = false, titel = 'Auswahl', zu = null }) {
+  const kasten = el('div.menue', { role: 'menu', 'aria-label': titel, tabindex: '-1' }), feld = suche && eintraege.length > 8 ? el('input.filter', { type: 'text', placeholder: 'Suchen', 'aria-label': `${titel}, suchen`, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }) : null; let knoepfe = [], an = fremd ? 0 : -1;
   const waehle = (i) => { const k = knoepfe[i]; if (!k) return; schliesse('gewählt'); k.tut(); };
-  const zeige = (i) => { an = i; knoepfe.forEach((k, n) => { k.e.classList.toggle('an', n === i); if (n === i) { k.e.scrollIntoView({ block: 'nearest' }); if (!fremd) k.e.focus({ preventScroll: true }); } }); };
+  const zeige = (i) => { an = i; knoepfe.forEach((k, n) => { k.e.classList.toggle('an', n === i); if (n === i) { k.e.scrollIntoView({ block: 'nearest' }); if (!fremd && !feld) k.e.focus({ preventScroll: true }); } }); };
   const fuelle = (liste) => {
-    knoepfe = []; kasten.replaceChildren(...liste.map((x) => {
+    knoepfe = []; kasten.replaceChildren(...(feld ? [feld] : []), ...liste.map((x) => {
       if (!x) return el('hr');
       const i = knoepfe.length, e = el('button', { role: 'menuitem', tabindex: '-1', onpointermove: () => { if (an !== i && !GROB.matches) zeige(i); }, onclick: () => waehle(i) }, x.bild ? el('span.bild', { html: zeichen(x.bild) }) : null, el('span.n', {}, x.name), x.an ? el('span.bild', { html: zeichen('fertig') }) : x.kurz ? el('em', {}, x.kurz) : null);
       if (x.schlimm) e.classList.add('schlimm'); knoepfe.push({ ...x, e }); return e;
-    })); if (fremd) zeige(0);
+    })); if (feld && !knoepfe.length) kasten.append(el('p.nichts', {}, 'Nichts gefunden')); if (fremd || (feld && !GROB.matches)) zeige(0);
   };
   fuelle(eintraege); if (fremd) ohneFokus(kasten);
   const davor = document.activeElement;
   schwebe(kasten, { bei, rechts, behalte: fremd, zu: (w) => { if (!fremd && w !== 'neu' && w !== 'gewählt') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
   const taste = (e) => {
     const um = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (um) zeige((an + um + knoepfe.length + (an < 0 && um < 0 ? 1 : 0)) % knoepfe.length); else if (e.key === 'Escape') schliesse('esc'); else if (e.key === 'Tab') waehle(Math.max(0, an)); else if (e.key === 'Enter' && !fremd) waehle(an); else return false;
+    if (um) zeige((an + um + knoepfe.length + (an < 0 && um < 0 ? 1 : 0)) % knoepfe.length); else if (e.key === 'Escape') schliesse('esc'); else if (e.key === 'Tab') waehle(Math.max(0, an)); else if (e.key === 'Enter' && !fremd) waehle(Math.max(0, an)); else return false;
     e.preventDefault(); e.stopPropagation(); return true;
   };
-  if (!fremd) { kasten.addEventListener('keydown', taste); kasten.focus({ preventScroll: true }); }
+  if (feld) feld.addEventListener('input', () => { const w = glatt(feld.value).split(/\s+/).filter(Boolean); fuelle(w.length ? eintraege.filter((x) => x && w.every((y) => glatt(x.name).includes(y))) : eintraege); feld.focus({ preventScroll: true }); });
+  if (!fremd) { kasten.addEventListener('keydown', taste); (feld && !GROB.matches ? feld : kasten).focus({ preventScroll: true }); }
   return { fuelle, taste, waehle: () => waehle(an), get leer() { return !knoepfe.length; } };
 }
 

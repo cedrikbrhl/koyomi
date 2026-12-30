@@ -1,4 +1,4 @@
-// Tagein, Konto: schaltet den Abgleich zwischen Geräten ein. Ohne freigegebene Verbindung (config.js) sagt es nur, wo die Texte liegen.
+// Koyomi, Konto: schaltet den Abgleich zwischen Geräten ein. Ohne freigegebene Verbindung (config.js) sagt es nur, wo die Texte liegen.
 import { VERBINDUNG } from './config.js';
 import { starteAbgleich } from './abgleich.js';
 import { el } from './teile.js';

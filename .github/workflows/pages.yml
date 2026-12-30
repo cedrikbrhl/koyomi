@@ -1,4 +1,4 @@
-name: Tagein veröffentlichen
+name: Koyomi veröffentlichen
 
 on:
   push:

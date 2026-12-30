@@ -1,4 +1,4 @@
-// Tagein, Speicher: hält alle Zeilen und Seiten im Arbeitsspeicher, sichert jede Änderung sofort auf dem Gerät und merkt sich, was der Abgleich noch senden muss.
+// Koyomi, Speicher: hält alle Zeilen und Seiten im Arbeitsspeicher, sichert jede Änderung sofort auf dem Gerät und merkt sich, was der Abgleich noch senden muss.
 // Zwei Wege aufs Gerät: eine Sofortnotiz (localStorage, gleichzeitig mit dem Tastendruck) und die Datenbank (IndexedDB, kurz danach).
 // Beendet das iPhone die App dazwischen, holt der nächste Start die Sofortnotiz nach.
 import { kennung, lebt, zeilenVon, rangZwischen } from './kern.js';
@@ -10,7 +10,7 @@ const gleich = (a, b) => a === b || (a == null && b == null);
 export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = Date.now }) {
   const dinge = { z: new Map(), s: new Map() }, offen = new Set(), hoerer = new Set();
   const meineNotiz = NOTIZ + kennung();
-  let letzte = 0, listeZ = null, listeS = null, vergangen = [], kommend = [], gesichert = true, ungesichert = new Map();
+  let letzte = 0, listeZ = null, listeS = null, vergangen = [], kommend = [], gesichert = true, ungesichert = new Map(), zuletzt = Promise.resolve();
   const uhr = () => (letzte = Math.max(jetzt(), letzte + 1));
   const schluessel = (art, id) => `${art}:${id}`;
   const lege = (art, d) => { dinge[art].set(d.id, d); letzte = Math.max(letzte, d.am || 0); if (art === 'z') listeZ = null; else listeS = null; };
@@ -31,7 +31,7 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
     for (const k of ks) ungesichert.set(k, paket(k));
     try { notiz?.setItem(meineNotiz, JSON.stringify([...ungesichert.values()])); } catch { /* voll: Die Datenbank läuft trotzdem */ }
     const teil = [...ungesichert.values()];
-    return platte.lege(teil).then(() => {
+    return zuletzt = platte.lege(teil).then(() => {
       for (const p of teil) if (ungesichert.get(p.k) === p) ungesichert.delete(p.k);
       if (!gesichert) { gesichert = true; melde({ art: 'gesichert' }); }
       try { if (ungesichert.size) notiz?.setItem(meineNotiz, JSON.stringify([...ungesichert.values()])); else notiz?.removeItem(meineNotiz); } catch { /* wie oben */ }
@@ -67,6 +67,7 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
     von: (ort) => zeilenVon(lager.zeilen(), ort),
     beobachte(fn) { hoerer.add(fn); return () => hoerer.delete(fn); },
     get gesichert() { return gesichert; },
+    gespeichert: () => zuletzt,
 
     /** Ein Arbeitsschritt, der als Ganzes rückgängig zu machen ist. `buendel` fasst Tippen zusammen, `fokus` {vor, nach} führt den Cursor zurück. */
     tue(fn, { buendel = null, fokus = null, still = false } = {}) {
@@ -125,7 +126,7 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
     sicherung: () => ({ app: 'tagein', fassung: 1, am: new Date(jetzt()).toISOString(), zeilen: lager.zeilen(), seiten: lager.seiten() }),
     /** Spielt eine Sicherung ein: Neueres auf dem Gerät bleibt, Fehlendes kommt dazu. */
     spieleEin(s) {
-      if (s?.app !== 'tagein' || !Array.isArray(s.zeilen) || !Array.isArray(s.seiten)) throw new Error('Das ist keine Sicherung von Tagein.');
+      if (s?.app !== 'tagein' || !Array.isArray(s.zeilen) || !Array.isArray(s.seiten)) throw new Error('Das ist keine Sicherung von Koyomi.');
       const ok = (d) => d && typeof d.id === 'string' && typeof d.am === 'number';
       const p = [...s.zeilen.filter((d) => ok(d) && typeof d.text === 'string').map((d) => ({ k: `z:${d.id}`, d, offen: true })), ...s.seiten.filter(ok).map((d) => ({ k: `s:${d.id}`, d, offen: true }))];
       const vor = p.filter(({ k, d }) => { const a = dinge[k[0]].get(d.id); return !a || a.am < d.am; });

@@ -89,3 +89,16 @@ test('Zwischenüberschrift und Seite überstehen Aus- und Einfuhr', () => {
   const t = K.alsText([z(AB, 'Daten', { art: 'titel' }), z(AB, 'Geburtstag', { art: 'unter' }), z(AB, 'alt', { art: 'seite', ziel: 'm' })], AB, () => 'Mara');
   assert.equal(t, '## Daten\n### Geburtstag\n- [[Mara]]'); assert.deepEqual(K.leseText(t).map((x) => [x.art, x.text]), [['titel', 'Daten'], ['unter', 'Geburtstag'], ['seite', 'Mara']]);
 });
+test('Geburtstag lesen: mit und ohne Jahr, Unsinn nicht', () => {
+  assert.deepEqual(K.leseGeburtstag('Geburtstag: 14. März 1994', AB), { tag: '1994-03-14', jahr: 1994 });
+  assert.equal(K.leseGeburtstag('Geburtstag: 14.3.94', AB)?.jahr, 1994); assert.equal(K.leseGeburtstag('Geburtstag: 14.03.', AB)?.jahr, null);
+  for (const t of ['Geburtstag:', 'Geburtstag: ', 'Geburtstag: weiß ich nicht', 'Geschenk zum Geburtstag am 3.4.']) assert.equal(K.leseGeburtstag(t, AB), null, t);
+});
+test('Demnächst: nahe Tage ganz, fernere nur Jährliches und Termine', () => {
+  const l = K.demnaechst([z(AB, 'heute'), z('2027-01-02', 'nah'), z('2027-01-02', 'darunter', { einzug: 1 }), z('2027-01-10', 'fern'), z('1990-01-10', 'Mara hat Geburtstag', { art: 'text', jaehrlich: true }), z('s', 'von der Seite', { tag: '2027-01-12' }), z('2027-01-03', 'schon getan', { fertig: AB })], AB);
+  assert.deepEqual(l.map((x) => [x.tag, x.z.text]), [['2027-01-02', 'nah'], ['2027-01-10', 'Mara hat Geburtstag'], ['2027-01-12', 'von der Seite']]);
+});
+test('Vorlagen stehen weder im Seitenbaum noch in der Suche', () => {
+  const s = [{ id: 'a', titel: 'Reise', rang: 1, am: 1 }, { id: 'v', titel: 'Reise', rang: 2, am: 1, vorlage: 'seite' }];
+  assert.deepEqual(K.seitenbaum([], s).wurzeln, ['a']);
+});

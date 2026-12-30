@@ -72,3 +72,34 @@ test('Eigene Seite daraus nimmt Eingerücktes mit', async () => {
 test('Einfügen: Seitennamen finden ihre Seite, Absätze behalten ihre Leerzeile', async () => {
   const { l, t, ids, bild } = await auf([['', 'text']]), s = t.neueSeite('Mara'); t.fuegeEin(ids[''], 0, 0, '- [[Mara]]\nErster Absatz\n\nZweiter\n#freelance'); assert.deepEqual(bild(), ['@Mara', 'Erster Absatz', '', 'Zweiter', '#freelance']); assert.equal(l.von(T)[0].ziel, s.id);
 });
+const seite = (l, titel) => l.seiten().find((s) => s.titel === titel && !s.geloescht && !s.vorlage);
+test('Vorlage füllt eine leere Seite und ordnet sie ein, Rückgängig nimmt alles zurück', async () => {
+  const { l, t, bild } = await auf(), s = t.neueSeite('Mara'); const r = t.fuelleAus(s.id, 'vorlage-mensch');
+  assert.equal(bild(s.id)[0], '#Daten'); assert.equal(l.zeile(r.id).text, 'Geburtstag: '); assert.equal(r.pos, 12);
+  assert.deepEqual(l.von(seite(l, 'Menschen').id).map((z) => z.ziel), [s.id]); assert.equal(l.seite(s.id).zeichen, 'person');
+  const s2 = t.neueSeite('Ole'); t.fuelleAus(s2.id, 'vorlage-mensch'); assert.equal(l.seiten().filter((x) => x.titel === 'Menschen').length, 1);
+  l.zurueck(); assert.deepEqual(bild(s2.id), []); assert.equal(l.von(seite(l, 'Menschen').id).length, 1);
+});
+test('Vorlage mit „/“: am Tag Zeilen, sonst eine neue Seite', async () => {
+  const { l, t, ids, bild } = await auf([['', 'text'], ['danach']]); const r = t.setzeEin(ids[''], 'vorlage-treffen');
+  assert.deepEqual(bild(), ['Treffen mit ', '>-', '>Nächstes Mal: ', 'odanach']); assert.deepEqual(r, { id: ids[''], pos: 12 });
+  const r2 = t.setzeEin(ids.danach, 'vorlage-reise'); assert.equal(l.seite(r2.seite).titel, 'danach'); assert.equal(bild()[3], '@danach'); assert.equal(l.von(seite(l, 'Reisen').id)[0].ziel, r2.seite);
+});
+test('Eigene Fassung einer Vorlage gilt, Zurücksetzen bringt die mitgebrachte wieder', async () => {
+  const { l, t, bild } = await auf(), id = t.oeffneVorlage('vorlage-packliste'); assert.equal(t.oeffneVorlage('vorlage-packliste'), id);
+  t.schreib(l.von(id)[1].id, 'Reisepass', 9); const a = t.neueSeite('Rom'); t.fuelleAus(a.id, id); assert.equal(bild(a.id)[1], 'oReisepass');
+  t.loescheSeite(id); const b = t.neueSeite('Wien'); t.fuelleAus(b.id, id); assert.equal(bild(b.id)[1], 'oAusweis');
+  t.oeffneVorlage(id); assert.equal(l.von(id)[1].text, 'Ausweis'); assert.equal(l.von(id).length, l.von(b.id).length);
+});
+test('Seite als Vorlage sichern, Haken entfernen', async () => {
+  const { l, t, bild } = await auf(), s = t.neueSeite('Wanderung'), m = l.tue((x) => x.neueZeile({ ort: s.id, text: 'Wasser', art: 'aufgabe', einzug: 0, rang: 1, fertig: T }));
+  const v = t.alsVorlage(s.id); assert.equal(v.vorlage, 'seite'); assert.deepEqual(bild(v.id), ['oWasser']); assert.ok(t.vorlagen().some((x) => x.id === v.id));
+  t.ohneHaken(s.id); assert.equal(l.zeile(m.id).fertig, null);
+});
+test('Treffen eintragen steht heute und zeigt auf den Menschen; mehrere @ bleiben', async () => {
+  const { l, t, bild } = await auf(), a = t.neueSeite('Mara'), b = t.neueSeite('Ole'), r = t.treffen(a.id);
+  assert.deepEqual(bild(), ['Treffen mit Mara', '>-', '>Nächstes Mal: ']); assert.equal(r.id, l.von(T)[1].id);
+  const kopf = l.von(T)[0]; t.verknuepfe(kopf.id, `${kopf.text} und `, b.id, 21); assert.deepEqual([l.zeile(kopf.id).ziel, l.zeile(kopf.id).auch], [a.id, [b.id]]); assert.equal(l.zeile(kopf.id).text, 'Treffen mit Mara und Ole');
+  t.loese(kopf.id, a.id); assert.deepEqual([l.zeile(kopf.id).ziel, l.zeile(kopf.id).auch], [b.id, undefined]);
+});
+test('Geburtstag jedes Jahr', async () => { const { l, t } = await auf(), s = t.neueSeite('Mara'); assert.equal(t.hatGeburtstag(s.id), false); t.geburtstag(s.id, { tag: '2027-03-14', jahr: 1994 }); assert.equal(t.hatGeburtstag(s.id), true); assert.equal(tagesblatt(l.zeilen(), '2028-03-14').wieder[0].geboren, 1994); });

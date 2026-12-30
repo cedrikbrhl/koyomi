@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import ServiceManagement
 import WebKit
 
-// Tagein für den Mac: ein großes Fenster und ein kleines in der Menüleiste. Beide zeigen dieselbe App aus site/, die im Programm liegt.
+// Koyomi für den Mac: ein großes Fenster und ein kleines in der Menüleiste. Beide zeigen dieselbe App aus site/, die im Programm liegt.
 // Alles bleibt auf dem Mac. Jeden Tag schreibt die App eine Sicherung nach ~/Library/Application Support/Tagein/Sicherungen.
 
 /// Liefert die Dateien der App unter tagein://app/ aus. Damit ist die Seite auch ohne Netz ein sicherer Ort mit eigenem Speicher.
@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var leiste: NSStatusItem!, klein: Leistenfenster!, kleinSicht: WKWebView!
     private var gross: NSWindow?, grossSicht: WKWebView?
     private var wachen: [Any] = [], beobachter: [NSKeyValueObservation] = [], taste: EventHotKeyRef?
-    private var offen = 0, anteil = -1.0
+    private var offen = 0, anteil = -1.0, spieltEin = false
     private let start = URL(string: "tagein://app/")!, masse = NSSize(width: 340, height: 480)
 
     static func main() {
@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        merker.register(defaults: ["zeigeZahl": true])
+        merker.register(defaults: ["zeigeZahl": true]); if probe == nil { loeseAb() }
         baueMenue(); baueLeiste(); baueKlein(); kurzbefehl()
         for name in [NSNotification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.pruefeTag() }
@@ -97,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         schliesseKlein()
         if gross == nil {
             let f = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            f.title = "Tagein"; f.titleVisibility = .hidden; f.titlebarAppearsTransparent = true; f.isReleasedWhenClosed = false; f.delegate = self
+            f.title = "Koyomi"; f.titleVisibility = .hidden; f.titlebarAppearsTransparent = true; f.isReleasedWhenClosed = false; f.delegate = self
             f.minSize = NSSize(width: 420, height: 480); f.tabbingMode = .disallowed; f.collectionBehavior = [.fullScreenPrimary]
             let s = baueSicht(ort.map { "#\($0)" } ?? ""); f.contentView = s; f.center()
             if probe == nil { f.setFrameAutosaveName("Tagein") }
@@ -108,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
     func windowWillClose(_ n: Notification) {
         guard n.object as? NSWindow === gross else { return }
-        js(grossSicht, "zu()"); NSApp.setActivationPolicy(.accessory) // ohne Fenster lebt Tagein nur noch in der Menüleiste
+        js(grossSicht, "zu()"); NSApp.setActivationPolicy(.accessory) // ohne Fenster lebt Koyomi nur noch in der Menüleiste
     }
 
     // MARK: Kleines Fenster
@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func baueKlein() {
         let f = Leistenfenster(contentRect: NSRect(origin: .zero, size: masse), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         f.isOpaque = false; f.backgroundColor = .clear; f.hasShadow = true; f.level = .popUpMenu; f.isReleasedWhenClosed = false; f.hidesOnDeactivate = false
-        f.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]; f.animationBehavior = .none; f.title = "Tagein"
+        f.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]; f.animationBehavior = .none; f.title = "Koyomi"
         let rahmen = NSView(frame: NSRect(origin: .zero, size: masse)); rahmen.wantsLayer = true
         rahmen.layer?.cornerRadius = 16; rahmen.layer?.cornerCurve = .continuous; rahmen.layer?.masksToBounds = true
         rahmen.layer?.borderWidth = 0.5; rahmen.layer?.borderColor = NSColor.gray.withAlphaComponent(0.45).cgColor
@@ -168,15 +168,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let zahl = merker.bool(forKey: "zeigeZahl") && offen > 0 ? " \(offen)" : ""
         leiste.button?.image = bild; leiste.button?.imagePosition = zahl.isEmpty ? .imageOnly : .imageLeft; leiste.button?.imageHugsTitle = true
         leiste.button?.attributedTitle = NSAttributedString(string: zahl, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)])
-        let text = offen > 0 ? "\(offen) \(offen == 1 ? "Aufgabe" : "Aufgaben") offen" : anteil >= 0 ? "Alles erledigt" : "Tagein"
-        leiste.button?.toolTip = text; leiste.button?.setAccessibilityLabel("Tagein, \(text)")
+        let text = offen > 0 ? "\(offen) \(offen == 1 ? "Aufgabe" : "Aufgaben") offen" : anteil >= 0 ? "Alles erledigt" : "Koyomi"
+        leiste.button?.toolTip = text; leiste.button?.setAccessibilityLabel("Koyomi, \(text)")
     }
     private func zeigeLeistenmenue() {
-        let m = NSMenu(); m.addItem(punkt("Tagein öffnen", #selector(oeffne))); m.addItem(.separator())
+        let m = NSMenu(); m.addItem(punkt("Koyomi öffnen", #selector(oeffne))); m.addItem(.separator())
         let zahl = punkt("Zahl der offenen Aufgaben zeigen", #selector(schalteZahl)); zahl.state = merker.bool(forKey: "zeigeZahl") ? .on : .off; m.addItem(zahl)
         let auto = punkt("Beim Anmelden starten", #selector(schalteAutostart)); auto.state = SMAppService.mainApp.status == .enabled ? .on : .off; m.addItem(auto)
         m.addItem(punkt("Sicherungen zeigen", #selector(zeigeSicherungen))); m.addItem(.separator())
-        m.addItem(NSMenuItem(title: "Tagein beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
+        m.addItem(NSMenuItem(title: "Koyomi beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
         guard let k = leiste.button else { return }; m.popUp(positioning: nil, at: NSPoint(x: 0, y: k.bounds.maxY + 6), in: k)
     }
     @objc private func oeffne() { zeigeGross() }
@@ -195,9 +195,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func baueMenue() {
         let haupt = NSMenu(), web = #selector(befehl(_:))
         func reihe(_ titel: String, _ punkte: [NSMenuItem]) { let p = NSMenuItem(), m = NSMenu(title: titel); punkte.forEach(m.addItem); p.submenu = m; haupt.addItem(p); if titel == "Fenster" { NSApp.windowsMenu = m } }
-        reihe("Tagein", [punkt("Über Tagein", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(), punkt("Einstellungen …", web, ",", was: "einstellungen()"), .separator(),
-                         punkt("Tagein ausblenden", #selector(NSApplication.hide(_:)), "h"), punkt("Andere ausblenden", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
-                         punkt("Tagein beenden", #selector(NSApplication.terminate(_:)), "q")])
+        reihe("Koyomi", [punkt("Über Koyomi", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(), punkt("Einstellungen …", web, ",", was: "einstellungen()"), .separator(),
+                         punkt("Koyomi ausblenden", #selector(NSApplication.hide(_:)), "h"), punkt("Andere ausblenden", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
+                         punkt("Koyomi beenden", #selector(NSApplication.terminate(_:)), "q")])
         reihe("Ablage", [punkt("Neue Seite", web, "n", was: "neueSeite()"), punkt("Suchen", web, "k", was: "suche()"), .separator(), punkt("Fenster schließen", #selector(NSWindow.performClose(_:)), "w")])
         reihe("Bearbeiten", [punkt("Widerrufen", web, "z", was: "zurueck()"), punkt("Wiederholen", web, "z", [.command, .shift], was: "vor()"), .separator(),
                              punkt("Ausschneiden", #selector(NSText.cut(_:)), "x"), punkt("Kopieren", #selector(NSText.copy(_:)), "c"), punkt("Einsetzen", #selector(NSText.paste(_:)), "v"), punkt("Alles auswählen", #selector(NSText.selectAll(_:)), "a")])
@@ -233,7 +233,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         do { try inhalt.write(to: ziel, atomically: true, encoding: .utf8) } catch { let a = NSAlert(error: error); a.runModal() }
     }
 
-    private var sicherungen: URL { (probe.map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Tagein")).appendingPathComponent("Sicherungen") }
+    /// Der Ordner heißt noch wie die App am Anfang. So bleiben die alten Sicherungen, wo sie sind.
+    private var ablageort: URL { probe.map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Tagein") }
+    private var sicherungen: URL { ablageort.appendingPathComponent("Sicherungen") }
     /// Eine Datei je Tag, die letzten 60 bleiben.
     private func sichere(_ tag: String, _ inhalt: String) {
         guard tag.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return }
@@ -243,6 +245,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         for alt in alle.dropLast(60) { try? fm.removeItem(at: sicherungen.appendingPathComponent(alt)) }
     }
     @objc private func zeigeSicherungen() { try? FileManager.default.createDirectory(at: sicherungen, withIntermediateDirectories: true); NSWorkspace.shared.open(sicherungen) }
+
+    /// Liegt „einspielen.json“ im Ordner der App, kommt der Inhalt einmal dazu. Vorhandenes bleibt, die Datei heißt danach „eingespielt …“.
+    func webView(_ s: WKWebView, didFinish n: WKNavigation!) {
+        let datei = ablageort.appendingPathComponent("einspielen.json")
+        guard s === kleinSicht, !spieltEin, let text = try? String(contentsOf: datei, encoding: .utf8) else { return }
+        spieltEin = true
+        let tut = "for (let i = 0; i < 200 && !window.tagein?.spieleEin; i++) await new Promise((r) => setTimeout(r, 50)); return await window.tagein.spieleEin(text);"
+        s.callAsyncJavaScript(tut, arguments: ["text": text], in: nil, in: .page) { [weak self] r in
+            guard let self else { return }; self.spieltEin = false
+            guard case .success(let zahl) = r, zahl is NSNumber else { NSLog("Koyomi: Einspielen ging nicht: \(r)"); return }
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+            try? FileManager.default.moveItem(at: datei, to: self.ablageort.appendingPathComponent("eingespielt \(f.string(from: Date())).json"))
+        }
+    }
+    /// Zwei Programme dürfen nicht zugleich am selben Speicher schreiben. Eine ältere Fassung (früher „Tagein“) macht beim Start Platz.
+    private func loeseAb() {
+        let alte = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+        alte.forEach { $0.terminate() }
+        let bis = Date().addingTimeInterval(5); while alte.contains(where: { !$0.isTerminated }), Date() < bis { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+    }
 
     // MARK: Seitenansicht: Links gehen in den Browser, sonst bleibt alles in der App
 
@@ -288,12 +310,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             await warte(2.5); let (g, k) = d.probeSichten; sage(d.probeStand)
             sage("groß: " + (await js(g, "document.title + ' | ' + document.querySelectorAll('.zeilen .z').length + ' Zeilen | ' + document.documentElement.className + ' | ' + document.fonts.check('650 20px \"Tagein Display\"') + ' | sicher ' + isSecureContext")))
             await bild(g, "mac-gross")
-            d.probeZeigeKlein(); await warte(0.8); sage(d.probeStand); sage("klein: " + (await js(k, "document.activeElement.getAttribute('aria-label') + ' | ' + document.querySelectorAll('.zeilen .z').length + ' | Fokus ' + document.hasFocus()")))
+            d.probeZeigeKlein(); sage("sofort: " + d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); await warte(0.8); sage(d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); sage("klein: " + (await js(k, "document.activeElement.getAttribute('aria-label') + ' | ' + document.querySelectorAll('.zeilen .z').length + ' | Fokus ' + document.hasFocus()")))
             _ = await js(k, "(()=>{const t=document.querySelector('.eing textarea');t.value='Aus der Menüleiste';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.plus').click()})()"); await warte(0.6)
             sage("kommt im großen Fenster an: " + (await js(g, "[...document.querySelectorAll('.zeilen textarea')].some(t=>t.value==='Aus der Menüleiste')"))); sage(d.probeStand); await bild(k, "mac-klein")
             sage("Fensternummern: " + NSApp.windows.filter(\.isVisible).map { "\($0.windowNumber) \(type(of: $0)) \(Int($0.frame.width))×\(Int($0.frame.height))" }.joined(separator: ", ")); await warte(3)
             _ = await js(g, "[...document.querySelectorAll('.zeilen .z')].find(z=>z.querySelector('textarea').value==='Aus der Menüleiste').querySelector('.k').click()"); await warte(0.6); sage("nach Abhaken: " + d.probeStand)
-            d.probeSchliesseKlein(); await warte(0.3); sage(d.probeStand); sage("Fehler: " + (await js(g, "JSON.stringify(window.fehler||[])")) + (await js(k, "JSON.stringify(window.fehler||[])"))); NSApp.terminate(nil)
+            d.probeSchliesseKlein(); await warte(0.3); sage(d.probeStand); sage("eingespielt: " + (await js(g, "tagein.zeige('einspielprobe'),document.querySelector('.titel textarea')?.value")) + ", Datei weg: \(!FileManager.default.fileExists(atPath: ordner + "/einspielen.json"))"); sage("Fehler: " + (await js(g, "JSON.stringify(window.fehler||[])")) + (await js(k, "JSON.stringify(window.fehler||[])"))); NSApp.terminate(nil)
         }
     }
 }

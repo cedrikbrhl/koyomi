@@ -1,5 +1,5 @@
-// Tagein, Oberfläche: Tagesblatt, Seiten, Später, Eingabefeld, Suche und Einstellungen. Setzt die Teile zusammen.
-import { SPAETER, abstand, alsText, allesAlsText, datumText, erwaehnt, farbe, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenText, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
+// Koyomi, Oberfläche: Tagesblatt, Seiten, Später, Eingabefeld, Suche und Einstellungen. Setzt die Teile zusammen.
+import { SPAETER, abstand, alsText, allesAlsText, datumText, demnaechst, erwaehnt, farbe, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenText, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
 import { idbPlatte, oeffneLager } from './lager.js';
 import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
@@ -20,25 +20,27 @@ const taten = macheTaten(lager);
 let jetzt = heute(), ort = jetzt, vollSet = null, staende = new Map(), offenAuf = false;
 const voll = (t) => (vollSet ??= volleTage(lager.zeilen())).has(t);
 const stand = (t) => { if (!staende.has(t)) { const f = fortschritt(lager.zeilen(), t); staende.set(t, f.gesamt ? .18 + .82 * f.fertig / f.gesamt : voll(t) ? 1 : 0); } return staende.get(t); };
-const seiten = () => lager.seiten().filter(lebt).sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1));
+const seiten = () => lager.seiten().filter((s) => lebt(s) && !s.vorlage).sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1));
 const seite = () => (istTag(ort) || ort === SPAETER ? null : lager.seite(ort));
 const name = (o) => (istTag(o) ? naehe(o, jetzt) : o === SPAETER ? 'Später' : lager.seite(o)?.titel || 'Ohne Titel');
 const bild = (s) => s.zeichen || ahne(s.titel);
 let baumDa = null; const baum = () => (baumDa ??= seitenbaum(lager.zeilen(), lager.seiten()));
-/* Welche Zweige der Seitenliste aufgeklappt sind, merkt sich jedes Gerät für sich. */
+/* Welche Zweige der Seitenliste aufgeklappt sind, merkt sich jedes Gerät für sich. Was nur der Weg zur offenen Seite geöffnet hat, geht beim Weitergehen wieder zu. */
 const aufgeklappt = new Set(sicher(() => JSON.parse(localStorage.getItem('tagein-zweige')) || [], []));
-const klappe = (id, auf = !aufgeklappt.has(id)) => { if (auf) aufgeklappt.add(id); else aufgeklappt.delete(id); sicher(() => localStorage.setItem('tagein-zweige', JSON.stringify([...aufgeklappt]))); };
+let nurWeg = [];
+const klappe = (id, auf = !aufgeklappt.has(id)) => { if (auf) aufgeklappt.add(id); else aufgeklappt.delete(id); sicher(() => localStorage.setItem('tagein-zweige', JSON.stringify([...aufgeklappt].filter((x) => !nurWeg.includes(x))))); };
+function klappeWeg(pfad) { const zu = nurWeg.filter((p) => !pfad.includes(p)); nurWeg = [...nurWeg.filter((p) => pfad.includes(p)), ...pfad.filter((p) => !aufgeklappt.has(p))]; zu.forEach((p) => klappe(p, false)); pfad.forEach((p) => klappe(p, true)); }
 /** Die Seiten als Liste mit Tiefe, nur Aufgeklapptes. Eine Seite kann unter mehreren anderen stehen. */
 function zweige() {
   const b = baum(), l = [], lauf = (id, tiefe, davor) => { const kinder = b.kinder(id).filter((k) => !davor.includes(k)), auf = kinder.length > 0 && aufgeklappt.has(id); l.push({ s: lager.seite(id), tiefe, kinder: kinder.length, auf }); if (auf && tiefe < 6) kinder.forEach((k) => lauf(k, tiefe + 1, [...davor, id])); };
   b.wurzeln.forEach((id) => lauf(id, 0, [])); return l;
 }
-const zweigKnopf = (x, danach) => el('button.auf', { tabindex: '-1', 'aria-expanded': String(x.auf), 'aria-label': `${x.auf ? 'Zuklappen' : 'Aufklappen'}: ${x.s.titel || 'Ohne Titel'}`, html: zeichen('rechts'), onclick: (e) => { e.stopPropagation(); klappe(x.s.id); danach(); } });
+const zweigKnopf = (x, danach) => el('button.auf', { tabindex: '-1', 'aria-expanded': String(x.auf), 'aria-label': `${x.auf ? 'Zuklappen' : 'Aufklappen'}: ${x.s.titel || 'Ohne Titel'}`, html: zeichen('rechts'), onclick: (e) => { e.stopPropagation(); nurWeg = nurWeg.filter((p) => p !== x.s.id); klappe(x.s.id); danach(); } });
 const zurueckTat = { name: 'Rückgängig', tut: () => rueckgaengig() };
 
 /* ---------- Gerüst ---------- */
-const nav = el('nav.nav', { 'aria-label': 'Tagein' }), kopf = el('header.kopf'), offen = el('section.offen'), zeilen = el('div.zeilen'), liegen = el('section.liegen'), weiter = el('section.weiter', { 'aria-label': 'Weitergeschoben' }), frueher = el('aside.frueher', { 'aria-label': 'Früher an diesem Tag' });
-const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, offen, zeilen, weiter, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
+const nav = el('nav.nav', { 'aria-label': 'Koyomi' }), kopf = el('header.kopf'), offen = el('section.offen'), auswahl = el('section.auswahl', { 'aria-label': 'Mit Vorlage beginnen' }), zeilen = el('div.zeilen'), liegen = el('section.liegen'), weiter = el('section.weiter', { 'aria-label': 'Weitergeschoben' }), frueher = el('aside.frueher', { 'aria-label': 'Früher an diesem Tag' });
+const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, offen, zeilen, auswahl, weiter, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
 const canvas = el('canvas.band'), eingabe = macheEingabe(), menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk');
 const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), fuss = el('footer.fuss', {}, unt, canvas);
 app.append(nav, roller, fuss);
@@ -52,7 +54,7 @@ const konto = macheKonto({ lager, beiStatus: () => { if (blatt?.sicht === 'einst
 function zeige(neu, { vomBand = false, sanft = true, still = false } = {}) {
   if (!istTag(neu) && neu !== SPAETER && !lebt(lager.seite(neu))) neu = jetzt;
   const anders = neu !== ort; schliesse('weg');
-  if (anders) { ort = neu; if (!istTag(ort) && ort !== SPAETER) baum().pfad(ort).forEach((p) => klappe(p, true)); offenAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
+  if (anders) { ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : baum().pfad(ort)); offenAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
@@ -85,9 +87,9 @@ const wegOben = (id) => { const b = baum(), p = b.pfad(id), rest = b.eltern(id).
 const zeichneWeg = (id) => { const w = wegOben(id); return el('nav.oben', { 'aria-label': 'Weg nach oben', hidden: !w.length }, ...w.flatMap(([x, t, art], i) => [i ? el('i', { html: art === 'pfad' ? zeichen('rechts') : '' }, art === 'auch' ? '·' : null) : null, el('button', { onclick: () => zeige(x) }, t)]).filter(Boolean)); };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
-  zeichneKopf(); zeichneOffen(); zeichneWeiter(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
+  zeichneKopf(); zeichneAuswahl(); zeichneOffen(); zeichneWeiter(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
   const f = fortschritt(lager.zeilen(), jetzt); sageMac('stand', { offen: f.offen, anteil: f.gesamt ? f.fertig / f.gesamt : -1, zurueck: lager.kannZurueck() });
-  document.title = MAC ? 'Tagein' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Tagein`;
+  document.title = MAC ? 'Koyomi' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Koyomi`;
 }
 lager.beobachte((was) => {
   if (was.art === 'gesichert') { if (!lager.gesichert) hinweis('Der Speicher auf diesem Gerät nimmt gerade nichts an. Deine Änderungen sind noch hier, aber nicht sicher. Lass die App offen.', null, 20000); return; }
@@ -98,9 +100,9 @@ lager.beobachte((was) => {
 
 function untertitel() { const n = abstand(jetzt, ort), w = TAGE[wochentag(ort)]; return `${n === 1 ? 'Morgen, ' : n === -1 ? 'Gestern, ' : ''}${w}${jahrVon(ort) !== jahrVon(jetzt) ? `, ${jahrVon(ort)}` : ''}`; }
 function zeichneKopf() {
-  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, wegOben(s.id).map(([id, t]) => [id, t])]]); if (wie === kopfWie) return;
+  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), wegOben(s.id).map(([id, t]) => [id, t])]]); if (wie === kopfWie) return;
   const gleicheSeite = s && kopf.dataset.ort === ort; kopfWie = wie; kopf.dataset.ort = ort;
-  if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (document.activeElement !== t) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); return; }
+  if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (document.activeElement !== t) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); kopf.querySelector('.tagname').replaceWith(seitenZeile(s)); return; }
   const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr);
   if (istTag(ort)) {
     const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, anderen Tag wählen`, onclick: () => zeigeKalender({ bei: datum, tag: ort, voll, waehle: (t) => zeige(t) }) }, datumText(ort));
@@ -112,8 +114,25 @@ function zeichneKopf() {
     ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak') { e.preventDefault(); const erste = zeilen.firstElementChild?.dataset.id; if (erste) editor.fokussiere(erste, 0); } });
     ta.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); editor.fokussiere(zeilen.firstElementChild.dataset.id, 0); } if (e.key === 'Escape') ta.blur(); });
     const zk = el('button.seitenzeichen', { 'aria-label': 'Zeichen der Seite ändern', html: zeichen(bild(s)), onclick: () => zeichenWahl(zk) });
-    kopf.replaceChildren(rechts, zeichneWeg(s.id), zk, el('h1', {}, t), el('p.tagname', {}, `Seite, zuletzt ${abstand(heute(new Date(s.am)), jetzt) === 0 ? 'heute' : `am ${datumText(heute(new Date(Math.max(s.am, ...lager.von(ort).map((z) => z.am)))))}`}`, KLEIN ? el('button.heim', { onclick: () => zeige(jetzt) }, 'Heute') : null));
+    kopf.replaceChildren(rechts, zeichneWeg(s.id), zk, el('h1', {}, t), seitenZeile(s));
   }
+}
+/* Auf der Seite eines Menschen trägt man ein Treffen mit einem Griff ein. Es steht dann auf dem heutigen Tag und hier daneben. */
+const LEUTE = /^(menschen|leute|freunde|familie)$/i;
+const istMensch = (s) => !s.vorlage && (s.aus === 'vorlage-mensch' || baum().eltern(s.id).some((e) => LEUTE.test(name(e).trim())));
+function trageTreffenEin(s) { const r = taten.treffen(s.id); zeige(jetzt); editor.fokussiere(r.id, r.pos); }
+function seitenZeile(s) {
+  const am = heute(new Date(Math.max(s.am, ...lager.von(s.id).map((z) => z.am)))), text = s.vorlage ? (s.vorlage === 'tag' ? 'Vorlage zum Einsetzen mit „/“' : `Vorlage für neue Seiten${s.unter ? ` unter „${s.unter}“` : ''}`) : `Zuletzt ${am === jetzt ? 'heute' : am === plus(jetzt, -1) ? 'gestern' : `am ${datumText(am)}${jahrVon(am) === jahrVon(jetzt) ? '' : ` ${jahrVon(am)}`}`}`;
+  return el('p.tagname', {}, text, istMensch(s) ? el('button.heim', { 'aria-label': 'Treffen eintragen', onclick: () => trageTreffenEin(s) }, '+ Treffen') : null, KLEIN ? el('button.heim', { onclick: () => zeige(jetzt) }, 'Heute') : null);
+}
+/* Eine leere Seite bietet leise an, mit einer Vorlage zu beginnen. Wer losschreibt, sieht das Angebot nicht mehr. */
+function zeichneAuswahl() {
+  const s = seite(), l = s && !s.vorlage && !lager.von(s.id).some((z) => z.text.trim() || z.art === 'seite' || z.art === 'strich') ? taten.vorlagen().filter((v) => v.fuer === 'seite') : []; auswahl.hidden = !l.length;
+  auswahl.replaceChildren(...(l.length ? [el('p', {}, 'Oder mit Vorlage beginnen'), el('div', {}, ...l.map((v) => ohneFokus(el('button', { onclick: () => nimmVorlage(s.id, v) }, el('i', { html: zeichen(v.zeichen || ahne(v.titel)) }), v.titel))))] : []));
+}
+function nimmVorlage(id, v) {
+  taten.fegeEnde(id); const r = taten.fuelleAus(id, v.id); if (!lager.seite(id).titel) fokusTitel(); else if (r && !GROB.matches) editor.fokussiere(r.id, r.pos);
+  hinweis(`Vorlage „${v.titel}“ eingesetzt`, zurueckTat, 4000);
 }
 function zeichenWahl(bei) {
   const s = seite(); zeigeMenue({ bei, titel: 'Zeichen', eintraege: SEITENZEICHEN.map((n) => ({ name: '', bild: n, an: false, tut: () => lager.tue((t) => t.seite(s.id, { zeichen: n })) })) });
@@ -126,9 +145,14 @@ function mehrMenue(bei) {
     offene.length && ort >= jetzt && { name: `${offene.length === 1 ? 'Offenes' : `${offene.length} Offene`} auf ${ort === jetzt ? 'morgen' : naehe(plus(ort, 1), jetzt)}`, bild: 'rechts', tut: () => { taten.aufTag(offene.filter((z) => !offene.some((x) => x !== z && taten.anhang(x.id).some((q) => q.id === z.id))).map((z) => z.id), plus(ort, 1)); hinweis('Liegt jetzt einen Tag später', zurueckTat); } },
     { name: 'Als Text kopieren', bild: 'blatt', tut: async () => { const t = `# ${istTag(ort) ? `${TAGE[wochentag(ort)]}, ${datumText(ort)} ${jahrVon(ort)}` : name(ort)}\n\n${alsText(l, istTag(ort) ? ort : undefined, (id) => name(id))}\n`; try { await navigator.clipboard.writeText(t); hinweis('Kopiert'); } catch { hinweis('Kopieren hat nicht geklappt'); } } },
     istTag(ort) && { name: 'Ein Jahr zurück', bild: 'links', tut: () => zeige(imJahr(ort, jahrVon(ort) - 1)) },
-    s && { name: 'Neue Seite darin', bild: 'plus', tut: () => { const n = taten.neueSeite(''); taten.ordneEin(n.id, s.id); zeige(n.id); fokusTitel(); } },
-    s && seiten().length > 1 && { name: 'Einordnen unter …', bild: 'rein', tut: () => { const b = baum(), schon = b.eltern(s.id), l = seiten().filter((x) => x.id !== s.id && !b.pfad(x.id).includes(s.id) && !schon.includes(x.id)); zeigeMenue({ bei, rechts: true, titel: 'Einordnen unter', eintraege: l.map((x) => ({ name: x.titel || 'Ohne Titel', bild: bild(x), tut: () => { taten.ordneEin(s.id, x.id); hinweis(`Steht jetzt auch auf „${x.titel || 'Ohne Titel'}“`, zurueckTat); } })) }); } },
-    s && null, s && { name: 'Seite löschen', bild: 'korb', schlimm: true, tut: () => { taten.loescheSeite(s.id); hinweis(`„${s.titel || 'Ohne Titel'}“ gelöscht`, zurueckTat); } },
+    s?.vorlage && !taten.mitgebracht(s.id) && { name: s.vorlage === 'tag' ? 'Lieber für neue Seiten' : 'Lieber zum Einsetzen mit „/“', bild: 'blatt', tut: () => { taten.fuerTage(s.id); } },
+    s && istMensch(s) && { name: 'Treffen eintragen', bild: 'person', tut: () => trageTreffenEin(s) },
+    s && !s.vorlage && { name: 'Neue Seite darin', bild: 'plus', tut: () => { const n = taten.neueSeite(''); taten.ordneEin(n.id, s.id); zeige(n.id); fokusTitel(); } },
+    s && !s.vorlage && seiten().length > 1 && { name: 'Einordnen unter …', bild: 'rein', tut: () => { const b = baum(), schon = b.eltern(s.id), l = seiten().filter((x) => x.id !== s.id && !b.pfad(x.id).includes(s.id) && !schon.includes(x.id)); zeigeMenue({ bei, rechts: true, suche: true, titel: 'Einordnen unter', eintraege: l.map((x) => ({ name: x.titel || 'Ohne Titel', bild: bild(x), tut: () => { taten.ordneEin(s.id, x.id); hinweis(`Steht jetzt auch auf „${x.titel || 'Ohne Titel'}“`, zurueckTat); } })) }); } },
+    s && !s.vorlage && l.some((z) => z.art === 'aufgabe' && z.fertig) && { name: 'Alle Haken entfernen', bild: 'aufgabe', tut: () => { taten.ohneHaken(s.id); hinweis('Alles wieder offen', zurueckTat); } },
+    s && !s.vorlage && l.length > 1 && { name: 'Als Vorlage sichern', bild: 'blatt', tut: () => { const n = taten.alsVorlage(s.id); hinweis(`„${n.titel}“ ist jetzt auch eine Vorlage`, { name: 'Ansehen', tut: () => zeige(n.id) }); } },
+    s && null, s?.vorlage && { name: taten.mitgebracht(s.id) ? 'Auf Anfang zurücksetzen' : 'Vorlage löschen', bild: taten.mitgebracht(s.id) ? 'zurueck' : 'korb', schlimm: !taten.mitgebracht(s.id), tut: () => { taten.loescheSeite(s.id); zeige(jetzt); oeffneBlatt('vorlagen'); hinweis(taten.mitgebracht(s.id) ? `„${s.titel}“ ist wieder wie am Anfang` : `Vorlage „${s.titel || 'Ohne Titel'}“ gelöscht`, zurueckTat); } },
+    s && !s.vorlage && { name: 'Seite löschen', bild: 'korb', schlimm: true, tut: () => { taten.loescheSeite(s.id); hinweis(`„${s.titel || 'Ohne Titel'}“ gelöscht`, zurueckTat); } },
   ].filter((x) => x !== false && x !== 0 && x !== undefined);
   zeigeMenue({ bei, rechts: true, titel: 'Mehr', eintraege: s ? e : e.filter(Boolean) });
 }
@@ -158,10 +182,17 @@ function zeichneErwaehnt() {
   const titel = (o) => (istTag(o) ? `${datumText(o)}${jahrVon(o) === jahrVon(jetzt) ? '' : ` ${jahrVon(o)}`}` : name(o)), max = KLEIN ? 3 : 8;
   frueher.replaceChildren(l.length ? el('p.rand', {}, 'Aus deinen Tagen') : '', ...l.slice(0, KLEIN ? 3 : 40).map((x) => el('section.jahr.tag', {}, el('button.zahl', { onclick: () => zeige(x.ort), title: GROB.matches ? null : istTag(x.ort) ? 'Diesen Tag öffnen' : 'Öffnen' }, titel(x.ort)), ...x.zeilen.slice(0, max).map((z) => absatz(z, istTag(x.ort) ? x.ort : undefined)), x.zeilen.length > max ? el('button.still.leise', { onclick: () => zeige(x.ort) }, `${x.zeilen.length - max} weitere`) : null)));
 }
+/* Auf heute steht daneben, was in den nächsten Tagen kommt. */
+let bald = false;
+function zeichneBald() {
+  const l = ort === jetzt ? demnaechst(lager.zeilen(), jetzt) : [], max = KLEIN ? 3 : 6; if (!l.length) return null;
+  const zeig = bald ? l : l.slice(0, l.length === max + 1 ? max + 1 : max);
+  return el('section.bald', {}, el('h2', {}, 'Demnächst'), ...zeig.map(({ tag, z }, i) => el('button', { onclick: () => zeige(tag) }, el('small', {}, zeig[i - 1]?.tag === tag ? '' : naehe(tag, jetzt).replace(/ \d{4}$/, '')), el('span', {}, z.art === 'seite' ? name(z.ziel) : z.text, z.geboren ? el('em', {}, ` wird ${jahrVon(tag) - z.geboren}`) : null))), l.length > zeig.length ? el('button.still.leise', { onclick: () => { bald = true; zeichneFrueher(); } }, `${l.length - zeig.length} weitere`) : null);
+}
 function zeichneFrueher() {
   if (!istTag(ort)) { zeichneErwaehnt(); return; } wurzel.classList.remove('mitrand'); frueher.setAttribute('aria-label', 'Früher an diesem Tag');
   const r = rueckblick(lager.zeilen(), ort), jahre = r.some((x) => /^\d/.test(x.titel)), davor = imJahr(ort, jahrVon(ort) - 1), max = KLEIN ? 3 : 7; frueher.hidden = false;
-  frueher.replaceChildren(...(KLEIN ? r.slice(0, 1) : r).map((x) => el('section.jahr', {}, el('button.zahl', { onclick: () => zeige(x.tag), title: GROB.matches ? null : 'Diesen Tag öffnen' }, x.titel), ...x.zeilen.slice(0, max).map((z) => absatz(z, x.tag)), x.zeilen.length > max ? el('button.still.leise', { onclick: () => zeige(x.tag) }, `${x.zeilen.length - max} weitere`) : null)),
+  const demn = zeichneBald(); frueher.replaceChildren(...(demn ? [demn] : []), ...(KLEIN ? r.slice(0, 1) : r).map((x) => el('section.jahr', {}, el('button.zahl', { onclick: () => zeige(x.tag), title: GROB.matches ? null : 'Diesen Tag öffnen' }, x.titel), ...x.zeilen.slice(0, max).map((z) => absatz(z, x.tag)), x.zeilen.length > max ? el('button.still.leise', { onclick: () => zeige(x.tag) }, `${x.zeilen.length - max} weitere`) : null)),
     ...(!jahre && !KLEIN ? [el('div.anfang', {}, voll(ort) || r.length ? null : el('p', {}, `Was du hier schreibst, liegt am ${datumText(ort)} ${jahrVon(ort) + 1} wieder da.`), el('button.still.leise', { onclick: () => zeige(davor) }, `${jahrVon(davor)} nachtragen`))] : []));
 }
 function zeichneNav() {
@@ -236,9 +267,14 @@ function oeffneBlatt(sicht = 'suche') {
   function zeichneEinstellungen() {
     reihen = []; const iphone = GROB.matches && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !MAC;
     const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { const n = lager.spieleEin(JSON.parse(await datei.files[0].text())); hinweis(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} zurückgeholt` : 'Alles war schon da'); } catch (e) { hinweis(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); } } });
-    koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), iphone ? el('div.kasten', {}, el('b', {}, 'Auf den Home-Bildschirm'), el('p', {}, 'In Safari auf Teilen tippen, dann auf „Zum Home-Bildschirm“. So bekommt Tagein ein eigenes Symbol und dein Text bleibt dauerhaft gespeichert.')) : null, konto.kasten(), el('h3', {}, 'Sichern'),
-      reihe('blatt', 'Alles als Text', '', () => gib(`Tagein ${jetzt}.md`, allesAlsText(lager.zeilen(), lager.seiten()), 'text/markdown')), reihe('kalender', 'Sicherung speichern', '', () => gib(`Tagein-Sicherung ${jetzt}.json`, JSON.stringify(lager.sicherung()), 'application/json')), reihe('zurueck', 'Sicherung zurückspielen', '', () => datei.click()), datei, el('hr'),
+    koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), iphone ? el('div.kasten', {}, el('b', {}, 'Auf den Home-Bildschirm'), el('p', {}, 'In Safari auf Teilen tippen, dann auf „Zum Home-Bildschirm“. So bekommt Koyomi ein eigenes Symbol und dein Text bleibt dauerhaft gespeichert.')) : null, konto.kasten(), reihe('blatt', 'Vorlagen', '', () => { blatt.sicht = 'vorlagen'; blatt.zeichne(); }), el('h3', {}, 'Sichern'),
+      reihe('blatt', 'Alles als Text', '', () => gib(`Koyomi ${jetzt}.md`, allesAlsText(lager.zeilen(), lager.seiten()), 'text/markdown')), reihe('kalender', 'Sicherung speichern', '', () => gib(`Koyomi-Sicherung ${jetzt}.json`, JSON.stringify(lager.sicherung()), 'application/json')), reihe('zurueck', 'Sicherung zurückspielen', '', () => datei.click()), datei, el('hr'),
       reihe('korb', 'Papierkorb', '', () => { blatt.sicht = 'papierkorb'; blatt.zeichne(); }), GROB.matches ? null : reihe('schraeg', 'Tasten', '', () => { blatt.sicht = 'tasten'; blatt.zeichne(); })].filter(Boolean));
+  }
+  function zeichneVorlagen() {
+    reihen = []; const oeffne = (id) => () => { schliesseBlatt(); zeige(taten.oeffneVorlage(id)); };
+    const gruppe = (titel, fuer) => { const l = taten.vorlagen().filter((v) => v.fuer === fuer); return l.length ? [el('h3', {}, titel), ...l.map((v) => reihe(v.zeichen || ahne(v.titel), v.titel, v.eigen && taten.mitgebracht(v.id) ? 'Angepasst' : '', oeffne(v.id)))] : []; };
+    koerper.replaceChildren(zurueck('Vorlagen', 'einstellungen'), el('p.nichts', {}, 'Tippe eine an, um sie zu ändern. Was schon geschrieben ist, bleibt, wie es ist.'), ...gruppe('Für neue Seiten', 'seite'), ...gruppe('Zum Einsetzen mit „/“', 'tag'), el('hr'), reihe('plus', 'Neue Vorlage', '', () => { const n = taten.neueVorlage(); schliesseBlatt(); zeige(n.id); fokusTitel(); }, '.leise'));
   }
   function zeichneKorb() {
     reihen = []; const k = lager.papierkorb(), aufSeite = new Set(k.seiten.map((s) => `${s.id}:${s.geloescht}`)), einzeln = k.zeilen.filter((z) => !aufSeite.has(`${z.ort}:${z.geloescht}`)).slice(0, 100);
@@ -249,7 +285,7 @@ function oeffneBlatt(sicht = 'suche') {
     reihen = []; const mac = /Mac/.test(navigator.platform), c = mac ? '⌘' : 'Strg ', a = mac ? '⌥' : 'Alt ', s = mac ? '⇧' : 'Umschalt ';
     koerper.replaceChildren(zurueck('Tasten', 'einstellungen'), el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)])));
   }
-  blatt = { sicht, schleier, davor: document.activeElement, zeichne() { suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, papierkorb: zeichneKorb, tasten: zeichneTasten })[this.sicht](); koerper.scrollTop = 0; } };
+  blatt = { sicht, schleier, davor: document.activeElement, zeichne() { suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, tasten: zeichneTasten })[this.sicht](); koerper.scrollTop = 0; } };
   feld.addEventListener('input', zeichneSuche);
   schleier.addEventListener('keydown', (e) => { if (!blatt) return; if (e.key === 'Escape') { e.stopPropagation(); if (feld.value && blatt.sicht === 'suche') { feld.value = ''; zeichneSuche(); } else schliesseBlatt(); } else if (e.isComposing || blatt.sicht !== 'suche') return; else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markiere((an + (e.key === 'ArrowDown' ? 1 : -1) + reihen.length) % reihen.length); } else if (e.key === 'Enter') { e.preventDefault(); reihen[an]?.click(); } });
   const zug = b.firstChild; let y0 = null; b.addEventListener('touchstart', (e) => { y0 = zug.contains(e.target) || (koerper.scrollTop <= 0 && !e.target.closest('input')) ? e.touches[0].clientY : null; }, { passive: true });
@@ -308,11 +344,11 @@ function pruefeTag() { const h = heute(); if (h === jetzt) return; const war = o
 setInterval(pruefeTag, 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { weg = Date.now(); return; } pruefeTag(); if (weg && Date.now() - weg > 4 * 36e5) zeige(jetzt); band.neu(); });
 addEventListener('focus', pruefeTag);
-function sichereTaeglich() { if (MAC && !KLEIN && lager.zeilen().length) sageMac('sicherung', { tag: jetzt, inhalt: JSON.stringify(lager.sicherung()) }); }
+function sichereTaeglich(auchKlein = false) { if (MAC && (!KLEIN || auchKlein) && lager.zeilen().length) sageMac('sicherung', { tag: jetzt, inhalt: JSON.stringify(lager.sicherung()) }); }
 
 const imFeld = () => document.activeElement?.matches?.('input, .eing textarea');
 /** Für die Mac-App. */
-window.tagein = { heute: () => zeige(jetzt), zeige, fokus: () => (KLEIN ? eingabe.fokus() : editor.fokusEnde()), neueSeite, suche: () => oeffneBlatt(), einstellungen: () => oeffneBlatt('einstellungen'), pruefe: () => pruefeTag(), zurueck: () => (imFeld() ? document.execCommand('undo') : rueckgaengig()), vor: () => (imFeld() ? document.execCommand('redo') : rueckgaengig(true)), auf: () => { pruefeTag(); if (ort !== jetzt && Date.now() - weg > 6e5) zeige(jetzt); if (KLEIN) eingabe.fokus(); }, zu: () => { weg = Date.now(); schliesse('weg'); schliesseBlatt(); } };
+window.tagein = { spieleEin: async (text) => { const n = lager.spieleEin(JSON.parse(text)); await lager.gespeichert(); sichereTaeglich(true); return n; }, heute: () => zeige(jetzt), zeige, fokus: () => (KLEIN ? eingabe.fokus() : editor.fokusEnde()), neueSeite, suche: () => oeffneBlatt(), einstellungen: () => oeffneBlatt('einstellungen'), pruefe: () => pruefeTag(), zurueck: () => (imFeld() ? document.execCommand('undo') : rueckgaengig()), vor: () => (imFeld() ? document.execCommand('redo') : rueckgaengig(true)), auf: () => { pruefeTag(); if (ort !== jetzt && Date.now() - weg > 6e5) zeige(jetzt); if (KLEIN) eingabe.fokus(); }, zu: () => { weg = Date.now(); schliesse('weg'); schliesseBlatt(); } };
 
 forme(); lager.raeumeAuf(); zeige(KLEIN ? jetzt : ausHash(), { still: true, sanft: false }); wurzel.classList.add('bereit');
 if (KLEIN) eingabe.fokus();

@@ -1,5 +1,5 @@
-// Tagein, die Verbindung zu Firebase. Wird erst geladen, wenn der Abgleich eingeschaltet ist; nur hier kommt die Bibliothek vor.
-// Ablage: tagein/{Konto}/dinge/{Kennung} = { d: Zeile oder Seite, server: Zeit des Servers }. Die Server-Zeit ist die Marke, ab der ein Gerät nachhört.
+// Koyomi, die Verbindung zu Firebase. Wird erst geladen, wenn der Abgleich eingeschaltet ist; nur hier kommt die Bibliothek vor.
+// Ablage: notizen/{Konto}/dinge/{Kennung} = { d: Zeile oder Seite, server: Zeit des Servers }. Die Server-Zeit ist die Marke, ab der ein Gerät nachhört.
 import { initializeApp } from './firebase/firebase-app.js';
 import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from './firebase/firebase-auth.js';
 import { Timestamp, collection, connectFirestoreEmulator, doc, initializeFirestore, onSnapshot, orderBy, query, runTransaction, serverTimestamp, where } from './firebase/firebase-firestore.js';
@@ -14,20 +14,20 @@ export function oeffneVerbindung({ emulator, ...config }) {
     anmelden: (mail, wort) => signInWithEmailAndPassword(auth, mail, wort),
     abmelden: () => signOut(auth),
     tor(uid) {
-      const alle = collection(db, 'tagein', uid, 'dinge');
+      const alle = collection(db, 'notizen', uid, 'dinge');
       return {
         lausche(marke, melde, fehler) {
           const q = marke ? query(alle, where('server', '>', new Timestamp(marke - RUECKSICHT, 0)), orderBy('server')) : query(alle, orderBy('server'));
           return onSnapshot(q, { includeMetadataChanges: true }, (s) => {
             if (s.metadata.fromCache) return;
-            const neu = s.docChanges().filter((c) => c.type !== 'removed'); let bis = marke; for (const d of s.docs) bis = Math.max(bis ?? 0, d.data().server?.seconds ?? 0);
+            const neu = s.docChanges().filter((c) => c.type !== 'removed'); let bis = marke; for (const c of neu) bis = Math.max(bis ?? 0, c.doc.data().server?.seconds ?? 0);
             marke = bis; melde(neu.map((c) => ({ k: c.doc.id, d: c.doc.data().d })), bis);
           }, (e) => fehler(e.code === 'permission-denied' ? 'verweigert' : e.code));
         },
-        schreibe: ({ k, d }) => runTransaction(db, async (t) => {
-          const ort = doc(alle, k), da = await t.get(ort);
-          if (da.exists() && da.data().d.am > d.am) throw Object.assign(new Error('Auf dem Server liegt Neueres'), { code: 'veraltet' });
-          t.set(ort, { d, server: serverTimestamp() });
+        schreibe: (pakete) => runTransaction(db, async (t) => {
+          const orte = pakete.map(({ k }) => doc(alle, k)), da = await Promise.all(orte.map((o) => t.get(o))), veraltet = [];
+          pakete.forEach(({ k, d }, i) => { if (da[i].exists() && da[i].data().d.am > d.am) veraltet.push(k); else t.set(orte[i], { d, server: serverTimestamp() }); });
+          return veraltet;
         }),
       };
     },

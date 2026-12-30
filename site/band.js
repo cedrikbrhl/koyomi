@@ -1,4 +1,4 @@
-// Tagein, Zeitband: jeder Tag eine Scheibe in seiner Jahresfarbe. Satt heißt „da steht etwas“, blass heißt leer.
+// Koyomi, Zeitband: jeder Tag eine Scheibe in seiner Jahresfarbe. Satt heißt „da steht etwas“, blass heißt leer.
 // Der gewählte Tag ist breit, trägt seine Zahl und füllt sich mit jedem Haken. Ziehen blättert durch die Tage.
 import { MONATE, TAGE, abstand, datumText, farbe, heute, jahrVon, plus, tagImMonat, tagNr, wochentag } from './kern.js';
 
