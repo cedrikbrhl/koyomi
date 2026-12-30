@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as K from '../site/kern.js';
+const AB = '2026-12-30'; // ein Mittwoch
+let n = 0;
+const z = (ort, text, mehr = {}) => ({ id: `z${++n}`, ort, art: 'aufgabe', text, einzug: 0, rang: n, fertig: null, am: n, ...mehr });
+
+test('Datum: rechnen über Monat, Jahr, Schalttag', () => {
+  assert.equal(K.plus('2026-12-31', 1), '2027-01-01'); assert.equal(K.plus('2026-03-28', 2), '2026-03-30');
+  assert.equal(K.abstand('2026-12-30', '2027-01-02'), 3); assert.equal(K.wochentag(AB), 3);
+  assert.equal(K.imJahr('2024-02-29', 2025), '2025-02-28'); assert.equal(K.istTag('2026-02-30'), false);
+});
+test('Tagesnummer ist jedes Jahr gleich', () => {
+  assert.equal(K.tagNr('2025-03-01'), K.tagNr('2024-03-01')); assert.equal(K.tagNr('2026-01-01'), 1); assert.equal(K.tagNr('2026-12-31'), 366);
+});
+test('Farbe: überall gültig, ohne Sprung am Jahreswechsel', () => {
+  for (let d = 1; d <= 366; d++) { const f = K.farbe(d); assert.ok(f.h >= 0 && f.h < 360 && f.c > 0, `Tag ${d}`); }
+  assert.ok(Math.abs(K.farbe(366).h - K.farbe(1).h) < 4);
+});
+test('Nähe', () => { for (const [t, s] of [[AB, 'Heute'], ['2026-12-31', 'Morgen'], ['2026-12-29', 'Gestern'], ['2027-01-02', 'Samstag'], ['2027-05-12', '12. Mai 2027'], ['2026-03-01', '1. März']]) assert.equal(K.naehe(t, AB), s); });
+
+test('Datumssprache: einzelne Ausdrücke', () => {
+  for (const [a, t] of [['heute', AB], ['morgen', '2026-12-31'], ['übermorgen', '2027-01-01'], ['fr', '2027-01-01'], ['Mittwoch', '2027-01-06'], ['am Samstag', '2027-01-02'], ['in 3 Tagen', '2027-01-02'], ['in zwei Wochen', '2027-01-13'], ['in einem Monat', '2027-01-30'], ['in 2 Monaten', '2027-02-28'],
+    ['12.3.', '2027-03-12'], ['31.12.', '2026-12-31'], ['12.3.28', '2028-03-12'], ['12. März', '2027-03-12'], ['1. Mai 2030', '2030-05-01'], ['29.2.', '2028-02-29'], ['quatsch', null], ['31.2.', null], ['in einem Jahr', '2027-12-30']]) assert.equal(K.deuteTag(a, AB), t, a);
+});
+test('Datumssprache: in der Eingabe', () => {
+  for (const [e, text, tag] of [
+    ['Mama anrufen morgen', 'Mama anrufen', '2026-12-31'], ['morgen Mama anrufen', 'Mama anrufen', '2026-12-31'], ['Objektiv abholen am Freitag', 'Objektiv abholen', '2027-01-01'], ['Fr: Müll raus', 'Müll raus', '2027-01-01'],
+    ['Reifen wechseln 12.3.', 'Reifen wechseln', '2027-03-12'], ['Steuer in 2 Wochen', 'Steuer', '2027-01-13'], ['Wandern So', 'Wandern', '2027-01-03'],
+    ['Abgabe bis Freitag', 'Abgabe bis Freitag', null], ['Laufen am Morgen', 'Laufen am Morgen', null], ['Guten Morgen', 'Guten Morgen', null], ['so machen wir das', 'so machen wir das', null], ['das geht so', 'das geht so', null], ['do it yourself lesen', 'do it yourself lesen', null],
+    ['morgen', 'morgen', null], ['Freitag', 'Freitag', null], ['Plan für morgen', 'Plan für morgen', null], ['Version 2.4 testen', 'Version 2.4 testen', null], ['', '', null]]) {
+    const r = K.leseEingabe(e, AB); assert.equal(r.text, text, e); assert.equal(r.tag, tag, e);
+  }
+});
+
+test('Offenes: nur Aufgaben der letzten 14 Tage, Seitenaufgaben mit Tag eingeschlossen', () => {
+  const alle = [z('2026-12-29', 'gestern'), z('2026-12-29', 'erledigt', { fertig: '2026-12-29' }), z('2026-12-10', 'alt'), z('2026-12-28', 'ruht', { ruht: true }), z('2026-12-29', 'Text', { art: 'text' }), z('seite', 'von Seite', { tag: '2026-12-28' }), z(AB, 'heute'), z('2026-12-29', '  '), z('2026-12-29', 'weg', { geloescht: 1 }), z('2026-12-29', 'jedes Jahr', { jaehrlich: true })];
+  assert.deepEqual(K.offenVonVorher(alle, AB).map((x) => x.text), ['von Seite', 'gestern']);
+  assert.deepEqual(K.liegenGeblieben(alle, AB).map((x) => x.text), ['ruht', 'alt']);
+});
+test('Offenes: Text der Zeile', () => {
+  assert.equal(K.offenText([z('2026-12-29', 'a'), z('2026-12-29', 'b')], AB), '2 offen von gestern');
+  assert.equal(K.offenText([z('2026-12-28', 'a')], AB), '1 offen seit Montag'); assert.equal(K.offenText([z('2026-12-20', 'a')], AB), '1 offen seit dem 20. Dezember');
+});
+test('Rückblick: frühere Jahre, neuestes zuerst, sonst kurzes Echo', () => {
+  const alle = [z('2025-12-30', 'a'), z('2023-12-30', 'c'), z('2025-12-29', 'x'), z('2026-11-30', 'Monat')];
+  assert.deepEqual(K.rueckblick(alle, AB).map((r) => r.titel), ['2025', '2023']);
+  assert.deepEqual(K.rueckblick([alle[3]], AB).map((r) => r.titel), ['Vor einem Monat']);
+  assert.deepEqual(K.rueckblick([z('2026-12-23', 'w')], AB).map((r) => r.titel), ['Vor einer Woche']); assert.deepEqual(K.rueckblick([], AB), []);
+  assert.deepEqual(K.rueckblick([z('2026-02-28', 'm')], '2026-03-31').map((r) => r.tag), ['2026-02-28']);
+});
+test('Jedes Jahr: erscheint wieder und ist dann wieder offen', () => {
+  const g = z('2025-12-30', 'Geburtstag', { jaehrlich: true, fertig: '2025-12-30' });
+  assert.equal(K.tagesblatt([g], AB).wieder.length, 1); assert.equal(K.istFertig(g, AB), false); assert.equal(K.istFertig(g, '2025-12-30'), true);
+  assert.deepEqual(K.fortschritt([g], AB), { offen: 1, fertig: 0, gesamt: 1 }); assert.deepEqual(K.rueckblick([g], AB), []);
+  assert.equal(K.tagesblatt([g], '2024-12-30').wieder.length, 0);
+});
+test('Anhang: Eingerücktes gehört dazu', () => {
+  const l = [z(AB, 'a'), z(AB, 'b', { einzug: 1 }), z(AB, 'c', { einzug: 2 }), z(AB, 'd')];
+  assert.deepEqual(K.mitAnhang(l, l[0].id).map((x) => x.text), ['a', 'b', 'c']); assert.deepEqual(K.mitAnhang(l, l[3].id).map((x) => x.text), ['d']);
+});
+test('Rang: zwischen Nachbarn, meldet zu enge Lücken', () => { assert.equal(K.rangZwischen(1, 2), 1.5); assert.equal(K.rangZwischen(null, null), 1024); assert.equal(K.rangZwischen(1, 1), null); });
+test('Suche: Umlaute, mehrere Wörter, Datum, keine Zeilen gelöschter Seiten', () => {
+  const s = [{ id: 's', titel: 'Küche', am: 1 }, { id: 't', titel: 'weg', am: 1, geloescht: 1 }], alle = [z('s', 'Müller anrufen'), z('t', 'Müller tot')];
+  assert.equal(K.suche(alle, s, 'mueller', AB).zeilen.length, 1); assert.equal(K.suche(alle, s, 'kuche', AB).seiten.length, 0); assert.equal(K.suche(alle, s, 'kueche', AB).seiten.length, 1);
+  assert.equal(K.suche(alle, s, 'anrufen müll', AB).zeilen.length, 1); assert.equal(K.suche(alle, s, '12.3.', AB).tag, '2027-03-12');
+});
+test('Einfügen: Markdown, Apple Notes, Einzug, Leerzeilen am Ende', () => {
+  const r = K.leseText('# Titel\n- [ ] offen\n- [x] fertig\n  - Unterpunkt\n☐ Kästchen\n---\nNormal\n\n');
+  assert.deepEqual(r.map((x) => [x.art, x.text, x.einzug, x.fertig]), [['titel', 'Titel', 0, false], ['aufgabe', 'offen', 0, false], ['aufgabe', 'fertig', 0, true], ['liste', 'Unterpunkt', 1, false], ['aufgabe', 'Kästchen', 0, false], ['strich', '', 0, false], ['text', 'Normal', 0, false]]);
+});
+test('Ausgeben und wieder einlesen ergibt dasselbe', () => {
+  const l = [z(AB, 'a'), z(AB, 'b', { einzug: 1, fertig: AB }), z(AB, 'Punkt', { art: 'liste' }), z(AB, 'Kopf', { art: 'titel' }), z(AB, 'Satz.', { art: 'text' })];
+  assert.deepEqual(K.leseText(K.alsText(l, AB)).map((x) => [x.art, x.text, x.einzug, x.fertig]), l.map((x) => [x.art, x.text, x.einzug, !!x.fertig]));
+  assert.match(K.allesAlsText(l, []), /# Mittwoch, 30\. Dezember 2026/);
+});
+test('Link: ohne Satzzeichen am Ende', () => { assert.equal(K.link('siehe https://a.de/b?c=1.'), 'https://a.de/b?c=1'); assert.equal(K.link('nichts'), null); });
+test('Seitenbaum: oben, unten, im Kreis, doppelt', () => {
+  const s = ['home', 'freunde', 'mara', 'kreis1', 'kreis2', 'weg'].map((id, i) => ({ id, titel: id, rang: i, am: 1, ...(id === 'weg' ? { geloescht: 1 } : {}) }));
+  let r = 0; const v = (ort, ziel) => ({ id: `v${++r}`, ort, ziel, art: 'seite', text: '', einzug: 0, rang: r });
+  const b = K.seitenbaum([v('home', 'freunde'), v('freunde', 'home'), v('freunde', 'mara'), v('freunde', 'mara'), v('home', 'mara'), v('kreis1', 'kreis2'), v('kreis2', 'kreis1'), v('home', 'weg')], s);
+  assert.deepEqual(b.wurzeln, ['home', 'kreis1']); assert.deepEqual(b.kinder('freunde'), ['home', 'mara']); assert.deepEqual(b.eltern('home'), []); assert.deepEqual(b.eltern('mara'), ['freunde', 'home']); assert.deepEqual(b.eltern('kreis2'), ['kreis1']);
+});
+test('Erwähnt: Tage neueste zuerst, mit Eingerücktem', () => {
+  const alle = [z('2026-11-04', 'Kaffee mit Mara', { art: 'text', ziel: 'm' }), z('2026-11-04', 'neue Wohnung', { art: 'liste', einzug: 1 }), z('2026-11-04', 'anderes', { art: 'text' }), z('2026-12-01', 'Mara', { art: 'seite', ziel: 'm' }), z('2026-12-01', 'hat Zeit im Mai', { art: 'liste', einzug: 1 }), z('m', 'selbst', { art: 'text', ziel: 'm' }), z('f', 'Mara', { art: 'seite', ziel: 'm' })];
+  assert.deepEqual(K.erwaehnt(alle, 'm').map((x) => [x.ort, x.zeilen.map((y) => `${y.einzug}${y.text}`)]), [['2026-12-01', ['0hat Zeit im Mai']], ['2026-11-04', ['0Kaffee mit Mara', '1neue Wohnung']]]);
+});
+test('Zwischenüberschrift und Seite überstehen Aus- und Einfuhr', () => {
+  const t = K.alsText([z(AB, 'Daten', { art: 'titel' }), z(AB, 'Geburtstag', { art: 'unter' }), z(AB, 'alt', { art: 'seite', ziel: 'm' })], AB, () => 'Mara');
+  assert.equal(t, '## Daten\n### Geburtstag\n- [[Mara]]'); assert.deepEqual(K.leseText(t).map((x) => [x.art, x.text]), [['titel', 'Daten'], ['unter', 'Geburtstag'], ['seite', 'Mara']]);
+});

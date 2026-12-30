@@ -1,0 +1,299 @@
+import AppKit
+import Carbon.HIToolbox
+import ServiceManagement
+import WebKit
+
+// Tagein für den Mac: ein großes Fenster und ein kleines in der Menüleiste. Beide zeigen dieselbe App aus site/, die im Programm liegt.
+// Alles bleibt auf dem Mac. Jeden Tag schreibt die App eine Sicherung nach ~/Library/Application Support/Tagein/Sicherungen.
+
+/// Liefert die Dateien der App unter tagein://app/ aus. Damit ist die Seite auch ohne Netz ein sicherer Ort mit eigenem Speicher.
+final class Ablage: NSObject, WKURLSchemeHandler {
+    private let ordner = Bundle.main.resourceURL!.appendingPathComponent("site").standardizedFileURL
+    private let arten = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "svg": "image/svg+xml",
+                         "png": "image/png", "woff2": "font/woff2", "webmanifest": "application/manifest+json"]
+
+    func webView(_ webView: WKWebView, start aufgabe: WKURLSchemeTask) {
+        guard let url = aufgabe.request.url else { return }
+        let pfad = url.path.isEmpty || url.path == "/" ? "index.html" : String(url.path.dropFirst())
+        let datei = ordner.appendingPathComponent(pfad).standardizedFileURL
+        guard datei.path.hasPrefix(ordner.path + "/"), let daten = try? Data(contentsOf: datei) else {
+            aufgabe.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
+            aufgabe.didFinish(); return
+        }
+        let kopf = ["Content-Type": arten[datei.pathExtension] ?? "application/octet-stream", "Content-Length": "\(daten.count)", "Cache-Control": "no-cache"]
+        aufgabe.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: kopf)!)
+        aufgabe.didReceive(daten); aufgabe.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop aufgabe: WKURLSchemeTask) {}
+}
+
+/// Das kleine Fenster nimmt Tasten an, ohne das Programm davor zu wecken: Man tippt etwas ein und ist sofort zurück.
+final class Leistenfenster: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+@main
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    private let merker = UserDefaults.standard, ablage = Ablage(), probe = ProcessInfo.processInfo.environment["TAGEIN_PROBE"]
+    private lazy var speicher: WKWebsiteDataStore = probe == nil ? .default() : .nonPersistent()
+    private var leiste: NSStatusItem!, klein: Leistenfenster!, kleinSicht: WKWebView!
+    private var gross: NSWindow?, grossSicht: WKWebView?
+    private var wachen: [Any] = [], beobachter: [NSKeyValueObservation] = [], taste: EventHotKeyRef?
+    private var offen = 0, anteil = -1.0
+    private let start = URL(string: "tagein://app/")!, masse = NSSize(width: 340, height: 480)
+
+    static func main() {
+        let app = NSApplication.shared, delegate = AppDelegate()
+        app.delegate = delegate; app.setActivationPolicy(.accessory); app.run()
+    }
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        merker.register(defaults: ["zeigeZahl": true])
+        baueMenue(); baueLeiste(); baueKlein(); kurzbefehl()
+        for name in [NSNotification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.pruefeTag() }
+        }
+        let system = NSWorkspace.shared.notificationCenter
+        system.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.pruefeTag() }
+        system.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
+            let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            if app?.processIdentifier != ProcessInfo.processInfo.processIdentifier { self?.schliesseKlein() }
+        }
+        // Beim Anmelden startet nur das Symbol in der Menüleiste, sonst öffnet sich das große Fenster.
+        let ereignis = NSAppleEventManager.shared().currentAppleEvent
+        if ereignis?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue != keyAELaunchedAsLogInItem { zeigeGross() }
+        if let probe { Probe.starte(self, ordner: probe) }
+    }
+    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { zeigeGross(); return false }
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+
+    // MARK: Ansichten
+
+    private func baueSicht(_ zusatz: String) -> WKWebView {
+        let k = WKWebViewConfiguration()
+        k.setURLSchemeHandler(ablage, forURLScheme: "tagein"); k.websiteDataStore = speicher
+        k.userContentController.add(self, name: "tagein")
+        k.preferences.inactiveSchedulingPolicy = .none // das kleine Fenster hält sich auch geschlossen auf dem neuesten Stand
+        if let probe, let daten = try? String(contentsOfFile: probe + "/daten.js", encoding: .utf8) {
+            k.userContentController.addUserScript(WKUserScript(source: daten, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        let s = WKWebView(frame: .zero, configuration: k)
+        s.navigationDelegate = self; s.uiDelegate = self; s.allowsBackForwardNavigationGestures = false; s.allowsMagnification = false
+        s.setValue(false, forKey: "drawsBackground")
+        s.load(URLRequest(url: zusatz.isEmpty ? start : URL(string: zusatz, relativeTo: start)?.absoluteURL ?? start))
+        return s
+    }
+    /// Die Farbe des Tages auch hinter der Seite, damit beim Öffnen und Vergrößern nichts weiß aufblitzt.
+    private func faerbe(_ fenster: NSWindow, nach sicht: WKWebView) {
+        beobachter.append(sicht.observe(\.themeColor, options: [.initial, .new]) { [weak fenster] s, _ in
+            DispatchQueue.main.async { if let f = s.themeColor { if fenster is Leistenfenster { fenster?.contentView?.layer?.backgroundColor = f.cgColor } else { fenster?.backgroundColor = f } } }
+        })
+    }
+    private func js(_ sicht: WKWebView?, _ was: String) { sicht?.evaluateJavaScript("window.tagein?.\(was)") }
+    private func pruefeTag() { for s in [kleinSicht, grossSicht] { js(s, "pruefe()") } }
+
+    private func zeigeGross(_ ort: String? = nil) {
+        schliesseKlein()
+        if gross == nil {
+            let f = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            f.title = "Tagein"; f.titleVisibility = .hidden; f.titlebarAppearsTransparent = true; f.isReleasedWhenClosed = false; f.delegate = self
+            f.minSize = NSSize(width: 420, height: 480); f.tabbingMode = .disallowed; f.collectionBehavior = [.fullScreenPrimary]
+            let s = baueSicht(ort.map { "#\($0)" } ?? ""); f.contentView = s; f.center()
+            if probe == nil { f.setFrameAutosaveName("Tagein") }
+            faerbe(f, nach: s); gross = f; grossSicht = s
+        } else if let ort { js(grossSicht, "zeige(\(zitat(ort)))") } else { js(grossSicht, "auf()") }
+        NSApp.setActivationPolicy(.regular); gross?.makeKeyAndOrderFront(nil); NSApp.activate()
+        gross?.makeFirstResponder(grossSicht)
+    }
+    func windowWillClose(_ n: Notification) {
+        guard n.object as? NSWindow === gross else { return }
+        js(grossSicht, "zu()"); NSApp.setActivationPolicy(.accessory) // ohne Fenster lebt Tagein nur noch in der Menüleiste
+    }
+
+    // MARK: Kleines Fenster
+
+    private func baueKlein() {
+        let f = Leistenfenster(contentRect: NSRect(origin: .zero, size: masse), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        f.isOpaque = false; f.backgroundColor = .clear; f.hasShadow = true; f.level = .popUpMenu; f.isReleasedWhenClosed = false; f.hidesOnDeactivate = false
+        f.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]; f.animationBehavior = .none; f.title = "Tagein"
+        let rahmen = NSView(frame: NSRect(origin: .zero, size: masse)); rahmen.wantsLayer = true
+        rahmen.layer?.cornerRadius = 16; rahmen.layer?.cornerCurve = .continuous; rahmen.layer?.masksToBounds = true
+        rahmen.layer?.borderWidth = 0.5; rahmen.layer?.borderColor = NSColor.gray.withAlphaComponent(0.45).cgColor
+        let s = baueSicht("?klein"); s.frame = rahmen.bounds; s.autoresizingMask = [.width, .height]; rahmen.addSubview(s)
+        f.contentView = rahmen; f.delegate = self; klein = f; kleinSicht = s; faerbe(f, nach: s)
+    }
+    @objc private func geklickt() {
+        guard let e = NSApp.currentEvent else { return }
+        if e.type == .rightMouseDown || e.modifierFlags.contains(.control) { schliesseKlein(); zeigeLeistenmenue() } else { schalteKlein() }
+    }
+    private func schalteKlein() { klein.isVisible ? schliesseKlein() : oeffneKlein() }
+    private func oeffneKlein() {
+        guard let knopf = leiste.button, let halter = knopf.window else { return }
+        let r = halter.convertToScreen(knopf.convert(knopf.bounds, to: nil)), schirm = (halter.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        let x = min(max(r.midX - masse.width / 2, schirm.minX + 8), schirm.maxX - masse.width - 8), h = min(masse.height, schirm.height - 20)
+        klein.setFrame(NSRect(x: x, y: min(r.minY, schirm.maxY) - 6 - h, width: masse.width, height: h), display: true)
+        klein.makeKeyAndOrderFront(nil); klein.makeFirstResponder(kleinSicht); klein.invalidateShadow(); knopf.highlight(true); js(kleinSicht, "auf()")
+        let daneben: (NSEvent) -> Void = { [weak self] _ in self?.schliesseKlein() }
+        wachen = [NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown], handler: daneben) as Any,
+                  NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
+                      if let self, e.window !== self.klein, e.window !== self.leiste.button?.window { self.schliesseKlein() }; return e } as Any]
+    }
+    private func schliesseKlein() {
+        guard klein?.isVisible == true else { return }
+        wachen.forEach(NSEvent.removeMonitor); wachen = []
+        klein.orderOut(nil); leiste.button?.highlight(false); js(kleinSicht, "zu()")
+    }
+
+    // MARK: Menüleiste
+
+    private func baueLeiste() {
+        leiste = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength); leiste.autosaveName = "Tagein"
+        leiste.button?.target = self; leiste.button?.action = #selector(geklickt); leiste.button?.sendAction(on: [.leftMouseDown, .rightMouseDown]); zeigeStand()
+    }
+    /// Die Tagesscheibe zwischen gestern und morgen. Sie füllt sich mit dem, was erledigt ist.
+    private func zeigeStand() {
+        let fuellung = anteil
+        let bild = NSImage(size: NSSize(width: 19, height: 16), flipped: false) { _ in
+            NSColor.black.setFill(); NSColor.black.setStroke()
+            for x in [0.0, 16.6] { NSBezierPath(roundedRect: NSRect(x: x, y: 3.5, width: 2.4, height: 9), xRadius: 1.2, yRadius: 1.2).fill() }
+            let mitte = NSBezierPath(roundedRect: NSRect(x: 4.9, y: 1.4, width: 9.2, height: 13.2), xRadius: 2.7, yRadius: 2.7); mitte.lineWidth = 1.5; mitte.stroke()
+            if fuellung > 0 {
+                NSGraphicsContext.saveGraphicsState(); NSBezierPath(roundedRect: NSRect(x: 4.9, y: 1.4, width: 9.2, height: 13.2), xRadius: 2.7, yRadius: 2.7).addClip()
+                NSRect(x: 4, y: 1.4, width: 11, height: 13.2 * fuellung).fill(); NSGraphicsContext.restoreGraphicsState()
+            }
+            return true
+        }
+        bild.isTemplate = true
+        let zahl = merker.bool(forKey: "zeigeZahl") && offen > 0 ? " \(offen)" : ""
+        leiste.button?.image = bild; leiste.button?.imagePosition = zahl.isEmpty ? .imageOnly : .imageLeft; leiste.button?.imageHugsTitle = true
+        leiste.button?.attributedTitle = NSAttributedString(string: zahl, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)])
+        let text = offen > 0 ? "\(offen) \(offen == 1 ? "Aufgabe" : "Aufgaben") offen" : anteil >= 0 ? "Alles erledigt" : "Tagein"
+        leiste.button?.toolTip = text; leiste.button?.setAccessibilityLabel("Tagein, \(text)")
+    }
+    private func zeigeLeistenmenue() {
+        let m = NSMenu(); m.addItem(punkt("Tagein öffnen", #selector(oeffne))); m.addItem(.separator())
+        let zahl = punkt("Zahl der offenen Aufgaben zeigen", #selector(schalteZahl)); zahl.state = merker.bool(forKey: "zeigeZahl") ? .on : .off; m.addItem(zahl)
+        let auto = punkt("Beim Anmelden starten", #selector(schalteAutostart)); auto.state = SMAppService.mainApp.status == .enabled ? .on : .off; m.addItem(auto)
+        m.addItem(punkt("Sicherungen zeigen", #selector(zeigeSicherungen))); m.addItem(.separator())
+        m.addItem(NSMenuItem(title: "Tagein beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
+        guard let k = leiste.button else { return }; m.popUp(positioning: nil, at: NSPoint(x: 0, y: k.bounds.maxY + 6), in: k)
+    }
+    @objc private func oeffne() { zeigeGross() }
+    @objc private func schalteZahl() { merker.set(!merker.bool(forKey: "zeigeZahl"), forKey: "zeigeZahl"); zeigeStand() }
+    @objc private func schalteAutostart() {
+        do { if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() } }
+        catch { let a = NSAlert(); a.messageText = "Das hat nicht geklappt"; a.informativeText = "macOS sagt: \(error.localizedDescription)"; NSApp.activate(); a.runModal() }
+    }
+
+    // MARK: Hauptmenü
+
+    private func punkt(_ titel: String, _ tut: Selector, _ taste: String = "", _ dazu: NSEvent.ModifierFlags = .command, was: String? = nil) -> NSMenuItem {
+        let p = NSMenuItem(title: titel, action: tut, keyEquivalent: taste); p.keyEquivalentModifierMask = dazu; p.representedObject = was
+        if responds(to: tut) { p.target = self }; return p
+    }
+    private func baueMenue() {
+        let haupt = NSMenu(), web = #selector(befehl(_:))
+        func reihe(_ titel: String, _ punkte: [NSMenuItem]) { let p = NSMenuItem(), m = NSMenu(title: titel); punkte.forEach(m.addItem); p.submenu = m; haupt.addItem(p); if titel == "Fenster" { NSApp.windowsMenu = m } }
+        reihe("Tagein", [punkt("Über Tagein", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(), punkt("Einstellungen …", web, ",", was: "einstellungen()"), .separator(),
+                         punkt("Tagein ausblenden", #selector(NSApplication.hide(_:)), "h"), punkt("Andere ausblenden", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
+                         punkt("Tagein beenden", #selector(NSApplication.terminate(_:)), "q")])
+        reihe("Ablage", [punkt("Neue Seite", web, "n", was: "neueSeite()"), punkt("Suchen", web, "k", was: "suche()"), .separator(), punkt("Fenster schließen", #selector(NSWindow.performClose(_:)), "w")])
+        reihe("Bearbeiten", [punkt("Widerrufen", web, "z", was: "zurueck()"), punkt("Wiederholen", web, "z", [.command, .shift], was: "vor()"), .separator(),
+                             punkt("Ausschneiden", #selector(NSText.cut(_:)), "x"), punkt("Kopieren", #selector(NSText.copy(_:)), "c"), punkt("Einsetzen", #selector(NSText.paste(_:)), "v"), punkt("Alles auswählen", #selector(NSText.selectAll(_:)), "a")])
+        reihe("Darstellung", [punkt("Heute", web, "j", was: "heute()"), .separator(), punkt("Vollbild", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
+        reihe("Fenster", [punkt("Im Dock ablegen", #selector(NSWindow.performMiniaturize(_:)), "m"), punkt("Zoomen", #selector(NSWindow.performZoom(_:))), .separator(), punkt("Großes Fenster", #selector(oeffne), "0")])
+        NSApp.mainMenu = haupt
+    }
+    @objc private func befehl(_ p: NSMenuItem) {
+        guard let was = p.representedObject as? String else { return }
+        if klein.isKeyWindow { js(kleinSicht, was) } else { if gross?.isVisible != true { zeigeGross() }; js(grossSicht, was) }
+    }
+    func validateMenuItem(_ p: NSMenuItem) -> Bool { true }
+
+    // MARK: Was die Seite meldet
+
+    func userContentController(_ c: WKUserContentController, didReceive n: WKScriptMessage) {
+        guard n.frameInfo.isMainFrame, n.frameInfo.securityOrigin.protocol == "tagein", let d = n.body as? [String: Any], let was = d["was"] as? String else { return }
+        switch was {
+        case "stand": offen = d["offen"] as? Int ?? 0; anteil = (d["anteil"] as? NSNumber)?.doubleValue ?? -1; zeigeStand()
+        case "gross": zeigeGross(d["ort"] as? String)
+        case "zu": schliesseKlein()
+        case "datei": if let name = d["name"] as? String, let inhalt = d["inhalt"] as? String { speichere(name, inhalt) }
+        case "sicherung": if let tag = d["tag"] as? String, let inhalt = d["inhalt"] as? String { sichere(tag, inhalt) }
+        default: break
+        }
+    }
+    private func zitat(_ s: String) -> String { String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)! + "[0]" }
+
+    private func speichere(_ name: String, _ inhalt: String) {
+        schliesseKlein(); NSApp.activate()
+        let p = NSSavePanel(); p.nameFieldStringValue = name.replacingOccurrences(of: "/", with: "-"); p.canCreateDirectories = true
+        guard p.runModal() == .OK, let ziel = p.url else { return }
+        do { try inhalt.write(to: ziel, atomically: true, encoding: .utf8) } catch { let a = NSAlert(error: error); a.runModal() }
+    }
+
+    private var sicherungen: URL { (probe.map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Tagein")).appendingPathComponent("Sicherungen") }
+    /// Eine Datei je Tag, die letzten 60 bleiben.
+    private func sichere(_ tag: String, _ inhalt: String) {
+        guard tag.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return }
+        let fm = FileManager.default; try? fm.createDirectory(at: sicherungen, withIntermediateDirectories: true)
+        try? inhalt.write(to: sicherungen.appendingPathComponent("Tagein \(tag).json"), atomically: true, encoding: .utf8)
+        let alle = ((try? fm.contentsOfDirectory(atPath: sicherungen.path)) ?? []).filter { $0.range(of: #"^Tagein \d{4}-\d{2}-\d{2}\.json$"#, options: .regularExpression) != nil }.sorted()
+        for alt in alle.dropLast(60) { try? fm.removeItem(at: sicherungen.appendingPathComponent(alt)) }
+    }
+    @objc private func zeigeSicherungen() { try? FileManager.default.createDirectory(at: sicherungen, withIntermediateDirectories: true); NSWorkspace.shared.open(sicherungen) }
+
+    // MARK: Seitenansicht: Links gehen in den Browser, sonst bleibt alles in der App
+
+    func webView(_ s: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        let schema = a.request.url?.scheme
+        if schema == "tagein" || schema == "about" || schema == "blob" { decisionHandler(.allow); return }
+        draussen(a.request.url); decisionHandler(.cancel)
+    }
+    func webView(_ s: WKWebView, createWebViewWith k: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { draussen(a.request.url); return nil }
+    private func draussen(_ url: URL?) { if let url, ["http", "https", "mailto", "tel"].contains(url.scheme ?? "") { schliesseKlein(); NSWorkspace.shared.open(url) } }
+    func webView(_ s: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void) {
+        schliesseKlein(); NSApp.activate(); let o = NSOpenPanel(); o.allowedContentTypes = [.json]; completionHandler(o.runModal() == .OK ? o.urls : nil)
+    }
+    func webViewWebContentProcessDidTerminate(_ s: WKWebView) { s.reload() }
+
+    // MARK: Kurzbefehl ⌃⌥N, von überall
+
+    private func kurzbefehl() {
+        var typ = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, daten in
+            guard let daten else { return noErr }
+            let d = Unmanaged<AppDelegate>.fromOpaque(daten).takeUnretainedValue()
+            DispatchQueue.main.async { d.schalteKlein() }; return noErr
+        }, 1, &typ, Unmanaged.passUnretained(self).toOpaque(), nil)
+        RegisterEventHotKey(UInt32(kVK_ANSI_N), UInt32(controlKey | optionKey), EventHotKeyID(signature: OSType(0x54414745), id: 1), GetApplicationEventTarget(), 0, &taste) // „TAGE“
+    }
+
+    // MARK: Für die Selbstprüfung
+    fileprivate func probeZeigeKlein() { oeffneKlein() }
+    fileprivate func probeSchliesseKlein() { schliesseKlein() }
+    fileprivate var probeSichten: (WKWebView?, WKWebView?) { (grossSicht, kleinSicht) }
+    fileprivate var probeStand: String { "offen \(offen), Anteil \(String(format: "%.2f", anteil)), Fenster \(gross?.isVisible == true), klein \(klein.isVisible), klein nimmt Tasten \(klein.isKeyWindow), Titel „\(leiste.button?.title ?? "")“" }
+}
+
+/// Selbstprüfung mit Beispieldaten und flüchtigem Speicher: TAGEIN_PROBE=<Ordner mit daten.js>. Rührt echte Notizen nie an.
+@MainActor enum Probe {
+    static func starte(_ d: AppDelegate, ordner: String) {
+        Task { @MainActor in
+            func sage(_ s: String) { print(s); fflush(stdout) }
+            func warte(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+            func js(_ s: WKWebView?, _ was: String) async -> String { do { return "\(try await s?.evaluateJavaScript(was) ?? "nil")" } catch { return "Fehler: \(error)" } }
+            func bild(_ s: WKWebView?, _ name: String) async { if let b = try? await s?.takeSnapshot(configuration: nil), let t = b.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? p.write(to: URL(fileURLWithPath: "\(ordner)/\(name).png")) } }
+            await warte(2.5); let (g, k) = d.probeSichten; sage(d.probeStand)
+            sage("groß: " + (await js(g, "document.title + ' | ' + document.querySelectorAll('.zeilen .z').length + ' Zeilen | ' + document.documentElement.className + ' | ' + document.fonts.check('650 20px \"Tagein Display\"') + ' | sicher ' + isSecureContext")))
+            await bild(g, "mac-gross")
+            d.probeZeigeKlein(); await warte(0.8); sage(d.probeStand); sage("klein: " + (await js(k, "document.activeElement.getAttribute('aria-label') + ' | ' + document.querySelectorAll('.zeilen .z').length + ' | Fokus ' + document.hasFocus()")))
+            _ = await js(k, "(()=>{const t=document.querySelector('.eing textarea');t.value='Aus der Menüleiste';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.plus').click()})()"); await warte(0.6)
+            sage("kommt im großen Fenster an: " + (await js(g, "[...document.querySelectorAll('.zeilen textarea')].some(t=>t.value==='Aus der Menüleiste')"))); sage(d.probeStand); await bild(k, "mac-klein")
+            sage("Fensternummern: " + NSApp.windows.filter(\.isVisible).map { "\($0.windowNumber) \(type(of: $0)) \(Int($0.frame.width))×\(Int($0.frame.height))" }.joined(separator: ", ")); await warte(3)
+            _ = await js(g, "[...document.querySelectorAll('.zeilen .z')].find(z=>z.querySelector('textarea').value==='Aus der Menüleiste').querySelector('.k').click()"); await warte(0.6); sage("nach Abhaken: " + d.probeStand)
+            d.probeSchliesseKlein(); await warte(0.3); sage(d.probeStand); sage("Fehler: " + (await js(g, "JSON.stringify(window.fehler||[])")) + (await js(k, "JSON.stringify(window.fehler||[])"))); NSApp.terminate(nil)
+        }
+    }
+}

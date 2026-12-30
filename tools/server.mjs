@@ -1,0 +1,4 @@
+// Kleiner Server zum Ausprobieren: node tools/server.mjs [Port]
+import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join, normalize } from 'node:path';
+const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }, wurzel = new URL('../site/', import.meta.url).pathname;
+createServer(async (q, a) => { try { let p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (p.endsWith('/')) p += 'index.html'; const d = await readFile(join(wurzel, p)); a.writeHead(200, { 'content-type': TYP[extname(p)] || 'application/octet-stream', 'cache-control': 'no-store' }); a.end(d); } catch { a.writeHead(404); a.end(); } }).listen(+process.argv[2] || 4173, '127.0.0.1', () => console.log('bereit'));

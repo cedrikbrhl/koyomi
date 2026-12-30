@@ -1,0 +1,269 @@
+// Tagein, Rechenkern: Datum, Tagesfarbe, Zeilen, Rückblick, Datumssprache, Suche, Ein- und Ausfuhr.
+// Kennt weder Bildschirm noch Speicher. Ein Tag ist überall ein Text wie „2026-12-30“.
+
+/* ---------- Datum ---------- */
+export const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+export const TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const zwei = (n) => String(n).padStart(2, '0');
+/** Rechnet in UTC, damit die Zeitumstellung keinen Tag verschluckt. */
+const gemerkt = new Map(), tagGemerkt = new Map(), merke = (m, t, w) => { if (m.size > 20000) m.clear(); m.set(t, w); return w; };
+const ms = (t) => { const g = gemerkt.get(t); if (g !== undefined) return g; const [j, m, d] = t.split('-').map(Number); return merke(gemerkt, t, Date.UTC(j, m - 1, d)); };
+const alsUTC = (t) => new Date(ms(t));
+const ausUTC = (d) => `${d.getUTCFullYear()}-${zwei(d.getUTCMonth() + 1)}-${zwei(d.getUTCDate())}`;
+export const heute = (d = new Date()) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+export const istTag = (x) => typeof x === 'string' && x.length === 10 && (tagGemerkt.get(x) ?? merke(tagGemerkt, x, /^\d{4}-\d\d-\d\d$/.test(x) && ausUTC(alsUTC(x)) === x));
+export const plus = (t, n) => ausUTC(new Date(ms(t) + n * 864e5));
+export const abstand = (von, bis) => Math.round((ms(bis) - ms(von)) / 864e5);
+export const wochentag = (t) => alsUTC(t).getUTCDay();
+export const jahrVon = (t) => +t.slice(0, 4);
+export const tagImMonat = (t) => +t.slice(8);
+export const monatVon = (t) => +t.slice(5, 7);
+/** Derselbe Kalendertag in einem anderen Jahr. Der 29. Februar fällt sonst auf den 28. */
+export const imJahr = (t, jahr) => { const neu = `${String(jahr).padStart(4, '0')}${t.slice(4)}`; return istTag(neu) ? neu : `${String(jahr).padStart(4, '0')}-02-28`; };
+/** Platz im Jahr, immer mit 29. Februar gezählt: So hat jeder Kalendertag jedes Jahr dieselbe Nummer (1 bis 366). */
+export const tagNr = (t) => abstand('2024-01-01', `2024${t.slice(4)}`) + 1;
+export const datumText = (t) => `${tagImMonat(t)}. ${MONATE[monatVon(t) - 1]}`;
+export const kurz = (t, ab = heute()) => `${tagImMonat(t)}. ${MONATE[monatVon(t) - 1].replace(/^(.{3}).{2,}$/, '$1.')}${jahrVon(t) === jahrVon(ab) ? '' : ` ${jahrVon(t)}`}`;
+/** Heute, Morgen, Freitag, 12. März: so kurz wie möglich, nie missverständlich. */
+export function naehe(t, ab = heute()) {
+  const n = abstand(ab, t);
+  if (n === 0) return 'Heute'; if (n === 1) return 'Morgen'; if (n === -1) return 'Gestern';
+  return n > 1 && n < 7 ? TAGE[wochentag(t)] : kurz(t, ab);
+}
+
+/* ---------- Jahreslicht ---------- */
+// Tag im Jahr, Farbton, Sättigung. Die Helligkeit steht fest im Stylesheet, darum bleibt der Kontrast das ganze Jahr gleich.
+const ANKER = [[1, 240, .6], [32, 232, .62], [61, 196, .7], [92, 158, .85], [122, 138, 1], [153, 116, 1], [183, 97, 1.05], [214, 84, 1.1], [245, 72, 1.05], [275, 58, .9], [306, 38, .8], [325, 8, .6], [340, -45, .55], [350, -85, .6], [367, -120, .6]];
+export function farbe(nr) {
+  const d = Math.min(367, Math.max(1, nr));
+  for (let i = 0; i < ANKER.length - 1; i++) {
+    const [a, h, c] = ANKER[i], [b, h2, c2] = ANKER[i + 1];
+    if (d <= b) { const t = (d - a) / (b - a); return { h: (h + (h2 - h) * t + 360) % 360, c: c + (c2 - c) * t }; }
+  }
+}
+
+/* ---------- Zeilen ---------- */
+// Zeile: { id, ort, art, text, einzug, rang, fertig, tag?, ruht?, jaehrlich?, von?, am, geloescht? }
+//   art „seite“: die ganze Zeile führt zur Seite `ziel`. Bei anderen Zeilen heißt `ziel`: Hier geht es (auch) um diese Seite.
+//   war: Tage, von denen eine Aufgabe weitergeschoben wurde. Dort bleibt sie durchgestrichen mit ›› stehen, wie auf einem Zettel.
+//   ort: ein Tag, die Kennung einer Seite oder SPAETER · fertig: der Tag des Abhakens oder null · tag: nur auf Seiten, „auch an diesem Tag zeigen“
+export const SPAETER = 'spaeter';
+export const ARTEN = ['aufgabe', 'text', 'titel', 'unter', 'liste', 'seite', 'strich'];
+export const istKopf = (z) => z.art === 'titel' || z.art === 'unter';
+export const RUECKSTAND_TAGE = 14;
+export const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('') + Date.now().toString(36);
+export const lebt = (x) => !!x && !x.geloescht;
+const nachRang = (a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1);
+/** Einmal je Fassung der Zeilen sortiert: nach Ort, Termin, Kalendertag und Spur. Das Zeitband fragt Hunderte Tage ab, das muss beim Tippen schnell gehen. */
+const register = new WeakMap();
+function reg(alle) {
+  let r = register.get(alle); if (r) return r;
+  const lege = (m, k, z) => { const l = m.get(k); if (l) l.push(z); else m.set(k, [z]); };
+  r = { ort: new Map(), termin: new Map(), kalender: new Map(), spur: new Map() };
+  for (const z of alle) if (lebt(z)) { lege(r.ort, z.ort, z); if (z.tag) lege(r.termin, z.tag, z); if (istTag(z.ort)) lege(r.kalender, z.ort.slice(4), z); for (const t of z.war || []) lege(r.spur, t, z); }
+  register.set(alle, r); return r;
+}
+export const zeilenVon = (alle, ort) => (reg(alle).ort.get(ort) || []).slice().sort(nachRang);
+/** Ein Rang zwischen zwei Nachbarn. null: Die Lücke ist zu klein, dann muss neu durchgezählt werden. */
+export function rangZwischen(vor, nach) {
+  if (vor == null && nach == null) return 1024;
+  if (vor == null) return nach - 1024;
+  if (nach == null) return vor + 1024;
+  const m = (vor + nach) / 2;
+  return m > vor && m < nach && nach - vor > 1e-6 ? m : null;
+}
+/** Eine jährliche Zeile ist nur in dem Jahr erledigt, in dem der Haken gesetzt wurde. */
+export const istFertig = (z, tag) => !!z.fertig && (!z.jaehrlich || !tag || jahrVon(z.fertig) >= jahrVon(tag));
+/** Die Zeile und alles, was darunter eingerückt ist. */
+export function mitAnhang(liste, id) {
+  const i = liste.findIndex((z) => z.id === id);
+  if (i < 0) return [];
+  let j = i + 1;
+  while (j < liste.length && (liste[j].einzug || 0) > (liste[i].einzug || 0)) j++;
+  return liste.slice(i, j);
+}
+
+/** Alles, was ein Tagesblatt zeigt. */
+export function tagesblatt(alle, tag) {
+  const r = reg(alle), eigene = zeilenVon(alle, tag), mt = tag.slice(4);
+  const wieder = (r.kalender.get(mt) || []).filter((z) => z.jaehrlich && z.ort < tag).sort(nachRang);
+  const vonSeiten = (r.termin.get(tag) || []).filter((z) => z.ort !== tag).sort(nachRang);
+  const weiter = (r.spur.get(tag) || []).filter((z) => z.ort !== tag).sort(nachRang);
+  return { eigene, wieder, vonSeiten, weiter };
+}
+
+const tagVonAufgabe = (z) => (istTag(z.ort) ? z.ort : z.tag);
+const offeneAufgabe = (z) => lebt(z) && z.art === 'aufgabe' && !z.fertig && !z.jaehrlich && z.text.trim() !== '';
+/** Offenes der letzten zwei Wochen. Nichts wird verschoben, das ist nur eine Ansicht. */
+export function offenVonVorher(alle, ab = heute()) {
+  const grenze = plus(ab, -RUECKSTAND_TAGE);
+  return alle.filter((z) => { const t = tagVonAufgabe(z); return offeneAufgabe(z) && !z.ruht && t && t < ab && t >= grenze; })
+    .sort((a, b) => (tagVonAufgabe(a) < tagVonAufgabe(b) ? -1 : tagVonAufgabe(a) > tagVonAufgabe(b) ? 1 : nachRang(a, b)));
+}
+/** Was auf einem Tag liegen blieb und älter ist oder bewusst ruht. Steht unter „Später“. */
+export function liegenGeblieben(alle, ab = heute()) {
+  const grenze = plus(ab, -RUECKSTAND_TAGE);
+  return alle.filter((z) => istTag(z.ort) && offeneAufgabe(z) && z.ort < ab && (z.ruht || z.ort < grenze)).sort((a, b) => (a.ort > b.ort ? -1 : a.ort < b.ort ? 1 : nachRang(a, b)));
+}
+export function offenText(liste, ab = heute()) {
+  const n = liste.length, erster = liste.length ? tagVonAufgabe(liste[0]) : ab, d = abstand(erster, ab);
+  if (d === 1) return `${n} offen von gestern`;
+  return `${n} offen seit ${d < 7 ? TAGE[wochentag(erster)] : `dem ${datumText(erster)}`}`;
+}
+/** Für Band und Menüleiste: offen, erledigt und Anteil am Tag. */
+export function fortschritt(alle, tag) {
+  const { eigene, wieder, vonSeiten } = tagesblatt(alle, tag);
+  const a = [...eigene, ...wieder, ...vonSeiten].filter((z) => z.art === 'aufgabe' && z.text.trim());
+  const fertig = a.filter((z) => istFertig(z, tag)).length;
+  return { offen: a.length - fertig, fertig, gesamt: a.length };
+}
+const sagtEtwas = (z) => z.art === 'seite' || (z.art !== 'strich' && z.text.trim() !== '');
+/** Tage mit Inhalt, einmal durchgezählt. */
+export function volleTage(alle) { const s = new Set(); for (const z of alle) if (lebt(z) && sagtEtwas(z)) { if (istTag(z.ort)) s.add(z.ort); if (z.tag) s.add(z.tag); for (const t of z.war || []) s.add(t); } return s; }
+
+/** Derselbe Tag früherer Jahre. Gibt es keinen, ein kurzes Echo: vor einem Monat, sonst vor einer Woche. */
+export function rueckblick(alle, tag) {
+  const jahre = new Map();
+  for (const z of reg(alle).kalender.get(tag.slice(4)) || []) if (z.ort < tag && !z.jaehrlich && sagtEtwas(z)) { if (!jahre.has(z.ort)) jahre.set(z.ort, []); jahre.get(z.ort).push(z); }
+  if (jahre.size) return [...jahre].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([t, zeilen]) => ({ tag: t, titel: String(jahrVon(t)), zeilen: zeilen.sort(nachRang) }));
+  for (const [t, titel] of [[vorEinemMonat(tag), 'Vor einem Monat'], [plus(tag, -7), 'Vor einer Woche']]) {
+    const zeilen = zeilenVon(alle, t).filter(sagtEtwas);
+    if (zeilen.length) return [{ tag: t, titel, zeilen }];
+  }
+  return [];
+}
+function vorEinemMonat(t) {
+  const [j, m, d] = t.split('-').map(Number), jahr = m === 1 ? j - 1 : j, monat = m === 1 ? 12 : m - 1;
+  return `${jahr}-${zwei(monat)}-${zwei(Math.min(d, new Date(Date.UTC(jahr, monat, 0)).getUTCDate()))}`;
+}
+
+/* ---------- Seiten ---------- */
+/** Welche Seite liegt unter welcher? Das ergibt sich allein aus den Seitenzeilen, niemand muss es pflegen. Jede Seite bleibt erreichbar, auch wenn zwei aufeinander zeigen. */
+export function seitenbaum(zeilen, seiten) {
+  const da = new Map(seiten.filter(lebt).map((s) => [s.id, s])), kinder = new Map(), ueber = new Map(), pfad = new Map(), wurzeln = [];
+  for (const z of zeilen.filter((x) => x.art === 'seite' && lebt(x) && da.has(x.ort) && da.has(x.ziel) && x.ort !== x.ziel).sort(nachRang)) {
+    const k = kinder.get(z.ort) || kinder.set(z.ort, []).get(z.ort); if (k.includes(z.ziel)) continue;
+    k.push(z.ziel); (ueber.get(z.ziel) || ueber.set(z.ziel, []).get(z.ziel)).push(z.ort);
+  }
+  const alle = [...da.values()].sort(nachRang).map((s) => s.id);
+  const lauf = (id) => { wurzeln.push(id); pfad.set(id, []); for (const q of [id]) { const l = [q]; while (l.length) { const x = l.shift(); for (const k of kinder.get(x) || []) if (!pfad.has(k)) { pfad.set(k, [...pfad.get(x), x]); l.push(k); } } } };
+  for (const id of alle) if (!ueber.has(id)) lauf(id);
+  for (const id of alle) if (!pfad.has(id)) lauf(id);
+  return { wurzeln, kinder: (id) => kinder.get(id) || [], pfad: (id) => pfad.get(id) || [], eltern: (id) => (ueber.get(id) || []).filter((e) => !(pfad.get(e) || []).includes(id)) };
+}
+/** Wo eine Seite sonst vorkommt: Tage zuerst, neueste oben. Eingerücktes gehört dazu. */
+export function erwaehnt(alle, id) {
+  const orte = new Map();
+  for (const z of alle) if (lebt(z) && z.ziel === id && z.ort !== id && (z.art !== 'seite' || istTag(z.ort))) { if (!orte.has(z.ort)) orte.set(z.ort, []); orte.get(z.ort).push(z); }
+  return [...orte].sort(([a], [b]) => istTag(b) - istTag(a) || (a < b ? 1 : -1)).map(([ort, l]) => {
+    const blatt = zeilenVon(alle, ort), dabei = new Set(), zeilen = [];
+    for (const z of l.sort(nachRang)) for (const x of mitAnhang(blatt, z.id)) if (!dabei.has(x.id)) { dabei.add(x.id); if (x.id !== z.id || z.art !== 'seite') zeilen.push({ ...x, einzug: x.einzug - z.einzug - (z.art === 'seite' ? 1 : 0) }); }
+    return { ort, zeilen: zeilen.filter(sagtEtwas) };
+  });
+}
+
+/* ---------- Datumssprache ---------- */
+const WOCHENTAGE = { mo: 1, montag: 1, di: 2, dienstag: 2, mi: 3, mittwoch: 3, do: 4, donnerstag: 4, fr: 5, freitag: 5, sa: 6, samstag: 6, sonnabend: 6, so: 0, sonntag: 0 };
+const ZAHLWORT = { einem: 1, einer: 1, ein: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
+const MONATSNAME = 'januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|feb|mär|apr|jun|jul|aug|sep|sept|okt|nov|dez';
+const monatNr = (w) => MONATE.findIndex((m) => m.toLowerCase().startsWith(w.toLowerCase().replace(/^sept$/, 'sep'))) + 1;
+
+/** Ein einzelner Ausdruck wie „morgen“, „am Fr“, „in 3 Tagen“, „12.3.“ → Tag oder null. */
+export function deuteTag(ausdruck, ab = heute()) {
+  const a = ausdruck.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (a === 'heute') return ab; if (a === 'morgen') return plus(ab, 1); if (a === 'übermorgen') return plus(ab, 2);
+  if (a === 'gestern') return plus(ab, -1);
+  let m = a.match(/^(?:am |nächsten |kommenden )?([a-zäöü]+)\.?$/);
+  if (m && m[1] in WOCHENTAGE) { const n = (WOCHENTAGE[m[1]] - wochentag(ab) + 7) % 7; return plus(ab, n || 7); }
+  m = a.match(/^in (\d{1,3}|[a-zäöü]+) (tag|tagen|woche|wochen|monat|monaten|jahr|jahren)$/);
+  if (m) {
+    const n = /^\d/.test(m[1]) ? +m[1] : ZAHLWORT[m[1]];
+    if (!n) return null;
+    if (m[2].startsWith('tag')) return plus(ab, n);
+    if (m[2].startsWith('woche')) return plus(ab, 7 * n);
+    if (m[2].startsWith('jahr')) return imJahr(ab, jahrVon(ab) + n);
+    const [j, mo, d] = ab.split('-').map(Number), z = j * 12 + mo - 1 + n, jahr = Math.floor(z / 12), monat = z % 12 + 1;
+    return `${jahr}-${zwei(monat)}-${zwei(Math.min(d, new Date(Date.UTC(jahr, monat, 0)).getUTCDate()))}`;
+  }
+  m = a.match(/^(?:am )?(\d{1,2})\.\s?(\d{1,2})\.(\d{4}|\d{2})?$/) || a.match(new RegExp(`^(?:am )?(\\d{1,2})\\.? (${MONATSNAME})\\.?(?: (\\d{4}))?$`));
+  if (m) {
+    const monat = /^\d/.test(m[2]) ? +m[2] : monatNr(m[2]), genau = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : null;
+    for (let jahr = genau ?? jahrVon(ab); jahr <= (genau ?? jahrVon(ab) + 8); jahr++) { const t = `${jahr}-${zwei(monat)}-${zwei(+m[1])}`; if (istTag(t) && (genau || t >= ab)) return t; }
+  }
+  return null;
+}
+const AUSDRUCK = `heute|morgen|übermorgen|(?:am |nächsten |kommenden )?(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|mo|di|mi|do|fr|sa|so)|in (?:\\d{1,3}|einem|einer|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) (?:tagen|tag|wochen|woche|monaten|monat|jahren|jahr)|(?:am )?\\d{1,2}\\.\\s?\\d{1,2}\\.(?:\\d{4}|\\d{2})?|(?:am )?\\d{1,2}\\.? (?:${MONATSNAME})\\.?(?: \\d{4})?`;
+const AM_ENDE = new RegExp(`(?:^|\\s)(${AUSDRUCK})$`, 'i'), AM_ANFANG = new RegExp(`^(${AUSDRUCK})[:,]?\\s+(?=\\S)`, 'i');
+/** Findet am Anfang oder Ende einer Eingabe ein Datum. „bis Freitag“, „am Morgen“ und „so“ im Satz bleiben Text. */
+export function leseEingabe(text, ab = heute()) {
+  const roh = text.trim();
+  for (const [re, ende] of [[AM_ENDE, true], [AM_ANFANG, false]]) {
+    const m = roh.match(re);
+    if (!m) continue;
+    const wort = m[1], kurzform = /^(so|do|mi|di|sa|fr|mo)$/i.test(wort);
+    if (/^so$/i.test(wort) && !(ende && wort === 'So')) continue;
+    if (!ende && kurzform && wort[0] !== wort[0].toUpperCase()) continue;
+    if (wort === 'Morgen' && ende) continue; // „Guten Morgen“, „am Morgen“
+    const rest = (ende ? roh.slice(0, m.index) : roh.slice(m[0].length)).trim();
+    if (!rest || (ende && /(?:^|\s)(bis|seit|vom|von|ab|vor|nach|jeden|am|zum|zu|für|ist|wie|und|oder)$/i.test(rest))) continue;
+    const tag = deuteTag(wort, ab);
+    if (tag) return { text: rest, tag, wort };
+  }
+  return { text: roh, tag: null, wort: '' };
+}
+
+/* ---------- Suche ---------- */
+export const glatt = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export function suche(zeilen, seiten, frage, ab = heute()) {
+  const worte = glatt(frage).split(/\s+/).filter(Boolean);
+  if (!worte.length) return { tag: null, seiten: [], zeilen: [] };
+  const passt = (s) => { const g = glatt(s); return worte.every((w) => g.includes(w)); };
+  const lebende = new Set(seiten.filter(lebt).map((s) => s.id));
+  return {
+    tag: deuteTag(frage, ab),
+    seiten: seiten.filter((s) => lebt(s) && passt(s.titel || '')).sort((a, b) => b.am - a.am),
+    zeilen: zeilen.filter((z) => lebt(z) && z.art !== 'seite' && sagtEtwas(z) && (istTag(z.ort) || z.ort === SPAETER || lebende.has(z.ort)) && passt(z.text)).sort((a, b) => b.am - a.am).slice(0, 60),
+  };
+}
+
+/* ---------- Einfügen und Ausgeben ---------- */
+/** Mehrzeiliger Text aus Apple Notes, Notion oder Markdown → Zeilen. */
+export function leseText(text, grundart = 'text') {
+  const roh = text.replace(/\r\n?/g, '\n').split('\n');
+  while (roh.length && !roh[roh.length - 1].trim()) roh.pop();
+  return roh.map((z) => {
+    const einzug = Math.min(2, Math.floor((z.match(/^[ \t]*/)[0].replace(/\t/g, '    ').length + 1) / 3)), t = z.trim();
+    let m;
+    if ((m = t.match(/^(?:[-*+•◦]\s*)?\[([ xX✓]?)\]\s*(.*)$/))) return { art: 'aufgabe', text: m[2], einzug, fertig: /[xX✓]/.test(m[1]) };
+    if ((m = t.match(/^[☐□○◯]\s*(.*)$/))) return { art: 'aufgabe', text: m[1], einzug, fertig: false };
+    if ((m = t.match(/^[☑☒✅✔✓]\uFE0F?\s*(.*)$/))) return { art: 'aufgabe', text: m[1], einzug, fertig: true };
+    if (/^(-{3,}|—-|—{1,}|\*{3,})$/.test(t)) return { art: 'strich', text: '', einzug: 0, fertig: false };
+    if ((m = t.match(/^(?:[-*•◦–⁃]\s*)?\[\[([^\]]+)\]\]$/))) return { art: 'seite', text: m[1].trim(), einzug, fertig: false };
+    if ((m = t.match(/^#{3,6}\s+(.*)$/))) return { art: 'unter', text: m[1], einzug: 0, fertig: false };
+    if ((m = t.match(/^#{1,2}\s+(.*)$/))) return { art: 'titel', text: m[1], einzug: 0, fertig: false };
+    if ((m = t.match(/^[-*•◦–⁃]\s+(.*)$/))) return { art: 'liste', text: m[1], einzug, fertig: false };
+    return { art: t ? grundart : 'text', text: t, einzug: grundart === 'text' && !einzug ? 0 : einzug, fertig: false };
+  });
+}
+export function alsText(zeilen, tag, titelVon = () => null) {
+  return zeilen.map((z) => {
+    const e = '  '.repeat(z.einzug || 0);
+    if (z.art === 'aufgabe') return `${e}- [${istFertig(z, tag) ? 'x' : ' '}] ${z.text}`;
+    if (z.art === 'liste') return `${e}- ${z.text}`;
+    if (z.art === 'titel') return `## ${z.text}`;
+    if (z.art === 'unter') return `### ${z.text}`;
+    if (z.art === 'seite') return `${e}- [[${titelVon(z.ziel) || z.text || 'Ohne Titel'}]]`;
+    if (z.art === 'strich') return '---';
+    return `${e}${z.text}`;
+  }).join('\n');
+}
+/** Alles als ein lesbares Textdokument: erst die Seiten, dann die Tage, neueste zuerst. */
+export function allesAlsText(zeilen, seiten) {
+  const teile = [], namen = new Map(seiten.map((s) => [s.id, s.titel]));
+  const nimm = (titel, ort) => { const z = zeilenVon(zeilen, ort); if (z.length) teile.push(`# ${titel}\n\n${alsText(z, istTag(ort) ? ort : undefined, (id) => namen.get(id))}\n`); };
+  nimm('Später', SPAETER);
+  for (const s of seiten.filter(lebt).sort(nachRang)) nimm(s.titel || 'Ohne Titel', s.id);
+  for (const t of [...new Set(zeilen.filter((z) => lebt(z) && istTag(z.ort)).map((z) => z.ort))].sort().reverse()) nimm(`${TAGE[wochentag(t)]}, ${datumText(t)} ${jahrVon(t)}`, t);
+  return teile.join('\n');
+}
+export const link = (text) => text.match(/\bhttps?:\/\/[^\s<>"„“]+[^\s<>"„“.,;:!?)\]]/)?.[0] || null;

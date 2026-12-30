@@ -1,0 +1,113 @@
+// Tagein, Bausteine: Elemente, Menü, Kalender, Hinweis und Ziehen. Wissen nichts über Aufgaben.
+import { MONATE, abstand, datumText, farbe, heute, plus, tagImMonat, tagNr, wochentag } from './kern.js';
+import { zeichen } from './zeichen.js';
+
+export const GROB = matchMedia('(pointer: coarse)');
+export const RUHIG = matchMedia('(prefers-reduced-motion: reduce)');
+/** el('button.leise', { onclick }, 'Text', kind) */
+export function el(was, dazu = {}, ...kinder) {
+  const [name, ...klassen] = was.split('.'), e = document.createElement(name || 'div');
+  if (klassen.length) e.className = klassen.join(' ');
+  if (name === 'button') e.type = 'button';
+  for (const [k, v] of Object.entries(dazu)) if (v == null || v === false) continue; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else if (k in e && k !== 'list' && typeof v !== 'string') e[k] = v; else e.setAttribute(k, v === true ? '' : v);
+  e.append(...kinder.flat().filter((k) => k != null && k !== false));
+  return e;
+}
+export const knopf = (name, titel, tut, klasse = 'rund') => el(`button.${klasse}`, { html: zeichen(name), 'aria-label': titel, title: GROB.matches ? null : titel, onclick: tut });
+/** Hält die Tastatur offen: Antippen nimmt dem Textfeld nicht den Fokus. */
+export const ohneFokus = (e) => { e.addEventListener('pointerdown', (x) => x.preventDefault()); e.addEventListener('mousedown', (x) => x.preventDefault()); return e; };
+
+/* ---------- Schwebendes ---------- */
+let schwebt = null;
+export const schwebendes = () => schwebt;
+export function schliesse(warum) { const s = schwebt; if (!s) return; schwebt = null; s.kasten.remove(); s.schleier?.remove(); removeEventListener('pointerdown', s.ausserhalb, true); s.zu?.(warum); }
+/** Setzt einen Kasten an ein Element oder Rechteck, immer ganz im sichtbaren Bereich. */
+function schwebe(kasten, { bei, zu, rechts = false, behalte = false }) {
+  schliesse('neu');
+  const app = document.querySelector('.app'); app.append(kasten);
+  const r = bei instanceof Element ? bei.getBoundingClientRect() : bei, a = app.getBoundingClientRect(), k = { width: kasten.offsetWidth, height: kasten.offsetHeight }, rand = 10;
+  const unten = a.bottom - r.bottom - rand, oben = r.top - a.top - rand, drunter = unten >= k.height + 6 || unten >= oben;
+  const hoch = Math.max(120, (drunter ? unten : oben) - 6); kasten.style.maxHeight = `${hoch}px`;
+  const h = Math.min(k.height, hoch), links = rechts ? r.right - k.width : r.left;
+  kasten.style.left = `${Math.max(rand, Math.min(a.width - k.width - rand, links - a.left))}px`; kasten.style.top = `${(drunter ? r.bottom + 6 : r.top - h - 6) - a.top}px`;
+  kasten.style.transformOrigin = `${rechts ? 'right' : 'left'} ${drunter ? 'top' : 'bottom'}`; kasten.classList.add('da');
+  const s = { kasten, zu, ausserhalb: (e) => { if (!kasten.contains(e.target) && !(bei instanceof Element && bei.contains(e.target))) { schliesse('daneben'); if (!behalte) { e.preventDefault(); const halt = (x) => { x.stopPropagation(); x.preventDefault(); }; addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => removeEventListener('click', halt, true), 400); } } } };
+  schwebt = s; addEventListener('pointerdown', s.ausserhalb, true);
+  return s;
+}
+
+/** Einträge: { name, kurz, bild, an, tut } oder null für eine Trennung. `fremd`: Der Fokus bleibt im Textfeld, Tasten kommen über taste(). */
+export function zeigeMenue({ bei, eintraege, fremd = false, rechts = false, titel = 'Auswahl', zu = null }) {
+  const kasten = el('div.menue', { role: 'menu', 'aria-label': titel, tabindex: '-1' }); let knoepfe = [], an = fremd ? 0 : -1;
+  const waehle = (i) => { const k = knoepfe[i]; if (!k) return; schliesse('gewählt'); k.tut(); };
+  const zeige = (i) => { an = i; knoepfe.forEach((k, n) => { k.e.classList.toggle('an', n === i); if (n === i) { k.e.scrollIntoView({ block: 'nearest' }); if (!fremd) k.e.focus({ preventScroll: true }); } }); };
+  const fuelle = (liste) => {
+    knoepfe = []; kasten.replaceChildren(...liste.map((x) => {
+      if (!x) return el('hr');
+      const i = knoepfe.length, e = el('button', { role: 'menuitem', tabindex: '-1', onpointermove: () => { if (an !== i && !GROB.matches) zeige(i); }, onclick: () => waehle(i) }, x.bild ? el('span.bild', { html: zeichen(x.bild) }) : null, el('span.n', {}, x.name), x.an ? el('span.bild', { html: zeichen('fertig') }) : x.kurz ? el('em', {}, x.kurz) : null);
+      if (x.schlimm) e.classList.add('schlimm'); knoepfe.push({ ...x, e }); return e;
+    })); if (fremd) zeige(0);
+  };
+  fuelle(eintraege); if (fremd) ohneFokus(kasten);
+  const davor = document.activeElement;
+  schwebe(kasten, { bei, rechts, behalte: fremd, zu: (w) => { if (!fremd && w !== 'neu' && w !== 'gewählt') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
+  const taste = (e) => {
+    const um = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (um) zeige((an + um + knoepfe.length + (an < 0 && um < 0 ? 1 : 0)) % knoepfe.length); else if (e.key === 'Escape') schliesse('esc'); else if (e.key === 'Tab') waehle(Math.max(0, an)); else if (e.key === 'Enter' && !fremd) waehle(an); else return false;
+    e.preventDefault(); e.stopPropagation(); return true;
+  };
+  if (!fremd) { kasten.addEventListener('keydown', taste); kasten.focus({ preventScroll: true }); }
+  return { fuelle, taste, waehle: () => waehle(an), get leer() { return !knoepfe.length; } };
+}
+
+/** Ein Monat zum Auswählen. Tage mit Inhalt tragen ihre Jahresfarbe. */
+export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = false, zu }) {
+  let [j, m] = (tag || heute()).split('-').map(Number); const jetzt = heute(), kasten = el('div.kalender', { role: 'dialog', 'aria-label': 'Tag wählen' }), davor = document.activeElement;
+  const nimm = (t) => { schliesse('gewählt'); waehle(t); };
+  const blaettere = (um) => { m += um; j += Math.floor((m - 1) / 12); m = (m - 1 + 120) % 12 + 1; zeichne(); };
+  function zeichne(fokus) {
+    const erster = `${j}-${String(m).padStart(2, '0')}-01`, start = plus(erster, -((wochentag(erster) + 6) % 7)), zellen = [];
+    for (let i = 0; i < 42; i++) {
+      const t = plus(start, i), f = farbe(tagNr(t));
+      zellen.push(el(`button${+t.slice(5, 7) === m ? '' : '.fremd'}${voll(t) ? '.voll' : ''}${t === jetzt ? '.heute' : ''}${t === tag ? '.an' : ''}`, { style: `--h:${f.h.toFixed(0)};--c:${f.c.toFixed(2)}`, 'data-t': t, 'aria-label': `${datumText(t)} ${t.slice(0, 4)}`, 'aria-current': t === jetzt ? 'date' : null, onclick: () => nimm(t) }, String(tagImMonat(t))));
+    }
+    kasten.replaceChildren(el('header', {}, el('b', {}, `${MONATE[m - 1]} ${j}`), el('span', {}, knopf('links', 'Ein Monat zurück', () => blaettere(-1)), knopf('rechts', 'Ein Monat weiter', () => blaettere(1)))), el('div.wt', { 'aria-hidden': 'true' }, ...['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((x) => el('span', {}, x))), el('div.gitter', {}, ...zellen), el('footer', {}, el('button.still', { onclick: () => nimm(jetzt) }, 'Heute')));
+    if (fokus) kasten.querySelector(`[data-t="${fokus}"]`)?.focus();
+  }
+  zeichne();
+  kasten.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); schliesse('esc'); return; }
+    const t = document.activeElement.dataset?.t, um = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!t || !um) return;
+    e.preventDefault(); const n = plus(t, um); j = +n.slice(0, 4); m = +n.slice(5, 7); zeichne(n);
+  });
+  schwebe(kasten, { bei, rechts, zu: (w) => { if (w === 'esc') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
+  if (!GROB.matches) kasten.querySelector(`[data-t="${tag || jetzt}"]`)?.focus({ preventScroll: true });
+}
+
+/* ---------- Hinweis ---------- */
+let hinweisUhr = 0;
+export function hinweis(text, tat = null, dauer = 6000) {
+  clearTimeout(hinweisUhr); document.querySelector('.hinweis')?.remove();
+  const weg = () => { clearTimeout(hinweisUhr); h.classList.add('geht'); setTimeout(() => h.remove(), 200); };
+  const h = el('div.hinweis', { role: 'status' }, el('span', {}, text), tat ? el('button.tat', { onclick: () => { weg(); tat.tut(); } }, tat.name) : null, knopf('weg', 'Hinweis schließen', weg, 'x'));
+  ohneFokus(h); document.querySelector('.app').append(h); hinweisUhr = setTimeout(weg, dauer);
+}
+
+/* ---------- Ziehen in einer Liste ---------- */
+/** Verschiebt ein Element senkrecht in seiner Liste. `ab(nachElement|null)` bekommt das Element, hinter dem es landen soll. */
+export function ziehe({ e, element, mit = [element], liste, roller, ab }) {
+  const block = new Set(mit), app = document.querySelector('.app'), strich = el('div.ablage'), y0 = e.clientY, s0 = roller.scrollTop; let y = y0, ziel, lauf = 0;
+  mit.forEach((x) => x.classList.add('zieht')); app.append(strich); app.classList.add('amZiehen');
+  const andere = () => liste().filter((x) => !block.has(x));
+  function lege() {
+    const a = app.getBoundingClientRect(), l = andere(); let nach = null; for (const x of l) { const r = x.getBoundingClientRect(); if (y > r.top + r.height / 2) nach = x; }
+    ziel = nach; const r = (nach || l[0] || element).getBoundingClientRect(); strich.style.cssText = `left:${r.left - a.left}px;width:${r.width}px;top:${(nach ? r.bottom : r.top) - a.top - 1}px`;
+    const um = y - y0 + roller.scrollTop - s0; mit.forEach((x) => { x.style.transform = `translateY(${um}px)`; });
+  }
+  const roll = () => { const r = roller.getBoundingClientRect(), v = y < r.top + 50 ? y - r.top - 50 : y > r.bottom - 60 ? y - r.bottom + 60 : 0; if (v) { roller.scrollTop += v * .25; lege(); } lauf = requestAnimationFrame(roll); };
+  const zug = (x) => { x.preventDefault(); y = (x.touches?.[0] || x).clientY; lege(); };
+  const ende = (gilt) => { cancelAnimationFrame(lauf); for (const [n, f] of hoerer) removeEventListener(n, f, true); mit.forEach((x) => { x.classList.remove('zieht'); x.style.transform = ''; }); strich.remove(); app.classList.remove('amZiehen'); if (gilt && Math.abs(y - y0) > 4) ab(ziel); };
+  const hoerer = [['pointermove', zug], ['touchmove', zug], ['pointerup', () => ende(true)], ['pointercancel', () => { if (!GROB.matches) ende(false); }], ['touchend', () => ende(true)], ['touchcancel', () => ende(false)], ['keydown', (x) => { if (x.key === 'Escape') { x.preventDefault(); x.stopPropagation(); ende(false); } }]];
+  for (const [n, f] of hoerer) addEventListener(n, f, { capture: true, passive: false }); lege(); roll();
+}
+export { abstand };
