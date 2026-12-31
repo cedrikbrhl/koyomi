@@ -1,5 +1,5 @@
 // Koyomi, Oberfläche: Tagesblatt, Seiten, Später, Eingabefeld, Suche und Einstellungen. Setzt die Teile zusammen.
-import { SPAETER, abstand, faellig, tagWort, alsText, allesAlsText, datumText, demnaechst, baumListe, erwaehnt, farbe, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenText, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
+import { SPAETER, abstand, faellig, tagWort, alsText, allesAlsText, datumText, demnaechst, baumListe, erwaehnt, farbe, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
 import { idbPlatte, oeffneLager } from './lager.js';
 import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
@@ -197,7 +197,7 @@ function mehrMenue(bei) {
   zeigeMenue({ bei, rechts: true, titel: 'Mehr', eintraege: s ? e : e.filter(Boolean) });
 }
 
-/** Die letzten Tage beim Namen, so wie „offen seit Montag“ darüber. */
+/** Die letzten Tage beim Namen, so wie unter „demnächst“. */
 const seitWann = (t) => { const n = abstand(t, jetzt); return n > 1 && n < 7 ? TAGE[wochentag(t)] : naehe(t, jetzt); };
 /* Offenes von vorher: eine leise Zeile, erst auf Wunsch eine Liste. */
 function aufgabenListe(l, knoepfe) {
@@ -214,7 +214,7 @@ function zeichneOffen() {
   const l = ort === jetzt ? offenVonVorher(lager.zeilen(), jetzt) : []; offen.hidden = !l.length; if (!l.length) { offen.replaceChildren(); if (klapp === 'offen') klapp = ''; return; }
   const offenAuf = klapp === 'offen';
   const aelter = offenAuf ? aeltere() : 0;
-  offen.replaceChildren(klappzeile('offen', offenText(l, jetzt)), ...(offenAuf ? [aufgabenListe(l, tagKnoepfe), l.length > 1 ? el('div.alle', {}, ...[['heute', jetzt], ['morgen', plus(jetzt, 1)]].map(([wort, t]) => el('button.still', { onclick: () => holeAuf(l.map((z) => z.id), t) }, `Alle auf ${wort}`))) : null, aelter ? el('button.still.leise.aelter', { onclick: () => zeige(SPAETER) }, `${aelter} ältere unter „Später“`) : null].filter(Boolean) : []));
+  offen.replaceChildren(klappzeile('offen', `${l.length} offen`), ...(offenAuf ? [aufgabenListe(l, tagKnoepfe), l.length > 1 ? el('div.alle', {}, ...[['heute', jetzt], ['morgen', plus(jetzt, 1)]].map(([wort, t]) => el('button.still', { onclick: () => holeAuf(l.map((z) => z.id), t) }, `Alle auf ${wort}`))) : null, aelter ? el('button.still.leise.aelter', { onclick: () => zeige(SPAETER) }, `${aelter} ältere unter „Später“`) : null].filter(Boolean) : []));
 }
 /* Weitergeschobenes liegt jetzt woanders. Auf seinem alten Tag bleibt nur eine leise Zeile, die auf Wunsch sagt, was und wohin. */
 function zeichneWeiter() {

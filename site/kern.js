@@ -138,11 +138,6 @@ export function liegenGeblieben(alle, ab = heute()) {
   const grenze = plus(ab, -RUECKSTAND_TAGE);
   return alle.filter((z) => { const t = tagVonAufgabe(z); return t && offeneAufgabe(z) && t < ab && (z.ruht || t < grenze); }).sort((a, b) => (tagVonAufgabe(a) > tagVonAufgabe(b) ? -1 : tagVonAufgabe(a) < tagVonAufgabe(b) ? 1 : nachRang(a, b)));
 }
-export function offenText(liste, ab = heute()) {
-  const n = liste.length, erster = liste.length ? faellig(liste[0], ab) : ab, d = abstand(erster, ab);
-  if (d === 1) return `${n} offen von gestern`;
-  return `${n} offen seit ${d < 7 ? TAGE[wochentag(erster)] : `dem ${datumText(erster)}`}`;
-}
 /** Für Band und Menüleiste: offen, erledigt und Anteil am Tag. */
 export function fortschritt(alle, tag) {
   const { eigene, wieder, vonSeiten } = tagesblatt(alle, tag);

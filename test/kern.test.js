@@ -45,17 +45,13 @@ test('Datumssprache: mit Uhrzeit, Tageszeit und Satzzeichen, und mitten im Satz'
 });
 test('Nichts Offenes fällt aus dem Blick: Seitenaufgaben und Jährliches', () => {
   const alle = [z('seite', 'Seite alt', { tag: '2026-12-01' }), z('2026-12-02', 'Tag alt'), z('2025-12-28', 'Reifen', { jaehrlich: true }), z('2025-12-27', 'getan', { jaehrlich: true, fertig: '2026-12-27' }), z('2020-12-28', 'Gedenktag', { jaehrlich: true, art: 'text' }), z('2027-12-29', 'kommt erst', { jaehrlich: true })];
-  assert.deepEqual(K.offenVonVorher(alle, AB).map((x) => x.text), ['Reifen']); assert.equal(K.faellig(alle[2], AB), '2026-12-28'); assert.equal(K.faellig(alle[2], '2027-01-03'), '2026-12-28'); assert.equal(K.offenText(K.offenVonVorher(alle, AB), AB), '1 offen seit Montag');
+  assert.deepEqual(K.offenVonVorher(alle, AB).map((x) => x.text), ['Reifen']); assert.equal(K.faellig(alle[2], AB), '2026-12-28'); assert.equal(K.faellig(alle[2], '2027-01-03'), '2026-12-28');
   assert.deepEqual(K.liegenGeblieben(alle, AB).map((x) => x.text), ['Tag alt', 'Seite alt']);
 });
 test('Offenes: nur Aufgaben der letzten 14 Tage, Seitenaufgaben mit Tag eingeschlossen', () => {
   const alle = [z('2026-12-29', 'gestern'), z('2026-12-29', 'erledigt', { fertig: '2026-12-29' }), z('2026-12-10', 'alt'), z('2026-12-28', 'ruht', { ruht: true }), z('2026-12-29', 'Text', { art: 'text' }), z('seite', 'von Seite', { tag: '2026-12-28' }), z(AB, 'heute'), z('2026-12-29', '  '), z('2026-12-29', 'weg', { geloescht: 1 }), z('2026-12-29', 'jedes Jahr', { jaehrlich: true })];
   assert.deepEqual(K.offenVonVorher(alle, AB).map((x) => x.text), ['von Seite', 'gestern', 'jedes Jahr']);
   assert.deepEqual(K.liegenGeblieben(alle, AB).map((x) => x.text), ['ruht', 'alt']);
-});
-test('Offenes: Text der Zeile', () => {
-  assert.equal(K.offenText([z('2026-12-29', 'a'), z('2026-12-29', 'b')], AB), '2 offen von gestern');
-  assert.equal(K.offenText([z('2026-12-28', 'a')], AB), '1 offen seit Montag'); assert.equal(K.offenText([z('2026-12-20', 'a')], AB), '1 offen seit dem 20. Dezember');
 });
 test('Rückblick: nur derselbe Tag früherer Jahre, neuestes zuerst', () => {
   const alle = [z('2025-12-30', 'a'), z('2023-12-30', 'c'), z('2025-12-29', 'x'), z('2026-11-30', 'Monat'), z('2026-12-23', 'Woche')];
