@@ -101,6 +101,10 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .phantom:not(.erste) textarea::placeholder{color:transparent}.phantom:focus-within textarea::placeholder,.phantom:hover textarea::placeholder{color:var(--leise)}
 .phantom:not(.erste,:focus-within)>.k{opacity:0}
 .erste>.k{opacity:.45}
+/* Auf einem Tag sagen zwei blasse Zeilen, wo was hinkommt, und eine Linie trennt Aufgaben von Notizen. */
+.stelle textarea::placeholder{color:var(--leise)!important}.stelle>.k{opacity:1!important}.stelle:not(:focus-within)>.k{box-shadow:none;border:1.5px dashed var(--leise);opacity:.7!important}.stelle:not(:focus-within)>.k svg{display:none}
+.z.stelle.aufgabe{margin-bottom:26px}.z.stelle.aufgabe:after{content:"";position:absolute;left:0;right:0;bottom:-13px;height:1px;background:var(--leise);opacity:.28;pointer-events:none}
+.z.stelle.aufgabe+.z:is(.text,.liste){padding-top:2px}.z.stelle.aufgabe+.z:is(.titel,.unter){padding-top:4px}.z.stelle.text:not(.stelle.aufgabe+*){margin-top:6px}
 .z.neu{animation:neu .55s var(--weich)}@keyframes neu{0%{opacity:0;transform:translateY(8px)}}
 .z.gemeint:before,.z.zieht:before{content:"";position:absolute;inset:1px -10px;border-radius:11px;background:var(--tief);z-index:-1}
 .zeilen{isolation:isolate}
