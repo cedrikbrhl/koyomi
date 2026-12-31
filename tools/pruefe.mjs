@@ -406,10 +406,19 @@ for (const [wie, b] of [['Mac', { breite: 1100, hoehe: 720 }], ['kleines Fenster
   await c.klick(frei); await warte(100); gl('freie Fläche: weiterschreiben', await schreibt(), true); await c.klick(frei); await warte(100); gl('noch ein Klick: fertig', await schreibt(), false); await c.klick(frei); await warte(100); gl('und wieder hinein', await schreibt(), true);
   await c.tippe('Bleibt stehen'); await c.klick(frei); await warte(150); gl('mit Text ebenso', await schreibt(), false); ok('Text ist gesichert', (await c.zeilen()).some((z) => z.endsWith('Bleibt stehen')));
 });
-lauf('Datumsauswahl: Trackpad mit Nachlauf', { ...D, finger: false, breite: 1100, hoehe: 780 }, async (c) => {
-  await c.klick('.datum'); await warte(300); const g = await c.ort('.kalender .gitter'), titel = () => c.js(`document.querySelector('.kalender .monat')?.textContent`);
-  const schwung = (r, lang) => c.js(`(async()=>{let x=22;const f=[4,9,16,24,30,26,20];for(let i=0;i<${lang ? 90 : 14};i++)f.push(Math.max(1,Math.round(x*=.95)));for(const d of f){document.querySelector('.kalender .gitter').dispatchEvent(new WheelEvent('wheel',{deltaX:${r}*d,bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,14))}})()`);
-  for (const m of ['Januar', 'Februar', 'März', 'April']) { await schwung(1); gl('zügig weiter', await titel(), `${m} 2027`); } await schwung(-1); gl('Richtung gewechselt', await titel(), 'März 2027'); await schwung(1, true); gl('langer Nachlauf blättert nur einmal', await titel(), 'April 2027');
+/* Schwünge, wie das Trackpad sie schickt: erst die Finger, dann der Nachlauf. „holprig“ wird zwischendurch langsamer und nach dem Loslassen noch einmal schneller. */
+const schwinge = (c, ziel, r, art = '', quer = 0) => c.js(`(async()=>{let x=22;const f=${art === 'holprig' ? '[4,9,16,24,30,12,7,15,26,32,14,8,0,0,24]' : '[4,9,16,24,30,26,20]'};for(let i=0;i<${art === 'lang' ? 90 : 24};i++)f.push(Math.max(1,Math.round(x*=.95)));for(const d of f){document.querySelector('${ziel}').dispatchEvent(new WheelEvent('wheel',{deltaX:${r}*d,deltaY:${quer}*d,bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,14))}})()`);
+lauf('Datumsauswahl: ein Schwung, ein Monat', { ...D, finger: false, breite: 1100, hoehe: 780 }, async (c) => {
+  await c.klick('.datum'); await warte(300); const titel = () => c.js(`document.querySelector('.kalender .monat')?.textContent`), s = (...x) => schwinge(c, '.kalender .gitter', ...x);
+  for (const m of ['Januar', 'Februar', 'März']) { await s(1); gl('zügig weiter', await titel(), `${m} 2027`); } await s(-1); gl('Richtung gewechselt', await titel(), 'Februar 2027'); await s(1, 'lang'); gl('langer Nachlauf blättert nur einmal', await titel(), 'März 2027');
+  await warte(200); await s(1, 'holprig'); gl('ungleichmäßig gewischt, trotzdem nur einer', await titel(), 'April 2027'); gl('der Tag dahinter bleibt', await c.js(`location.hash.replace('#','')||'2026-12-30'`), '2026-12-30');
+});
+lauf('Mit zwei Fingern durch die Tage', { ...D, finger: false, breite: 1100, hoehe: 720 }, async (c) => {
+  const tag = () => c.js(`document.querySelector('h1').textContent`), s = (...x) => schwinge(c, '.blattseite', ...x); gl('Anfang', await tag(), '30. Dezember');
+  await s(1); gl('nach links: morgen', await tag(), '31. Dezember'); await s(1); gl('gleich noch einer', await tag(), '1. Januar'); await s(-1, 'lang'); gl('nach rechts: zurück, nur einer', await tag(), '31. Dezember'); await warte(200); await s(1, 'holprig'); gl('ungleichmäßig, trotzdem nur einer', await tag(), '1. Januar');
+  await warte(200); await s(.4, '', 1); gl('schräg gerollt wechselt nichts', await tag(), '1. Januar'); await warte(200);
+  await c.klick('.phantom textarea'); await c.tippe('Halb fertig'); await s(-1); gl('auch beim Schreiben', await tag(), '31. Dezember'); await warte(200); await s(1); ok('Text ist gesichert', (await c.zeilen()).some((z) => z.endsWith('Halb fertig')));
+  await c.js(`tagein.zeige('spaeter')`); await warte(200); const vor = await tag(); await s(1); gl('Seiten bleiben stehen', await tag(), vor);
 });
 lauf('Pfeiltasten gehören der App', { ...D, finger: false, breite: 1100, hoehe: 720 }, async (c) => {
   await c.js(`document.activeElement.blur();window.abgefangen=[];addEventListener('keydown',(e)=>abgefangen.push(e.key+e.defaultPrevented))`); await c.tippe('{ArrowLeft}{ArrowRight}{ArrowRight}'); await warte(80); gl('abgefangen, sonst piept der Mac', await c.js(`abgefangen`), ['ArrowLefttrue', 'ArrowRighttrue', 'ArrowRighttrue']); gl('Tag gewechselt', await c.js(`location.hash`), '#2026-12-31');

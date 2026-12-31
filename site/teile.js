@@ -80,6 +80,21 @@ export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, recht
   return { fuelle, taste, steh: (name, rolle) => { kasten.scrollTop = rolle; if (!GROB.matches) zeige(knoepfe.findIndex((k) => k.name === name)); }, waehle: () => waehle(an), get leer() { return !knoepfe.length; }, get gewaehlt() { return an >= 0; } };
 }
 
+/* Mit zwei Fingern seitlich über das Trackpad: je Schwung genau einmal. Nach dem Loslassen kommt noch bis zu zwei Sekunden Nachlauf.
+   In der Mac-App meldet die Hülle, wann die Finger neu aufsetzen (neuerSchwung). Der Browser verrät das nicht: Dort zählt als neuer Schwung, was nach einer Stille kommt, umdreht oder nach deutlichem Abklingen kräftig zunimmt. */
+let schwungNr = 0; export const neuerSchwung = () => { schwungNr++; };
+export function seitlich(ziel, { gilt = () => true, tut }) {
+  let nr = schwungNr, x = 0, y = 0, achse = '', fertig = false, spitze = 0, tief = 0, seit = 0, uhr = 0; const frisch = () => { x = y = 0; achse = ''; fertig = false; };
+  ziel.addEventListener('wheel', (e) => {
+    const { deltaX: dx, deltaY: dy } = e, st = Math.abs(dx); if (e.ctrlKey || (!dx && !dy) || !gilt()) return;
+    if (st > Math.abs(dy)) e.preventDefault();
+    if (schwungNr) { if (nr !== schwungNr) { nr = schwungNr; frisch(); } }
+    else { clearTimeout(uhr); uhr = setTimeout(frisch, 140); if (fertig) { spitze = Math.max(spitze, st); tief = Math.min(tief, st); if (dx * x < 0 ? st > 4 : performance.now() - seit > 400 && tief < spitze * .35 && st > tief * 2 && st > tief + 8) frisch(); } }
+    if (fertig || achse === 'y') return; x += dx; y += dy;
+    if (!achse && Math.abs(x) + Math.abs(y) > 12) achse = Math.abs(x) > Math.abs(y) * 1.6 ? 'x' : 'y'; // schräg heißt rollen
+    if (achse === 'x' && Math.abs(x) > 50) { fertig = true; spitze = tief = st; seit = performance.now(); tut(x > 0 ? 1 : -1); }
+  }, { passive: false });
+}
 const RUHE = matchMedia('(prefers-reduced-motion:reduce)');
 /** Ein Monat zum Auswählen. Tage mit Inhalt tragen ihre Jahresfarbe. */
 export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = false, zu }) {
@@ -104,13 +119,13 @@ export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = f
     const t = document.activeElement.dataset?.t, um = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!t || !um) return;
     e.preventDefault(); const n = plus(t, um); j = +n.slice(0, 4); m = +n.slice(5, 7); zeichne(n);
   });
-  // Wischen blättert: ein Monat, in der Monatsübersicht ein Jahr. Am Trackpad mit zwei Fingern, je Schwung einmal: Nach dem Loslassen schickt es noch bis zu zwei Sekunden Nachlauf, der immer schwächer wird. Wird er wieder stärker oder dreht um, ist es ein neuer Schwung.
+  // Wischen blättert: ein Monat, in der Monatsübersicht ein Jahr. Am Trackpad mit zwei Fingern, siehe „seitlich“.
   const blatt = () => [...kasten.querySelectorAll('.wt,.gitter,.monate')], wische = (um) => { blaettere(um); if (!RUHE.matches) blatt().forEach((x) => x.animate([{ opacity: .2, transform: `translateX(${um > 0 ? 26 : -26}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.3,.7,.2,1)' })); };
   let w = null; const lasse = (gilt) => { if (!w) return; const { dx, an, seit } = w; w = null; if (!an) return; blatt().forEach((x) => { x.style.transform = ''; x.style.opacity = ''; }); if (gilt && (Math.abs(dx) > 50 || (Math.abs(dx) > 22 && Date.now() - seit < 260))) wische(dx < 0 ? 1 : -1); };
   kasten.addEventListener('touchstart', (e) => { w = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, an: false, seit: Date.now() } : null; }, { passive: true });
   kasten.addEventListener('touchmove', (e) => { if (!w) return; const dx = e.touches[0].clientX - w.x, dy = e.touches[0].clientY - w.y; if (!w.an) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { w = null; return; } if (Math.abs(dx) < 10) return; w.an = true; } e.preventDefault(); w.dx = dx; blatt().forEach((x) => { x.style.transform = `translateX(${dx * .35}px)`; x.style.opacity = Math.max(.35, 1 - Math.abs(dx) / 260); }); }, { passive: false });
   kasten.addEventListener('touchend', () => lasse(true)); kasten.addEventListener('touchcancel', () => lasse(false));
-  let summe = 0, fertig = false, ruheUhr = 0, spitze = 0, tief = 0; kasten.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); clearTimeout(ruheUhr); ruheUhr = setTimeout(() => { summe = 0; fertig = false; }, 140); const st = Math.abs(e.deltaX); if (fertig) { spitze = Math.max(spitze, st); tief = Math.min(tief, st); if (!(e.deltaX * summe < 0 && st > 2) && !(tief < spitze * .7 && st > tief * 1.5 && st > tief + 5)) return; fertig = false; summe = 0; } summe += e.deltaX; if (Math.abs(summe) > 50) { fertig = true; spitze = tief = st; wische(summe > 0 ? 1 : -1); } }, { passive: false });
+  seitlich(kasten, { tut: wische });
   schwebe(kasten, { bei, rechts, zu: (w) => { if (w === 'esc') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
   if (!GROB.matches) kasten.querySelector(`[data-t="${tag || jetzt}"]`)?.focus({ preventScroll: true });
 }

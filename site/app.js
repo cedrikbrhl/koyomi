@@ -5,7 +5,7 @@ import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
 import { befehl, macheEditor } from './editor.js';
 import { hilfe } from './hilfe.js';
-import { GROB, RUHIG, el, hinweis as zeigeHinweis, knopf, ohneFokus, schliesse, schwebendes, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
+import { GROB, RUHIG, el, hinweis as zeigeHinweis, knopf, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
 import { SEITENZEICHEN, ahne, zeichen } from './zeichen.js';
 import { macheKonto } from './konto.js';
 import { wacheFassung } from './fassung.js';
@@ -413,6 +413,7 @@ const wischEnde = () => {
   if (!RUHIG.matches) inhalt.animate([{ opacity: weiter ? .3 : o, transform: `translateX(${weiter ? (dx < 0 ? 28 : -28) : dx * .35}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); // nur zur Seite, nie nach oben
 };
 roller.addEventListener('touchend', wischEnde); roller.addEventListener('touchcancel', wischEnde);
+seitlich(roller, { gilt: () => istTag(ort) && !blatt && !schwebendes() && !app.classList.contains('amZiehen'), tut: (um) => { zeige(plus(ort, um), { sanft: false }); if (!RUHIG.matches) inhalt.animate([{ opacity: .3, transform: `translateX(${um * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); } });
 
 /* ---------- Aktuell bleiben ---------- */
 /* Eine neue Fassung kommt von selbst, solange niemand etwas tut. Sonst fragt sie. Von Hand geht es in den Einstellungen und am Handy durch Herunterziehen. */
@@ -468,7 +469,7 @@ function sichereTaeglich(auchKlein = false) { if (MAC && (!KLEIN || auchKlein) &
 
 const imFeld = () => document.activeElement?.matches?.('input, .eing textarea');
 /** Für die Mac-App. */
-window.tagein = { spieleEin: async (text) => { const n = lager.spieleEin(JSON.parse(text)); await lager.gespeichert(); sichereTaeglich(true); return n; }, heute: () => zeige(jetzt), zeige, fokus: () => (KLEIN ? eingabe.fokus() : editor.fokusEnde()), neueSeite, suche: () => oeffneBlatt(), einstellungen: () => oeffneBlatt('einstellungen'), hilfe: () => oeffneBlatt('hilfe'), pruefe: () => pruefeTag(), zurueck: () => (imFeld() ? document.execCommand('undo') : rueckgaengig()), vor: () => (imFeld() ? document.execCommand('redo') : rueckgaengig(true)), auf: () => { pruefeTag(); if (ort !== jetzt && Date.now() - weg > 6e5) zeige(jetzt); if (KLEIN) document.activeElement?.blur?.(); /* erst schauen: Wer lostippt, landet trotzdem im Feld */ }, zu: () => { weg = Date.now(); schliesse('weg'); schliesseBlatt(); } };
+window.tagein = { schwung: neuerSchwung, spieleEin: async (text) => { const n = lager.spieleEin(JSON.parse(text)); await lager.gespeichert(); sichereTaeglich(true); return n; }, heute: () => zeige(jetzt), zeige, fokus: () => (KLEIN ? eingabe.fokus() : editor.fokusEnde()), neueSeite, suche: () => oeffneBlatt(), einstellungen: () => oeffneBlatt('einstellungen'), hilfe: () => oeffneBlatt('hilfe'), pruefe: () => pruefeTag(), zurueck: () => (imFeld() ? document.execCommand('undo') : rueckgaengig()), vor: () => (imFeld() ? document.execCommand('redo') : rueckgaengig(true)), auf: () => { pruefeTag(); if (ort !== jetzt && Date.now() - weg > 6e5) zeige(jetzt); if (KLEIN) document.activeElement?.blur?.(); /* erst schauen: Wer lostippt, landet trotzdem im Feld */ }, zu: () => { weg = Date.now(); schliesse('weg'); schliesseBlatt(); } };
 
 forme(); if (!konto.an) nachHoeren(); zeige(KLEIN ? jetzt : ausHash(), { still: true, sanft: false }); wurzel.classList.add('bereit');
 sichereTaeglich(); konto.starte();

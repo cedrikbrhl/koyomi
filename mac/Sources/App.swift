@@ -55,6 +55,15 @@ final class Griffleiste: NSView {
         switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") { case "Minimize": window?.performMiniaturize(nil); case "None": break; default: window?.performZoom(nil) }
     }
 }
+/// Sagt der Seite, wann die Finger auf dem Trackpad neu aufsetzen. Im Browser ist das nicht zu erkennen, und ein ungleichmäßiger Wisch zählte dort doppelt.
+final class Schwungsicht: WKWebView {
+    private var zuletzt = 0.0
+    override func scrollWheel(with e: NSEvent) {
+        let maus = e.phase.isEmpty && e.momentumPhase.isEmpty // ein Mausrad kennt keine Finger: Dort trennt eine kurze Pause
+        if e.phase.contains(.began) || (maus && e.timestamp - zuletzt > 0.3) { evaluateJavaScript("window.tagein?.schwung(),0", completionHandler: nil) }
+        zuletzt = e.timestamp; super.scrollWheel(with: e)
+    }
+}
 /// Das große Fenster. In der Selbstprüfung zählt es Griffe an den Rand, statt sich zu bewegen.
 final class Hauptfenster: NSWindow {
     static var griffe = 0
@@ -108,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if let probe, let daten = try? String(contentsOfFile: probe + "/daten.js", encoding: .utf8) {
             k.userContentController.addUserScript(WKUserScript(source: daten, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
-        let s = WKWebView(frame: .zero, configuration: k)
+        let s = Schwungsicht(frame: .zero, configuration: k)
         s.navigationDelegate = self; s.uiDelegate = self; s.allowsBackForwardNavigationGestures = false; s.allowsMagnification = false
         s.setValue(false, forKey: "drawsBackground")
         s.load(URLRequest(url: zusatz.isEmpty ? start : URL(string: zusatz, relativeTo: start)?.absoluteURL ?? start))
@@ -374,19 +383,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let p = NSPoint(x: ort.x, y: ort.y); c.location = CGPoint(x: p.x, y: (NSScreen.screens.first?.frame.height ?? 0) - p.y)
             if let e = NSEvent(cgEvent: c) { g.scrollWheel(with: e) }
         }
-        var ort = NSPoint.zero; let monat = "document.querySelector('.kalender .monat')?.textContent"
-        for (name, pause) in [("mit Pause", 1.5), ("zügig", 0.0)] {
-            _ = await js(g, "tagein.heute(),document.querySelector('.kalender')||document.querySelector('.datum').click()"); await warte(0.4)
-            let m = (await js(g, "(()=>{const r=document.querySelector('.kalender .gitter').getBoundingClientRect();return Math.round(r.x+r.width/2)+','+Math.round(r.y+r.height/2)})()")).split(separator: ",").compactMap { Double($0) }
-            guard m.count == 2 else { sage("FEHLER Kalender geht nicht auf"); return }; ort = NSPoint(x: m[0], y: f.frame.height - m[1])
-            var gesehen = [await js(g, monat)]
-            for _ in 0..<4 {
-                rolle(0, 1, 0); for x in [4, 9, 16, 24, 30, 26, 20] { rolle(-x, 2, 0); await warte(0.012) }; rolle(0, 4, 0)
-                var x = 18.0; var erster = true; let bis = pause > 0 ? 60 : 14; for _ in 0..<bis where x >= 1 { rolle(-Int(x), 0, erster ? 1 : 2); erster = false; x *= 0.94; await warte(0.016) }; rolle(0, 0, 3)
-                await warte(pause > 0 ? pause : 0.03); gesehen.append(await js(g, monat))
-            }
-            sage("\(Set(gesehen).count == 5 ? "ok" : "FEHLER") viermal wischen, \(name): \(gesehen.joined(separator: " → "))"); _ = await js(g, "document.querySelector('.kalender')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await warte(0.3)
+        var ort = NSPoint.zero
+        func schwung(_ finger: [Int], nachlauf: Double, bilder: Int) async {
+            rolle(0, 1, 0); for x in finger { rolle(-x, 2, 0); await warte(0.012) }; rolle(0, 4, 0); await warte(0.02)
+            var x = nachlauf; for i in 0..<bilder where x >= 1 { rolle(-Int(x), 0, i == 0 ? 1 : 2); x *= 0.94; await warte(0.016) }; rolle(0, 0, 3); await warte(0.05)
         }
+        let glatt = [4, 9, 16, 24, 30, 26, 20], holprig = [4, 9, 16, 24, 30, 12, 5, 11, 24, 32, 18, 6, 2, 9, 28, 34, 12, 5]
+        for (was, ziel, stand, vorher) in [("Monate", ".kalender .gitter", "document.querySelector('.kalender .monat')?.textContent", "tagein.heute(),document.querySelector('.kalender')||document.querySelector('.datum').click()"), ("Tage", ".blattseite", "document.querySelector('h1').textContent", "tagein.heute()")] {
+            _ = await js(g, vorher); await warte(0.4)
+            let m = (await js(g, "(()=>{const r=document.querySelector('\(ziel)').getBoundingClientRect();return Math.round(r.x+r.width/2)+','+Math.round(r.y+r.height/2)})()")).split(separator: ",").compactMap { Double($0) }
+            guard m.count == 2 else { sage("FEHLER nichts zum Wischen: \(was)"); return }; ort = NSPoint(x: m[0], y: f.frame.height - m[1])
+            var gesehen = [await js(g, stand)]
+            for (finger, nachlauf, bilder) in [(glatt, 18.0, 14), (glatt, 18, 14), (holprig, 40, 14), (holprig, 40, 60), (glatt, 18, 60)] { await schwung(finger, nachlauf: nachlauf, bilder: bilder); gesehen.append(await js(g, stand)) }
+            let soll = await js(g, was == "Monate" ? "(()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+5);return d.toLocaleDateString('de',{month:'long',year:'numeric'})})()" : "(()=>{const d=new Date();d.setDate(d.getDate()+5);return d.toLocaleDateString('de',{day:'numeric',month:'long'})})()")
+            sage("\(Set(gesehen).count == 6 && gesehen.last == soll ? "ok" : "FEHLER") fünf Schwünge, \(was): \(gesehen.joined(separator: " → ")), soll \(soll)")
+            _ = await js(g, "document.querySelector('.kalender')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await warte(0.3)
+        }
+        _ = await js(g, "tagein.heute()"); await warte(0.2)
     }
     static func starte(_ d: AppDelegate, ordner: String) {
         Task { @MainActor in
