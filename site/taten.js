@@ -1,6 +1,6 @@
 // Koyomi, Taten: alles, was man mit Zeilen und Seiten tun kann. Kennt den Speicher, aber keinen Bildschirm.
 import { MITGEBRACHT, zeilenAus } from './vorlagen.js';
-import { SPAETER, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, zeilenVon, ziele, lebt } from './kern.js';
+import { SPAETER, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, ordnung, zeilenVon, ziele, lebt } from './kern.js';
 
 export function macheTaten(lager, { jetzt = heute } = {}) {
   const anhang = (id) => { const z = lager.zeile(id); return z ? mitAnhang(lager.von(z.ort), id) : []; };
@@ -164,9 +164,14 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       const [x] = leseText(text, art); if (!x || !(x.text || x.art === 'strich')) return null;
       const seite = ort && !istTag(ort) && ort !== SPAETER, wohin = seite ? ort : tag || ort;
       return lager.tue((t) => {
-        const l = lager.von(wohin), letzte = istTag(wohin) && x.art === 'aufgabe' ? l.findLast((z) => z.art === 'aufgabe') : null;
-        return t.neueZeile({ ort: wohin, art: x.art, text: x.text, ...(x.art === 'seite' ? { ziel: seiteNamens(t, x.text).id } : zu.length ? { ziel: zu[0], ...(zu.length > 1 ? { auch: zu.slice(1) } : {}) } : {}), fertig: x.fertig ? jetzt() : null, ...(seite && tag ? { tag } : {}), rang: t.platz(wohin, letzte ? mitAnhang(l, letzte.id).at(-1).id : undefined) });
+        const l = lager.von(wohin), amTag = istTag(wohin) && x.art === 'aufgabe', o = amTag && ordnung(l);
+        return t.neueZeile({ ort: wohin, art: x.art, text: x.text, ...(x.art === 'seite' ? { ziel: seiteNamens(t, x.text).id } : zu.length ? { ziel: zu[0], ...(zu.length > 1 ? { auch: zu.slice(1) } : {}) } : {}), fertig: x.fertig ? jetzt() : null, ...(seite && tag ? { tag } : {}), rang: t.platz(wohin, o ? o.um.at(-1) ?? o.nach : undefined) });
       });
+    },
+    /** Rückt die Aufgaben eines Tages zusammen. Nur was unter einer Notiz steht, zieht um. */
+    ordneTag(tag) {
+      const { nach, um, weg } = ordnung(lager.von(tag)); if (!um.length && !weg.length) return false; let davor = nach;
+      lager.tue((t) => { weg.forEach((id) => t.loesche(id)); um.forEach((id, i) => { t.zeile(id, { rang: t.platz(tag, davor, um.slice(i)) }); davor = id; }); }, { still: true }); return true;
     },
     /** Beim Verlassen: leere Zeilen am Ende verschwinden wieder. */
     fegeEnde(ort, ausser = null) {

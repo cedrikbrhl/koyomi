@@ -86,6 +86,23 @@ export function mitAnhang(liste, id) {
   return liste.slice(i, j);
 }
 
+/** Am Tag stehen Aufgaben zusammen, Notizen darunter. Was muss dafür umziehen, wohin, und welche Leerzeilen dazwischen fallen weg?
+    Eingerücktes bleibt bei seiner Zeile, Aufgaben direkt unter „Für die Reise:“ auch. Ab der ersten Überschrift oder Trennlinie bleibt alles, wie es ist. */
+export function ordnung(liste) {
+  const ende = liste.findIndex((z) => istKopf(z) || z.art === 'strich'), l = ende < 0 ? liste : liste.slice(0, ende), bloecke = [];
+  for (let i = 0; i < l.length;) {
+    const b = mitAnhang(l, l[i].id); i += b.length;
+    if (b[0].art === 'text' && /:\s*$/.test(b[0].text)) while (l[i]?.art === 'aufgabe') { const x = mitAnhang(l, l[i].id); b.push(...x); i += x.length; }
+    bloecke.push(b);
+  }
+  const auf = (b) => b[0].art === 'aufgabe', leer = (b) => b.length === 1 && b[0].art === 'text' && !b[0].text.trim() && !b[0].ziel, kopf = [];
+  while (bloecke.length && (auf(bloecke[0]) || bloecke[0][0].jaehrlich)) kopf.push(bloecke.shift());
+  const um = bloecke.filter(auf), rest = bloecke.filter((b) => !auf(b)), weg = []; if (um.length || kopf.some(auf)) while (rest.length > 1 && leer(rest[0])) weg.push(rest.shift()[0].id);
+  /* Stand eine Aufgabe zwischen zwei Leerzeilen, bliebe sonst eine doppelte Lücke zurück. */
+  rest.forEach((b, i) => { const v = rest[i - 1]; if (v && leer(b) && leer(v) && bloecke.indexOf(b) - bloecke.indexOf(v) > 1) weg.push(b[0].id); });
+  return { nach: kopf.at(-1)?.at(-1).id ?? null, um: um.flat().map((z) => z.id), weg };
+}
+
 /** Alles, was ein Tagesblatt zeigt. */
 export function tagesblatt(alle, tag) {
   const r = reg(alle), eigene = zeilenVon(alle, tag), mt = tag.slice(4);

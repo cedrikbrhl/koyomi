@@ -12,6 +12,7 @@ export function hilfe({ finger, mac }) {
     { name: 'Aufgaben', bild: 'aufgabe', punkte: [
       ['Aufschreiben', 'Schreib einfach los. Steht am Anfang oder Ende ein Tag, etwa „morgen“, „Freitag“ oder „12. März“, erkennt Koyomi ihn und schlägt ihn vor.'],
       ['Abhaken', w('Tippe auf den Kreis.', 'Klicke auf den Kreis.')],
+      ['Reihenfolge', 'Auf einem Tag stehen Aufgaben immer zusammen und Notizen darunter. Das ordnet sich, sobald du mit dem Schreiben fertig bist. Eingerücktes bleibt bei seiner Aufgabe. Unter einer Überschrift bleibt alles so, wie du es hinschreibst.'],
       ['Umsortieren', w('Halte die Aufgabe kurz gedrückt und ziehe sie nach oben oder unten.', 'Ziehe die Aufgabe am Kreis nach oben oder unten.')],
       ['Auf einen anderen Tag', `${w('Halte die Aufgabe gedrückt und ziehe sie an den rechten Rand', 'Ziehe die Aufgabe am Kreis an den rechten Rand')}: Das ist der nächste Tag. Bleibst du dort, geht es Tag für Tag weiter. Links geht es zurück. Losgelassen liegt sie auf dem Tag, der gerade dasteht. Weiter entfernte Tage wählst du über „Wann“. Auf dem alten Tag steht unten, wohin etwas verschoben wurde.`],
       ['Löschen', w('Tippe die Aufgabe an, dann auf den Papierkorb über der Tastatur.', 'Zeige auf die Zeile und klicke rechts auf den Papierkorb.')],
@@ -19,7 +20,7 @@ export function hilfe({ finger, mac }) {
       ['Später', `Der Ort für alles ohne Tag. ${w('Er steht oben, wenn du links unten auf die drei Striche tippst.', 'Er steht in der Seitenleiste und unter „Suchen“.')}`],
     ] },
     { name: 'Notizen und Seiten', bild: 'blatt', punkte: [
-      ['Notiz statt Aufgabe', 'Tippst du ins Feld „Aufschreiben“, wählst du darunter „Aufgabe“ oder „Notiz“. Eine Notiz hat keinen Kreis und bleibt auf dem Blatt, das gerade offen ist.'],
+      ['Notiz statt Aufgabe', 'Schreibst du ins Feld „Aufschreiben“, stehen rechts zwei Knöpfe. Der Haken schickt den Text als Aufgabe ab, der Zettel als Notiz. Die Eingabetaste macht eine Aufgabe. Eine Notiz hat keinen Kreis und bleibt auf dem Blatt, das gerade offen ist.'],
       ['Später ändern', w('Der erste Knopf über der Tastatur wechselt zwischen Aufgabe und Text. Überschriften und Listen liegen hinter den drei Punkten.', 'Tippe „/“ und wähle Text, Überschrift oder Liste.')],
       ['Seiten', `Für alles, was nicht an einem Tag hängt, etwa Reisen, Menschen oder Ideen. ${w('Alle Seiten und „Neue Seite“ findest du über die drei Striche links unten.', 'Alle Seiten und „Neue Seite“ stehen in der Seitenleiste und unter „Suchen“.')}`],
       ['Verknüpfen', 'Schreibst du den Namen einer Seite, schlägt Koyomi die Verknüpfung vor. Tippe darauf, oder schreib gleich „@“ und den Namen. Auf der Seite steht dann auch, an welchen Tagen du über sie geschrieben hast.'],

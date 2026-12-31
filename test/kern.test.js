@@ -118,3 +118,10 @@ test('Weg zur Seite: der kürzeste, der genauere gleich darunter, oder der, übe
   const q = K.seitenbaum([v('home', 'a'), v('a', 'b'), v('b', 'kauyo'), v('home', 'kauyo')], s); assert.deepEqual(K.wegZu(q, 'kauyo'), ['home']); assert.deepEqual(K.wegZu(q, 'kauyo', 'b'), ['home', 'a', 'b']);
   assert.deepEqual(K.baumListe(b).map((x) => `${x.tiefe}${x.id}`), ['0projekte', '1apps', '2kauyo', '0home', '0a', '1b']);
 });
+test('Am Tag stehen Aufgaben zusammen', () => {
+  const lies = (w) => w.map((x, i) => ({ id: `${i}`, ort: '2026-12-30', rang: i, einzug: x.startsWith('>') ? 1 : 0, art: /^>?o/.test(x) ? 'aufgabe' : x[0] === '#' ? 'titel' : x === '~' ? 'strich' : 'text', text: x.replace(/^>?o?/, '') })), o = (...w) => K.ordnung(lies(w));
+  assert.deepEqual(o('oa', '', 'n', '', 'ob'), { nach: '0', um: ['4'], weg: ['1'] });
+  assert.deepEqual(o('n', 'oa', '>x', 'ob'), { nach: null, um: ['1', '2', '3'], weg: [] });
+  assert.deepEqual(o('oa', 'n', '', 'ob', '', 'm'), { nach: '0', um: ['3'], weg: ['4'] });
+  for (const w of [['oa', 'ob', 'n', '', '', 'm'], ['n', '', 'm'], ['#T', 'n', 'oa'], ['n', '~', 'oa'], ['Mitbringen:', 'oa', 'ob'], ['n', '>oa'], []]) assert.deepEqual([o(...w).um, o(...w).weg], [[], []], w.join());
+});
