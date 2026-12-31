@@ -33,6 +33,11 @@ export function gleiteHoehe(kasten, tut) {
   kasten.animate([{ height: `${h}px`, overflow: 'clip' }, { height: `${n}px`, overflow: 'clip' }], { id: 'hoehe', duration: 220, easing: 'cubic-bezier(.3,.7,.2,1)' });
 }
 export const schwebendes = () => schwebt;
+/** Verschluckt den Klick, der zu dieser Berührung noch kommt. Wer schon wieder neu tippt, meint es ernst: dann endet die Sperre sofort. */
+function schluckeKlick(dauer, auchTouchend) {
+  const halt = (x) => { x.stopPropagation(); x.preventDefault(); aus(); }, nicht = (x) => { if (x.cancelable) x.preventDefault(); }, aus = () => { clearTimeout(uhr); removeEventListener('click', halt, true); removeEventListener('touchend', nicht, true); removeEventListener('pointerdown', aus, true); }, uhr = setTimeout(aus, dauer);
+  addEventListener('click', halt, true); addEventListener('pointerdown', aus, true); if (auchTouchend) addEventListener('touchend', nicht, { capture: true, once: true, passive: false });
+}
 export function schliesse(warum) { const s = schwebt; if (!s) return; schwebt = null; if (warum === 'gewählt' || warum === 'zurueck') geradeZu = performance.now(); s.zeile?.classList.remove('gemeint'); if (GROB.matches && !RUHE.matches && ['daneben', 'gewählt', 'weg'].includes(warum)) { const k = s.kasten; k.inert = true; k.classList.add('geht'); setTimeout(() => k.remove(), 130); } else s.kasten.remove(); s.schleier?.remove(); removeEventListener('pointerdown', s.ausserhalb, true); window.visualViewport?.removeEventListener('resize', s.passt); s.zu?.(warum); }
 addEventListener('resize', () => { if (schwebt && schwebt.breit !== innerWidth) schliesse('weg'); }); // im breiter gezogenen Fenster hinge er sonst daneben
 /** Derselbe Knopf noch einmal: Dann geht nur zu, was an ihm hängt. */
@@ -57,7 +62,7 @@ function schwebe(kasten, { bei, zu, rechts = false, behalte = false }) {
   };
   const zeile = bei instanceof Element ? bei.closest('.z') : null; zeile?.classList.add('gemeint'); if (performance.now() - geradeZu < 80) kasten.classList.add('gleich'); // die nächste Ebene steht einfach da, statt neu aufzugehen
   setze(); kasten.classList.add('da'); let uhr = 0;
-  const s = { kasten, bei, zeile, breit: innerWidth, behalte, zu, passt: () => { clearTimeout(uhr); uhr = setTimeout(() => { if (schwebt === s && !(bei instanceof Element && !bei.isConnected)) setze(); }, 120); }, ausserhalb: (e) => { if (!kasten.contains(e.target) && !(bei instanceof Element && bei.contains(e.target))) { schliesse('daneben'); if (!behalte) { e.preventDefault(); const halt = (x) => { x.stopPropagation(); x.preventDefault(); }, nicht = (x) => { if (x.cancelable) x.preventDefault(); }; addEventListener('click', halt, { capture: true, once: true }); addEventListener('touchend', nicht, { capture: true, once: true, passive: false }); setTimeout(() => { removeEventListener('click', halt, true); removeEventListener('touchend', nicht, true); }, 400); } } } };
+  const s = { kasten, bei, zeile, breit: innerWidth, behalte, zu, passt: () => { clearTimeout(uhr); uhr = setTimeout(() => { if (schwebt === s && !(bei instanceof Element && !bei.isConnected)) setze(); }, 120); }, ausserhalb: (e) => { if (!kasten.contains(e.target) && !(bei instanceof Element && bei.contains(e.target))) { schliesse('daneben'); if (!behalte) { e.preventDefault(); schluckeKlick(400, true); } } } };
   schwebt = s; addEventListener('pointerdown', s.ausserhalb, true); window.visualViewport?.addEventListener('resize', s.passt); // geht die Tastatur danach zu, ist mehr Platz
   return s;
 }
@@ -77,9 +82,9 @@ export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, recht
     if (!fremd && !schwebt && document.activeElement === document.body && davor?.isConnected) davor.focus?.({ preventScroll: true }); };
   const zeige = (i) => { an = i; knoepfe.forEach((k, n) => { k.e.classList.toggle('an', n === i); if (n === i) { k.e.scrollIntoView({ block: 'nearest' }); if (!fremd && !feld) k.e.focus({ preventScroll: true }); } }); };
   const fuelle = (liste) => {
-    knoepfe = []; let kacheln = null; kasten.replaceChildren(...(hoch ? [hoch] : []), ...(feld ? [feld] : []), ...liste.map((x) => {
+    knoepfe = []; let kacheln = null; const haken = liste.some((x) => x && x.an && !x.kachel); /* steht wie bei Apple links, dann rücken alle ein */ kasten.replaceChildren(...(hoch ? [hoch] : []), ...(feld ? [feld] : []), ...liste.map((x) => {
       if (!x) { kacheln = null; return el('hr'); }
-      const i = knoepfe.length, e = el('button', { role: 'menuitem', tabindex: '-1', 'aria-label': x.titel || null, title: x.kachel && !GROB.matches ? x.name : null, style: x.tiefe ? `--t:${Math.min(x.tiefe, 5)}` : null, onpointermove: () => { if (an !== i && !GROB.matches) zeige(i); }, onclick: () => waehle(i) }, x.bild ? el('span.bild', { html: zeichen(x.bild) }) : null, el('span.n', {}, x.name), x.an ? el('span.bild', { html: zeichen('fertig') }) : x.kurz ? el('em', {}, x.kurz) : null);
+      const i = knoepfe.length, e = el('button', { role: 'menuitem', tabindex: '-1', 'aria-label': x.titel || null, title: x.kachel && !GROB.matches ? x.name : null, style: x.tiefe ? `--t:${Math.min(x.tiefe, 5)}` : null, onpointermove: () => { if (an !== i && !GROB.matches) zeige(i); }, onclick: () => waehle(i) }, haken && !x.kachel ? el('span.hak', { html: x.an ? zeichen('fertig') : '' }) : null, x.bild ? el('span.bild', { html: zeichen(x.bild) }) : null, el('span.n', {}, x.name), x.an && x.kachel ? el('span.bild', { html: zeichen('fertig') }) : x.kurz ? el('em', {}, x.kurz) : null);
       if (x.schlimm) e.classList.add('schlimm'); knoepfe.push({ ...x, e }); if (!x.kachel) return e; if (kacheln) { kacheln.append(e); return null; } return kacheln = el('div.kacheln', { role: 'group' }, e);
     }).filter(Boolean)); if (feld && !knoepfe.length) kasten.append(el('p.nichts', {}, 'Nichts gefunden')); if (liste[0]?.leise) zeige(-1); else if (fremd ? !liste[0]?.kachel : feld && !GROB.matches) zeige(0); else an = -1;
   };
@@ -217,5 +222,58 @@ export function ziehe({ e, element, mit = [element], liste, roller, ab, rand = n
   const ende = (gilt) => { cancelAnimationFrame(lauf); clearTimeout(uhr); const t = tag; for (const [n, f] of hoerer) removeEventListener(n, f, true); gleitend(() => [...new Set([...liste(), ...mit])], () => { mit.forEach((q) => { q.classList.remove('zieht', 'geht-weg'); q.style.transform = ''; }); for (const q of [strich, blase, ...griffe]) q?.remove(); app.classList.remove('amZiehen'); if (tag) rand.zeig(null); if (!gilt) return; if (t) rand.ab(t); else if (!seite && Math.abs(y - y0) > 4) ab(ziel); }); };
   const hoerer = [['pointermove', zug], ['touchmove', zug], ['pointerup', () => ende(true)], ['pointercancel', () => { if (!GROB.matches) ende(false); }], ['touchend', () => ende(true)], ['touchcancel', () => ende(false)], ['keydown', (q) => { if (q.key === 'Escape') { q.preventDefault(); q.stopPropagation(); ende(false); } }]];
   for (const [n, f] of hoerer) addEventListener(n, f, { capture: true, passive: false }); lege(); roll();
+}
+/* ---------- Ziehen in der Seitenliste ---------- */
+/** Seiten anders ordnen: mit dem Finger gedrückt halten und ziehen, mit der Maus gleich ziehen. Am Rand einer Zeile heißt davor oder dahinter, auf ihrer Mitte hinein.
+ *  Die Zeilen tragen data-seite, data-unter (Seite darüber oder leer), data-tiefe und, wenn etwas darunter liegt, data-auf (1 offen, 0 zu).
+ *  `drin(seite, in)`: Liegt „in“ in dieser Seite oder ist sie es selbst? `oeffne(seite)` klappt auf, wenn man darüber wartet. `ab(seite, { von, unter, nach })` ordnet um und zeichnet neu. */
+export function macheSeitenzug(kasten, { roller, drin, oeffne, ab }) {
+  kasten.addEventListener('pointerdown', (e) => {
+    const zeile = e.target.closest('[data-seite]'), maus = e.pointerType === 'mouse'; if (!zeile || e.button || e.isPrimary === false) return; const x0 = e.clientX, y0 = e.clientY; let uhr = 0, haelt = false;
+    const los = (x) => { aus(); fuehreSeite({ e: x, zeile, kasten, roller: roller(), drin, oeffne, ab }); };
+    const zug = (x) => { const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (maus ? weit > 5 : false) los(x); else if (!maus && weit > 8) aus(); }, still = (x) => { if (haelt && x.cancelable) x.preventDefault(); };
+    const aus = () => { clearTimeout(uhr); for (const [n, f] of [['pointermove', zug], ['pointerup', aus], ['pointercancel', aus]]) removeEventListener(n, f); setTimeout(() => removeEventListener('touchmove', still), haelt ? 400 : 0); };
+    addEventListener('pointermove', zug); addEventListener('pointerup', aus); addEventListener('pointercancel', aus); addEventListener('touchmove', still, { passive: false });
+    if (!maus) uhr = setTimeout(() => { haelt = true; los(e); }, 380);
+  });
+}
+function fuehreSeite({ e, zeile, kasten, roller, drin, oeffne, ab }) {
+  const app = document.querySelector('.app'), id = zeile.dataset.seite, von = zeile.dataset.unter, strich = el('div.ablage.baum'), bild = el('div.getragen', { 'aria-hidden': 'true' }, zeile.querySelector('i').cloneNode(true), el('span', {}, zeile.querySelector('i + *').textContent)); let x = e.clientX, y = e.clientY, ziel = null, lauf = 0, uhr = 0, ueber = null;
+  const reihen = () => [...kasten.querySelectorAll('[data-seite]')], t = (q) => +q.dataset.tiefe, name = (q) => `${q.dataset.unter}>${q.dataset.seite}`, marke = (q) => q.querySelector('i').getBoundingClientRect().left;
+  app.append(strich, bild); app.classList.add('amZiehen'); bild.animate([{ opacity: 0, scale: RUHE.matches ? 1 : .8 }, {}], { duration: 160, easing: 'cubic-bezier(.3,.7,.2,1)' });
+  /** Das Schildchen schwebt über dem Finger oder neben dem Mauszeiger, damit die Stelle darunter zu sehen bleibt. */
+  const trage = (a) => { const b = bild.offsetWidth, h = bild.offsetHeight, finger = GROB.matches; bild.style.translate = `${Math.max(8, Math.min(a.width - b - 8, x - a.left + (finger ? -b / 2 : 14)))}px ${Math.max(8, y - a.top + (finger ? -h - 26 : 10))}px`; };
+  function lege() {
+    const alle = reihen(), i = alle.findIndex((q) => q.dataset.seite === id && q.dataset.unter === von); let j = i + 1; while (i >= 0 && j < alle.length && t(alle[j]) > t(alle[i])) j++; const eigen = new Set(i < 0 ? [] : alle.slice(i, j)), l = alle.filter((q) => !eigen.has(q));
+    alle.forEach((q) => { q.classList.toggle('gehoben', eigen.has(q)); q.classList.remove('hinein'); }); ziel = null; strich.hidden = true;
+    /* Über dem eigenen Platz gilt nichts, dort bleibt sie liegen. */
+    const a = app.getBoundingClientRect(); trage(a); const q = !l.length || [...eigen].some((x) => { const r = x.getBoundingClientRect(); return y >= r.top && y <= r.bottom; }) ? null : l.reduce((b, z) => { const r = z.getBoundingClientRect(), w = Math.max(r.top - y, y - r.bottom, 0); return !b || w < b.w ? { z, r, w } : b; }, null);
+    const warte = (x) => { if (ueber === x) return; ueber = x; clearTimeout(uhr); if (x) uhr = setTimeout(() => { oeffne(x); lege(); }, 700); };
+    if (!q) return warte(null);
+    const { z, r } = q, wo = (y - r.top) / r.height, n = l.indexOf(z), letzte = n === l.length - 1, offen = z.dataset.auf === '1' && l[n + 1] && t(l[n + 1]) > t(z); let links = marke(z), oben = r.top;
+    if (wo >= .28 && wo <= .72) { if (drin(id, z.dataset.seite)) return warte(null); ziel = { unter: z.dataset.seite }; z.classList.add('hinein'); return warte(z.dataset.auf === '0' ? z.dataset.seite : null); }
+    warte(null);
+    if (wo < .28) { let k = n - 1; while (k >= 0 && t(l[k]) > t(z)) k--; ziel = { unter: z.dataset.unter, nach: k >= 0 && t(l[k]) === t(z) ? l[k].dataset.seite : null }; }
+    else if (offen) { ziel = { unter: z.dataset.seite, nach: null }; links = marke(l[n + 1]); oben = r.bottom; }
+    else if (letzte && wo > 1.1) { const w = l.filter((k) => !t(k)).at(-1); ziel = { unter: '', nach: w.dataset.seite }; links = marke(w); oben = r.bottom; } // unter der ganzen Liste: ganz oben im Baum, als letzte
+    else { ziel = { unter: z.dataset.unter, nach: z.dataset.seite }; oben = r.bottom; }
+    if (ziel.unter && drin(id, ziel.unter)) { ziel = null; return; }
+    strich.hidden = false; strich.style.cssText = `left:${links - a.left}px;width:${r.right - links - 14}px;top:${oben - a.top - 1}px`;
+  }
+  const rolle = () => { const r = roller.getBoundingClientRect(), v = y < r.top + 50 ? Math.max(-60, y - r.top - 50) : y > r.bottom - 60 ? Math.min(60, y - r.bottom + 60) : 0, h = roller.scrollTop; if (v) { roller.scrollTop += v * .2; if (roller.scrollTop !== h) lege(); } lauf = requestAnimationFrame(rolle); };
+  const zug = (q) => { if (q.cancelable) q.preventDefault(); const p = q.touches?.[0] || q; x = p.clientX; y = p.clientY; lege(); };
+  const ende = (gilt, q) => {
+    if (q?.cancelable) q.preventDefault(); cancelAnimationFrame(lauf); clearTimeout(uhr); for (const [n, f] of hoerer) removeEventListener(n, f, true);
+    schluckeKlick(350);
+    const vor = new Map(reihen().map((r) => [name(r), r.getBoundingClientRect().top])), z = gilt && ziel; strich.remove(); reihen().forEach((r) => r.classList.remove('hinein', 'gehoben')); app.classList.remove('amZiehen');
+    if (z) ab(id, { von: von || null, unter: z.unter || null, nach: z.nach }); if (RUHE.matches) { bild.remove(); return; }
+    /* Die anderen rücken nach, die gezogene Seite gleitet an ihren neuen Platz. Ist er nicht zu sehen, verblasst sie. */
+    const nun = reihen(), dort = nun.find((r) => r.dataset.seite === id && r.dataset.unter === (z ? z.unter : von)), weich = { duration: 220, easing: 'cubic-bezier(.3,.7,.2,1)' };
+    for (const r of nun) { const war = vor.get(name(r)), um = war - r.getBoundingClientRect().top; if (r !== dort && war !== undefined && Math.abs(um) > 1) r.animate([{ transform: `translateY(${um}px)` }, { transform: 'none' }], weich); }
+    const d = dort?.querySelector('i').getBoundingClientRect(), a = app.getBoundingClientRect(); if (d) dort.animate([{ opacity: 0 }, { opacity: 0, offset: .6 }, { opacity: 1 }], { duration: 260 });
+    bild.animate([{}, d ? { translate: `${d.left - a.left - 12}px ${d.top + d.height / 2 - a.top - bild.offsetHeight / 2}px`, opacity: 0 } : { opacity: 0, scale: .9 }], { duration: 230, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished.finally(() => bild.remove());
+  };
+  const hoerer = [['pointermove', zug], ['touchmove', zug], ['pointerup', (q) => { if (q.pointerType === 'mouse') ende(true, q); }], ['touchend', (q) => ende(true, q)], ['touchcancel', () => ende(false)], ['keydown', (q) => { if (q.key === 'Escape') { q.preventDefault(); q.stopPropagation(); ende(false); } }], ['blur', (q) => { if (q.target === window) ende(false); }]];
+  for (const [n, f] of hoerer) addEventListener(n, f, { capture: true, passive: false }); lege(); rolle();
 }
 export { abstand };

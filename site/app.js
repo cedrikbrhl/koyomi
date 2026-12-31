@@ -5,8 +5,8 @@ import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
 import { befehl, macheEditor } from './editor.js';
 import { hilfe } from './hilfe.js';
-import { BLEIBT, GROB, RUHIG, el, gleitend, gleiteHoehe, hinweis as zeigeHinweis, knopf, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
-import { SEITENZEICHEN, ahne, zeichen } from './zeichen.js';
+import { BLEIBT, GROB, RUHIG, el, gleitend, gleiteHoehe, hinweis as zeigeHinweis, knopf, macheSeitenzug, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
+import { SEITENZEICHEN, ahne, marke, zeichen } from './zeichen.js';
 import { macheKonto } from './konto.js';
 import { wacheFassung } from './fassung.js';
 
@@ -33,10 +33,16 @@ const klappe = (id, auf = !aufgeklappt.has(id)) => { if (auf) aufgeklappt.add(id
 const klappeWeg = (pfad) => pfad.forEach((p) => klappe(p, true));
 /** Die Seiten als Liste mit Tiefe, nur Aufgeklapptes. Eine Seite kann unter mehreren anderen stehen. */
 function zweige() {
-  const b = baum(), l = [], lauf = (id, tiefe, davor) => { const kinder = b.kinder(id).filter((k) => !davor.includes(k)), auf = kinder.length > 0 && aufgeklappt.has(id); l.push({ s: lager.seite(id), tiefe, kinder: kinder.length, auf }); if (auf && tiefe < 6) kinder.forEach((k) => lauf(k, tiefe + 1, [...davor, id])); };
+  const b = baum(), l = [], lauf = (id, tiefe, davor) => { const kinder = b.kinder(id).filter((k) => !davor.includes(k)), auf = kinder.length > 0 && aufgeklappt.has(id); l.push({ s: lager.seite(id), tiefe, unter: davor.at(-1) ?? '', kinder: kinder.length, auf }); if (auf && tiefe < 6) kinder.forEach((k) => lauf(k, tiefe + 1, [...davor, id])); };
   b.wurzeln.forEach((id) => lauf(id, 0, [])); return l;
 }
 const zweigKnopf = (x, danach) => el('button.auf', { tabindex: '-1', 'aria-expanded': String(x.auf), 'aria-label': `${x.auf ? 'Zuklappen' : 'Aufklappen'}: ${x.s.titel || 'Ohne Titel'}`, html: zeichen('rechts'), onclick: (e) => { e.stopPropagation(); klappe(x.s.id); danach(); } });
+/** Was der Seitenzug über eine Zeile wissen muss. */
+const ziehbar = (e, x) => { Object.assign(e.dataset, { seite: x.s.id, unter: x.unter, tiefe: x.tiefe, ...(x.kinder ? { auf: x.auf ? '1' : '0' } : {}) }); e.style.setProperty('--t', x.tiefe); return e; };
+const seitenzug = (kasten, roller, male) => macheSeitenzug(kasten, { roller, oeffne: (id) => { klappe(id, true); male(); },
+  drin: (id, wo) => { const b = baum(), da = new Set([id]); for (const x of da) b.kinder(x).forEach((k) => da.add(k)); return da.has(wo); },
+  ab: (id, wohin) => { const { von, unter } = wohin, n = (x) => `„${name(x)}“`; if (!taten.ordneSeite(id, wohin)) return; if (unter) klappe(unter, true); herkunft = null; zeichneRest(); male();
+    const noch = von && !unter ? baum().alleEltern(id) : []; if (von !== unter) hinweis(noch.length ? `Nicht mehr unter ${n(von)}, aber noch unter ${n(noch[0])}` : unter ? `Liegt jetzt unter ${n(unter)}` : 'Liegt jetzt ganz oben', { name: 'Rückgängig', danach: male }, 5000); } });
 const zurueckTat = { name: 'Rückgängig' };
 /** „Rückgängig“ in einem Hinweis gehört zu dem Schritt, von dem er spricht, auch wenn danach schon weitergeschrieben wurde. */
 function hinweis(text, tat = null, dauer) {
@@ -280,15 +286,11 @@ function zeichneNav() {
   if (KLEIN || !BREIT.matches) return;
   const k = (o, titel, zn, tut = () => zeige(o), zahl = 0) => el(`button${ort === o ? '.an' : ''}`, { onclick: tut, 'aria-current': ort === o ? 'page' : null, 'data-ort': o }, el('i', { html: zeichen(zn) }), el('span', {}, titel), zahl ? el('em', { 'aria-label': `${zahl} liegen geblieben` }, String(zahl)) : null);
   const wer = (b) => (b.matches('.auf') ? `auf:${b.previousSibling.dataset.ort}` : b.dataset.ort || b.textContent), hatte = nav.contains(document.activeElement) && document.activeElement !== nav ? wer(document.activeElement) : null;
-  nav.replaceChildren(k(jetzt, 'Heute', 'heute'), k('', 'Suchen', 'suche', () => oeffneBlatt()), k(SPAETER, 'Später', 'spaeter', undefined, aeltere()), el('div.seiten', {}, ...zweige().map((x) => { const b = k(x.s.id, x.s.titel || 'Ohne Titel', bild(x.s)); b.dataset.tiefe = x.tiefe; b.style.setProperty('--t', x.tiefe); return el('div.zweig', {}, b, x.kinder ? zweigKnopf(x, zeichneNav) : null); })), k('', 'Neue Seite', 'plus', neueSeite), el('div.unten', {}, k('', 'Einstellungen', 'regler', () => oeffneBlatt('einstellungen'))));
+  nav.replaceChildren(k(jetzt, 'Heute', 'heute'), k('', 'Suchen', 'suche', () => oeffneBlatt()), k(SPAETER, 'Später', 'spaeter', undefined, aeltere()), el('div.seiten', {}, ...zweige().map((x) => { const b = k(x.s.id, x.s.titel || 'Ohne Titel', bild(x.s)); ziehbar(b, x); return el('div.zweig', {}, b, x.kinder ? zweigKnopf(x, zeichneNav) : null); })), k('', 'Neue Seite', 'plus', neueSeite), el('div.unten', {}, k('', 'Einstellungen', 'regler', () => oeffneBlatt('einstellungen'))));
   if (hatte) [...nav.querySelectorAll('button')].find((b) => wer(b) === hatte)?.focus({ preventScroll: true });
   if (navOrt !== ort) { navOrt = ort; nav.querySelector('.an')?.scrollIntoView({ block: 'nearest' }); }
 }
-nav.addEventListener('pointerdown', (e) => { // Seiten lassen sich in der Leiste umsortieren
-  const b = e.target.closest('.seiten button[data-tiefe="0"]'); if (!b || e.button || e.pointerType !== 'mouse') return; const y = e.clientY;
-  const zug = (x) => { if (Math.abs(x.clientY - y) < 5) return; aus(); const halt = (c) => { c.stopPropagation(); c.preventDefault(); }; addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => removeEventListener('click', halt, true), 4000); ziehe({ e: x, element: b, liste: () => [...nav.querySelectorAll('.seiten button[data-tiefe="0"]')], roller: nav, ab: (n) => taten.seiteNach(b.dataset.ort, n?.dataset.ort ?? null) }); };
-  const aus = () => { removeEventListener('pointermove', zug); removeEventListener('pointerup', aus); }; addEventListener('pointermove', zug); addEventListener('pointerup', aus);
-});
+seitenzug(nav, () => nav, zeichneNav);
 function neueSeite() { schliesseBlatt(); const s = taten.neueSeite(''); zeige(s.id); fokusTitel(); }
 
 /* ---------- Eingabefeld ---------- */
@@ -335,24 +337,28 @@ function oeffneBlatt(sicht = 'suche') {
   if (blatt) { blatt.sicht = sicht; blatt.zeichne(); return; } schliesse('weg'); document.querySelector('.hinweis')?.remove();
   const feld = el('input', { type: 'text', placeholder: GROB.matches ? 'Suchen' : 'Suchen oder aufschreiben', 'aria-label': 'Suchen', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }), suchzeile = el('label.suchfeld', {}, el('i', { html: zeichen('suche') }), feld), koerper = el('div.koerper');
   const b = el('div.blatt', { tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Seiten und Suche' }, el('div.zug'), suchzeile, koerper), schleier = el('div.schleier', { onpointerdown: (e) => { daneben = e.target === schleier; if (daneben) e.preventDefault(); }, onclick: (e) => { if (daneben && e.target === schleier) schliesseBlatt(); } }, b); let daneben = false, an = 0, reihen = [];
-  const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: '-1', onpointermove: () => { if (!GROB.matches && an !== i) markiere(i); } }, el('i', { html: zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null); reihen.push(e); return e; };
+  const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: '-1', onpointermove: () => { if (!GROB.matches && an !== i && !app.classList.contains('amZiehen')) markiere(i); } }, el('i', { html: zn.marke ? marke(zn.marke) : zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null, klasse.includes('.geh') ? el('i.pfeil', { html: zeichen('rechts') }) : null); reihen.push(e); return e; };
+  /** Seiten tragen eine runde Marke, alles andere ein einfaches Zeichen. Eine Karte fasst zusammen, was zusammengehört. */
+  const mk = (s) => ({ marke: bild(s) }), karte = (...k) => el('div.karte', {}, ...k), tiefe = (e, x) => { e.style.setProperty('--t', x.tiefe); return e; };
   const markiere = (i) => { an = i; reihen.forEach((r, n) => r.classList.toggle('an', n === i && !GROB.matches)); if (!GROB.matches) reihen[i]?.scrollIntoView({ block: 'nearest' }); };
   const geh = (o, id) => () => { schliesseBlatt(); geheZeile(o, id); };
   const hebeHervor = (text, frage) => { const w = glatt(frage).split(/\s+/)[0], i = text.toLowerCase().indexOf(frage.trim().toLowerCase().split(/\s+/)[0]); if (i < 0 || !w) return text; const l = frage.trim().split(/\s+/)[0].length, von = Math.max(0, i - 40); return el('span', {}, von ? '…' : '', text.slice(von, i), el('mark', {}, text.slice(i, i + l)), text.slice(i + l)); };
   /** Zugeklappt oder weitergetippt: Das Blatt wird nie kleiner, sonst wanderte alles unter dem Finger weg. */
   const halte = (tut) => gleiteHoehe(b, () => { const h = b.offsetHeight; b.style.height = ''; tut(); if (b.offsetHeight < h) b.style.height = `${h}px`; });
+  const neuGemalt = () => { if (!blatt || blatt.sicht !== 'suche') return; const h = koerper.scrollTop; halte(zeichneSuche); koerper.scrollTop = h; }; seitenzug(koerper, () => koerper, neuGemalt);
   function zeichneSuche() {
     const q = feld.value; reihen = [];
     if (!q.trim()) {
-      koerper.replaceChildren(...[reihe('heute', 'Heute', '', geh(jetzt)), reihe('spaeter', 'Später', aeltere() || '', geh(SPAETER)), el('hr'), ...zweige().map((x) => { const e = reihe(bild(x.s), x.s.titel || 'Ohne Titel', '', geh(x.s.id)); e.style.setProperty('--t', x.tiefe); return x.kinder ? el('div.zweig', {}, e, zweigKnopf(x, () => { const h = koerper.scrollTop; halte(zeichneSuche); koerper.scrollTop = h; })) : e; }), reihe('plus', 'Neue Seite', '', neueSeite, '.leise'), el('hr'), reihe('regler', 'Einstellungen', '', () => { blatt.sicht = 'einstellungen'; blatt.zeichne(); }, '.leise')]);
+      koerper.replaceChildren(el('div.feste', {}, reihe({ marke: 'heute' }, 'Heute', '', geh(jetzt)), reihe({ marke: 'spaeter' }, 'Später', aeltere() || '', geh(SPAETER))), el('h3', {}, 'Seiten'),
+        karte(...zweige().map((x) => { const e = ziehbar(reihe(mk(x.s), x.s.titel || 'Ohne Titel', '', geh(x.s.id)), x); return x.kinder ? tiefe(el('div.zweig', {}, e, zweigKnopf(x, neuGemalt)), x) : e; }), reihe('plus', 'Neue Seite', '', neueSeite, '.neu')),
+        karte(reihe('regler', 'Einstellungen', '', () => { blatt.sicht = 'einstellungen'; blatt.zeichne(); }, '.geh')));
     } else {
       const r = suche(lager.zeilen(), lager.seiten(), q, jetzt), g = leseEingabe(q, jetzt), kinder = [];
       if (r.tag) kinder.push(reihe('kalender', `${TAGE[wochentag(r.tag)]}, ${datumText(r.tag)}${jahrVon(r.tag) === jahrVon(jetzt) ? '' : ` ${jahrVon(r.tag)}`}`, 'Öffnen', geh(r.tag)));
-      for (const s of r.seiten) kinder.push(reihe(bild(s), s.titel, ueberSeite(s.id) || 'Seite', geh(s.id)));
+      for (const s of r.seiten) kinder.push(reihe(mk(s), s.titel, ueberSeite(s.id) || 'Seite', geh(s.id)));
       for (const z of r.zeilen) kinder.push(reihe(z.art === 'aufgabe' ? (z.fertig ? 'aufgabe' : 'kreis') : 'menue', hebeHervor(z.text, q), istTag(z.ort) ? kurz(z.ort, jetzt) : name(z.ort), geh(z.ort, z.id)));
-      if (!kinder.length) kinder.push(el('p.nichts', {}, 'Dazu steht noch nichts.')); kinder.push(el('hr'));
-      kinder.push(reihe('plus', `„${g.text}“ aufschreiben`, g.tag ? naehe(g.tag, jetzt) : 'Heute', () => { const z = taten.lege({ text: g.text, ort: jetzt, tag: g.tag }); schliesseBlatt(); if (z) hinweis(`Eingetragen für ${tagWort(z.ort, jetzt)}`, { name: 'Ansehen', tut: () => zeige(z.ort) }, 4000); }, '.leise'), reihe('blatt', `Neue Seite „${q.trim()}“`, '', () => { const s = taten.neueSeite(q.trim()); schliesseBlatt(); zeige(s.id); }, '.leise'));
-      koerper.replaceChildren(...kinder);
+      const treffer = kinder.length ? karte(...kinder) : el('p.nichts', {}, 'Dazu steht noch nichts.');
+      koerper.replaceChildren(treffer, karte(reihe('plus', `„${g.text}“ aufschreiben`, g.tag ? naehe(g.tag, jetzt) : 'Heute', () => { const z = taten.lege({ text: g.text, ort: jetzt, tag: g.tag }); schliesseBlatt(); if (z) hinweis(`Eingetragen für ${tagWort(z.ort, jetzt)}`, { name: 'Ansehen', tut: () => zeige(z.ort) }, 4000); }, '.neu'), reihe('blatt', `Neue Seite „${q.trim()}“`, '', () => { const s = taten.neueSeite(q.trim()); schliesseBlatt(); zeige(s.id); }, '.neu')));
     }
     markiere(0);
   }
@@ -360,19 +366,19 @@ function oeffneBlatt(sicht = 'suche') {
   function zeichneEinstellungen() {
     reihen = [];
     const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { const n = lager.spieleEin(JSON.parse(await datei.files[0].text())); hinweis(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} zurückgeholt` : 'Alles war schon da'); } catch (e) { hinweis(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message, null, 6000); } } });
-    koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), konto.kasten(), reihe('blatt', 'Vorlagen', '', () => { blatt.sicht = 'vorlagen'; blatt.zeichne(); }), el('h3', {}, 'Sichern'),
-      reihe('blatt', 'Alles als Text', '', () => gib(`Koyomi ${jetzt}.md`, allesAlsText(lager.zeilen(), lager.seiten()), 'text/markdown')), reihe('schachtel', 'Sicherung speichern', '', () => gib(`Koyomi-Sicherung ${jetzt}.json`, JSON.stringify(lager.sicherung()), 'application/json')), reihe('zurueck', 'Sicherung zurückspielen', '', () => datei.click()), datei, el('hr'),
-      MAC ? null : reihe('neu', 'Koyomi aktualisieren', neuText, aktualisiere), reihe('korb', 'Papierkorb', '', () => { blatt.sicht = 'papierkorb'; blatt.zeichne(); }), reihe('hilfe', 'Hilfe', '', () => { blatt.sicht = 'hilfe'; blatt.zeichne(); })].filter(Boolean));
+    koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), konto.kasten(), karte(reihe('blatt', 'Vorlagen', '', () => { blatt.sicht = 'vorlagen'; blatt.zeichne(); }, '.geh')), el('h3', {}, 'Sichern'),
+      karte(reihe('text', 'Alles als Text', '', () => gib(`Koyomi ${jetzt}.md`, allesAlsText(lager.zeilen(), lager.seiten()), 'text/markdown')), reihe('schachtel', 'Sicherung speichern', '', () => gib(`Koyomi-Sicherung ${jetzt}.json`, JSON.stringify(lager.sicherung()), 'application/json')), reihe('zurueck', 'Sicherung zurückspielen', '', () => datei.click())), datei,
+      karte(MAC ? null : reihe('neu', 'Koyomi aktualisieren', neuText, aktualisiere), reihe('korb', 'Papierkorb', '', () => { blatt.sicht = 'papierkorb'; blatt.zeichne(); }, '.geh'), reihe('hilfe', 'Hilfe', '', () => { blatt.sicht = 'hilfe'; blatt.zeichne(); }, '.geh'))]);
   }
   function zeichneVorlagen() {
     reihen = []; const oeffne = (id) => () => { schliesseBlatt(); zeige(taten.oeffneVorlage(id)); };
-    const gruppe = (titel, fuer) => { const l = taten.vorlagen().filter((v) => v.fuer === fuer); return l.length ? [el('h3', {}, titel), ...l.map((v) => reihe(v.zeichen || ahne(v.titel), v.titel, v.eigen && taten.mitgebracht(v.id) ? 'Angepasst' : '', oeffne(v.id)))] : []; };
-    koerper.replaceChildren(zurueck('Vorlagen', 'einstellungen'), ...gruppe('Für neue Seiten', 'seite'), ...gruppe('Zum Einsetzen mit „/“', 'tag'), el('hr'), reihe('plus', 'Neue Vorlage', '', () => { const n = taten.neueVorlage(); schliesseBlatt(); zeige(n.id); fokusTitel(); }, '.leise'));
+    const gruppe = (titel, fuer) => { const l = taten.vorlagen().filter((v) => v.fuer === fuer); return l.length ? [el('h3', {}, titel), karte(...l.map((v) => reihe({ marke: v.zeichen || ahne(v.titel) }, v.titel, v.eigen && taten.mitgebracht(v.id) ? 'Angepasst' : '', oeffne(v.id))))] : []; };
+    koerper.replaceChildren(zurueck('Vorlagen', 'einstellungen'), ...gruppe('Für neue Seiten', 'seite'), ...gruppe('Zum Einsetzen mit „/“', 'tag'), karte(reihe('plus', 'Neue Vorlage', '', () => { const n = taten.neueVorlage(); schliesseBlatt(); zeige(n.id); fokusTitel(); }, '.neu')));
   }
   function zeichneKorb() {
     reihen = []; const k = lager.papierkorb(), aufSeite = new Set(k.seiten.map((s) => `${s.id}:${s.geloescht}`)), einzeln = k.zeilen.filter((z) => !aufSeite.has(`${z.ort}:${z.geloescht}`) && !(z.art === 'seite' && aufSeite.has(`${z.ziel}:${z.geloescht}`))).slice(0, 100);
-    const r = (zn, titel, tut) => el('div.reihe.korb', {}, el('i', { html: zeichen(zn) }), el('span.n', {}, titel), el('button.still', { onclick: () => { tut(); zeichneKorb(); } }, 'Zurückholen'));
-    koerper.replaceChildren(zurueck('Papierkorb', 'einstellungen'), ...(k.seiten.length + einzeln.length ? [] : [el('p.nichts', {}, 'Leer')]), ...k.seiten.map((s) => r(bild(s), s.titel || 'Ohne Titel', () => taten.holeSeite(s.id))), ...einzeln.map((z) => r(z.art === 'aufgabe' ? 'heute' : z.art === 'seite' ? 'offen' : 'menue', z.art === 'seite' ? `Link zu „${z.text}“` : z.text, () => taten.holeZeile(z.id))));
+    const r = (zn, titel, tut) => el('div.reihe.korb', {}, el('i', { html: zn.marke ? marke(zn.marke) : zeichen(zn) }), el('span.n', {}, titel), el('button.still', { onclick: () => { tut(); zeichneKorb(); } }, 'Zurückholen'));
+    koerper.replaceChildren(zurueck('Papierkorb', 'einstellungen'), k.seiten.length + einzeln.length ? karte(...k.seiten.map((s) => r(mk(s), s.titel || 'Ohne Titel', () => taten.holeSeite(s.id))), ...einzeln.map((z) => r(z.art === 'aufgabe' ? 'heute' : z.art === 'seite' ? 'offen' : 'menue', z.art === 'seite' ? `Link zu „${z.text}“` : z.text, () => taten.holeZeile(z.id)))) : el('p.nichts', {}, 'Leer'));
   }
   /** Zugeklappte Abschnitte, immer nur einer offen. Die Tasten stehen dort, wo es eine Tastatur gibt. */
   function zeichneHilfe() {
@@ -382,7 +388,7 @@ function oeffneBlatt(sicht = 'suche') {
       for (const x of koerper.querySelectorAll('.thema[open]')) x.open = false; d.open = an; koerper.scrollTop += d.getBoundingClientRect().top - y; if (!an) return;
       const k = koerper.getBoundingClientRect(), r = d.getBoundingClientRect(); if (r.bottom > k.bottom) koerper.scrollTop += Math.min(r.bottom - k.bottom + 14, r.top - k.top - 46); });
       const um = y - d.getBoundingClientRect().top; if (Math.abs(um) > 1 && !RUHIG.matches) for (const x of koerper.children) x.animate([{ transform: `translateY(${um}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); }, teil = (name, zn, ...inhalt) => el('details.thema', { name: 'hilfe' }, el('summary', { onclick: auf }, el('i', { html: zeichen(zn) }), el('span', {}, name), el('i.pfeil', { html: zeichen('runter') })), ...inhalt);
-    koerper.replaceChildren(zurueck('Hilfe', 'einstellungen'), ...hilfe({ finger: GROB.matches, mac: !!MAC, fon: !KLEIN && !BREIT.matches }).map((t) => teil(t.name, t.bild, el('dl', {}, ...t.punkte.flatMap(([f, a]) => [el('dt', {}, f), el('dd', {}, a)])))), GROB.matches ? '' : teil('Tasten', 'schraeg', el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)]))));
+    koerper.replaceChildren(zurueck('Hilfe', 'einstellungen'), karte(...hilfe({ finger: GROB.matches, mac: !!MAC, fon: !KLEIN && !BREIT.matches }).map((t) => teil(t.name, t.bild, el('dl', {}, ...t.punkte.flatMap(([f, a]) => [el('dt', {}, f), el('dd', {}, a)])))), GROB.matches ? '' : teil('Tasten', 'schraeg', el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)])))));
   }
   blatt = { sicht, schleier, davor: document.activeElement, zeichne() { if (this.war) gleiteHoehe(b, () => this.male()); else this.male(); }, male() { b.style.height = ''; suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
   feld.addEventListener('input', () => { gleiteHoehe(b, () => { zeichneSuche(); b.style.height = '100%'; }); koerper.scrollTop = 0; }); /* beim ersten Buchstaben wächst es einmal ganz auf, danach steht es still, egal wie viele Treffer kommen */
@@ -390,7 +396,7 @@ function oeffneBlatt(sicht = 'suche') {
   const zug = b.firstChild; let y0 = null, um = 0, seit = 0;
   const lasse = (gilt) => { if (y0 == null) return; y0 = null; b.style.transition = ''; if (gilt && (um > 90 || (um > 36 && Date.now() - seit < 240))) { b.style.transform = 'translateY(100%)'; schliesseBlatt(); } else b.style.transform = ''; };
   b.addEventListener('touchstart', (e) => { lasse(false); if (e.touches.length > 1) return; um = 0; seit = Date.now(); y0 = zug.contains(e.target) || (koerper.scrollTop <= 0 && !e.target.closest('input')) ? e.touches[0].clientY : null; }, { passive: true });
-  b.addEventListener('touchmove', (e) => { if (y0 == null) return; um = e.touches[0].clientY - y0; if (um < 0 && koerper.scrollHeight > koerper.clientHeight) { lasse(false); return; } if (um > 0) { e.preventDefault(); b.style.transform = `translateY(${um}px)`; b.style.transition = 'none'; } }, { passive: false });
+  b.addEventListener('touchmove', (e) => { if (y0 == null) return; if (app.classList.contains('amZiehen')) { lasse(false); return; } um = e.touches[0].clientY - y0; if (um < 0 && koerper.scrollHeight > koerper.clientHeight) { lasse(false); return; } if (um > 0) { e.preventDefault(); b.style.transform = `translateY(${um}px)`; b.style.transition = 'none'; } }, { passive: false });
   b.addEventListener('touchend', () => lasse(true)); b.addEventListener('touchcancel', () => lasse(false));
   app.append(schleier); hinten(true); blatt.zeichne(); if (sicht === 'suche' && !GROB.matches) feld.focus({ preventScroll: true });
 }

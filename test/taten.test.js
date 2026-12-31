@@ -144,3 +144,35 @@ test('Einfügen in die leere Zeile ist ein Schritt, auch auf einem langsamen Ger
   let ms = 0; const l = await oeffneLager({ uhr: () => ms, platte: { async lies() { return []; }, async lege() {} } }), t = macheTaten(l, { jetzt: () => T });
   l.tue((x) => x.neueZeile({ id: 'neu', ort: T, art: 'aufgabe', rang: 1 }), { buendel: 't:neu' }); ms = 9000; t.fuegeEin('neu', 0, 0, 'a\nb', { dazu: true }); assert.equal(l.von(T).length, 2); l.zurueck(); assert.equal(l.von(T).length, 0);
 });
+/** Zwei Bereiche A (a1, a2, a3) und B (b1, mit Überschrift und Notiz), dazu C ohne Unterseiten. */
+async function baumAuf() {
+  const { l, t } = await auf(), s = {}; for (const n of ['A', 'B', 'C', 'a1', 'a2', 'a3', 'b1']) s[n] = t.neueSeite(n).id;
+  const zeile = (ort, text, art, einzug = 0, ziel) => l.tue((x) => x.neueZeile({ ort: s[ort], text, art, einzug, rang: x.platz(s[ort]), ...(ziel ? { ziel: s[ziel] } : {}) }));
+  zeile('A', 'a1', 'seite', 0, 'a1'); zeile('A', 'zu a1', 'text', 1); zeile('A', 'a2', 'seite', 0, 'a2'); zeile('A', 'a3', 'seite', 0, 'a3'); zeile('B', 'Kopf', 'unter'); zeile('B', 'b1', 'seite', 0, 'b1'); zeile('B', 'Notiz', 'text');
+  const b = () => seitenbaum(l.zeilen(), l.seiten()), n = (ids) => ids.map((i) => l.seite(i).titel).join(' ');
+  return { l, t, s, baum: () => `${n(b().wurzeln)} | A: ${n(b().kinder(s.A))} | B: ${n(b().kinder(s.B))}`, text: (o) => l.von(s[o]).map((z) => '>'.repeat(z.einzug) + z.text).join(', ') };
+}
+test('Seitenliste: unter derselben Seite umsortieren, Eingerücktes geht mit', async () => {
+  const { t, s, baum, text, l } = await baumAuf(); assert.equal(baum(), 'A B C | A: a1 a2 a3 | B: b1');
+  t.ordneSeite(s.a1, { von: s.A, unter: s.A, nach: s.a3 }); assert.equal(text('A'), 'a2, a3, a1, >zu a1'); l.zurueck(); assert.equal(text('A'), 'a1, >zu a1, a2, a3');
+  t.ordneSeite(s.a3, { von: s.A, unter: s.A, nach: null }); assert.equal(text('A'), 'a3, a1, >zu a1, a2');
+  t.ordneSeite(s.a2, { von: s.A, unter: s.A, nach: s.a3 }); assert.equal(text('A'), 'a3, a2, a1, >zu a1');
+});
+test('Seitenliste: in eine andere Seite, an die gewählte Stelle, ein Schritt', async () => {
+  const { t, s, baum, text, l } = await baumAuf();
+  t.ordneSeite(s.a1, { von: s.A, unter: s.B, nach: null }); assert.equal(text('B'), 'Kopf, a1, >zu a1, b1, Notiz'); assert.equal(text('A'), 'a2, a3'); l.zurueck(); assert.equal(baum(), 'A B C | A: a1 a2 a3 | B: b1');
+  t.ordneSeite(s.a2, { von: s.A, unter: s.B, nach: s.b1 }); assert.equal(text('B'), 'Kopf, b1, a2, Notiz');
+  t.ordneSeite(s.C, { unter: s.B }); assert.equal(baum(), 'A B | A: a1 a3 | B: b1 a2 C');
+  t.ordneSeite(s.a3, { von: s.A, unter: s.a1 }); assert.equal(baum(), 'A B | A: a1 | B: b1 a2 C'); assert.equal(text('a1'), 'a3');
+});
+test('Seitenliste: ganz nach oben, zwischen die anderen', async () => {
+  const { t, s, baum, l } = await baumAuf(), raenge = [l.seite(s.a2).rang, l.seite(s.B).rang];
+  t.ordneSeite(s.a2, { von: s.A, nach: s.A }); assert.equal(baum(), 'A a2 B C | A: a1 a3 | B: b1'); l.zurueck(); assert.equal(baum(), 'A B C | A: a1 a2 a3 | B: b1');
+  assert.deepEqual([l.seite(s.a2).rang, l.seite(s.B).rang], raenge); // ein Schritt, nicht zwei
+  t.ordneSeite(s.C, { nach: null }); assert.equal(baum(), 'C A B | A: a1 a2 a3 | B: b1');
+});
+test('Seitenliste: steht sie dort schon, bleibt es bei einer; nie in sich selbst', async () => {
+  const { t, s, baum } = await baumAuf(); t.ordneEin(s.a1, s.B);
+  t.ordneSeite(s.a1, { von: s.A, unter: s.B, nach: null }); assert.equal(baum(), 'A B C | A: a2 a3 | B: a1 b1');
+  assert.equal(t.ordneSeite(s.B, { unter: s.B }), false); assert.equal(t.ordneSeite(s.B, { unter: s.b1 }), false); assert.equal(baum(), 'A B C | A: a2 a3 | B: a1 b1');
+});

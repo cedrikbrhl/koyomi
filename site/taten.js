@@ -1,6 +1,6 @@
 // Koyomi, Taten: alles, was man mit Zeilen und Seiten tun kann. Kennt den Speicher, aber keinen Bildschirm.
 import { MITGEBRACHT, zeilenAus } from './vorlagen.js';
-import { SPAETER, faellig, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, ordnung, zeilenVon, ziele, lebt } from './kern.js';
+import { SPAETER, faellig, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
 
 export function macheTaten(lager, { jetzt = heute } = {}) {
   const anhang = (id) => { const z = lager.zeile(id); return z ? mitAnhang(lager.von(z.ort), id) : []; };
@@ -21,6 +21,7 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
   /** Der längste Text einer Zeile, seit man in ihr schreibt. Wird sie leergemacht, kommt er in den Papierkorb. */
   const spitze = new Map();
   const hinten = () => Math.max(0, ...lager.seiten().filter(lebt).map((s) => s.rang)) + 1024;
+  const reiheSeite = (t, id, nachId) => { const l = lager.seiten().filter((s) => lebt(s) && s.id !== id).sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1)); l.splice(l.findIndex((s) => s.id === nachId) + 1, 0, lager.seite(id)); l.forEach((s, n) => t.seite(s.id, { rang: (n + 1) * 1024 })); };
   /** Eine Seite nach ihrem Titel. Gibt es sie noch nicht, entsteht sie. */
   const seiteNamens = (t, titel) => lager.seiten().find((s) => lebt(s) && !s.vorlage && glatt(s.titel) === glatt(titel)) || t.neueSeite({ titel, rang: hinten() });
   /** Nach einer Überschrift geht es so weiter wie im Abschnitt davor. */
@@ -271,9 +272,22 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     },
     /** Eine Packliste für die nächste Reise: alle Haken wieder weg. */
     ohneHaken(ort) { lager.tue((t) => { for (const z of lager.von(ort)) if (z.art === 'aufgabe' && z.fertig) t.zeile(z.id, { fertig: null }); }); },
-    seiteNach(id, nachId) {
-      const l = lager.seiten().filter((s) => lebt(s) && s.id !== id).sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1)), i = l.findIndex((s) => s.id === nachId);
-      lager.tue((t) => { l.splice(i + 1, 0, lager.seite(id)); l.forEach((s, n) => t.seite(s.id, { rang: (n + 1) * 1024 })); });
+    seiteNach(id, nachId) { lager.tue((t) => reiheSeite(t, id, nachId)); },
+    /** In der Seitenliste gezogen: aus `von` nach `unter` (null: ganz oben) und dort hinter die Seite `nach` (null: als erste, weggelassen: als letzte). */
+    ordneSeite(id, { von = null, unter = null, nach }) {
+      const baum = seitenbaum(lager.zeilen(), lager.seiten()), drunter = new Set([id]); for (const x of drunter) baum.kinder(x).forEach((k) => drunter.add(k)); if (drunter.has(unter)) return false;
+      const zeile = (ort, ziel) => (ort ? lager.von(ort).find((z) => z.art === 'seite' && z.ziel === ziel) : null), alt = zeile(von, id), da = zeile(unter, id), block = anhang((da || alt)?.id), ohne = block.map((z) => z.id);
+      if (!unter) { lager.tue((t) => { if (alt) t.loesche(alt.id); reiheSeite(t, id, nach === undefined ? baum.wurzeln.filter((x) => x !== id).at(-1) ?? null : nach); }); return true; }
+      /* Auf der Seite können zwischen den Unterseiten Überschriften und Text stehen. Die erste kommt vor die bisher erste, jede andere hinter ihre Vorgängerin und deren Eingerücktes. */
+      const l = lager.von(unter).filter((z) => !ohne.includes(z.id)), i = nach === undefined ? -1 : l.findIndex((z) => z.art === 'seite' && (nach === null || z.ziel === nach)); let j = i;
+      if (i >= 0 && nach !== null) while (l[j + 1] && l[j + 1].art !== 'seite' && l[j + 1].einzug > l[i].einzug) j++;
+      const hinter = i < 0 ? undefined : nach === null ? l[i - 1]?.id ?? null : l[j].id, ein = i < 0 ? 0 : l[i].einzug, basis = block[0]?.einzug || 0;
+      lager.tue((t) => {
+        if (alt && da && alt !== da) t.loesche(alt.id);
+        if (!block.length) { t.neueZeile({ ort: unter, art: 'seite', ziel: id, text: lager.seite(id).titel, einzug: ein, rang: t.platz(unter, hinter) }); return; }
+        let davor = hinter; block.forEach((z, n) => { t.zeile(z.id, { ort: unter, rang: t.platz(unter, davor, ohne.slice(n)), einzug: Math.min(2, Math.max(0, z.einzug - basis + ein)) }); davor = z.id; });
+      });
+      return true;
     },
   };
 }

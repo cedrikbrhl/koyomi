@@ -1,5 +1,5 @@
 // Koyomi, Editor: jede Zeile ein eigenes Textfeld. Zeichnet nur, was sich geändert hat, damit Cursor und Tastatur stehen bleiben.
-import { ahne, zeichen } from './zeichen.js';
+import { ahne, marke, zeichen } from './zeichen.js';
 import { ordnung, TAGE, datumText, leseEingabe, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt, tagWort } from './kern.js';
 import { GROB, el, gleitend, ohneFokus, schliesse, schwebendes, umschalt, unterkante, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
 
@@ -25,7 +25,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   const titelVon = (d) => (d.art === 'seite' ? lager.seite(d.ziel)?.titel || (lebt(lager.seite(d.ziel)) ? 'Ohne Titel' : d.text) : d.text), fest = (d) => d?.art === 'seite' || d?.art === 'strich';
   function fuelle(o, d, fremd) {
     const text = titelVon(d), zu = ziele(d).map((x) => lager.seite(x)).filter(lebt), zur = d.art === 'seite' ? zu[0] : null, ks = d.art === 'seite' ? zur?.zeichen || ahne(text) : '';
-    if (o.ks !== ks) { o.ks = ks; o.k.innerHTML = ks ? zeichen(ks) : HAKEN; o.k.setAttribute('role', ks ? 'link' : 'checkbox'); }
+    if (o.ks !== ks) { o.ks = ks; o.k.innerHTML = ks ? marke(ks) : HAKEN; o.k.setAttribute('role', ks ? 'link' : 'checkbox'); }
     const ph = !!leerzeile(d.id), fertig = d.art === 'aufgabe' && istFertig(d, tag());
     const klasse = `z ${d.art}${d.einzug ? ` e${d.einzug}` : ''}${fertig ? ' fertig' : ''}${ph ? ' phantom' : ''}${fremd ? ' fremd' : ''}${ph && !oberes && !eigene.length && !oben.length ? ' erste' : ''}${ph && oberes ? ' stelle' : ''}`;
     const extra = ['neu', 'zieht', 'aktiv', 'gemeint'].filter((x) => o.e.classList.contains(x)).join(' '); if (o.klasse !== klasse) { o.e.className = `${klasse} ${extra}`.trim(); o.klasse = klasse; }
