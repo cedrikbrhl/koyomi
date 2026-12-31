@@ -301,6 +301,43 @@ export function alsText(zeilen, tag, titelVon = () => null) {
     return `${e}${z.text}`;
   }).join('\n');
 }
+/** Eine Zeile, wie sie in „Alles auswählen“ steht: dieselben Kürzel wie beim Tippen, eingerückt mit Tabulator. */
+export function alsBlattzeile(z, tag, titelVon = () => null) {
+  const e = '\t'.repeat(z.einzug || 0);
+  return z.art === 'titel' ? `# ${z.text}` : z.art === 'unter' ? `## ${z.text}` : z.art === 'seite' ? `${e}[[${titelVon(z.ziel) || z.text || 'Ohne Titel'}]]` : z.art === 'strich' ? '---' : `${e}${z.art === 'aufgabe' ? `- [${istFertig(z, tag) ? 'x' : ' '}] ` : z.art === 'liste' ? '- ' : ''}${z.text}`;
+}
+export function leseBlattzeile(zeile) {
+  const m = zeile.match(/^\s*(#{1,6})(?:\s+(.*?))?\s*$/); if (m) return { art: m[1].length > 1 ? 'unter' : 'titel', text: m[2] || '', einzug: 0, fertig: false };
+  return leseText(zeile)[0] || { art: 'text', text: '', einzug: 0, fertig: false };
+}
+const kern = (s) => s.replace(/^\s*(?:#{1,6}\s+|(?:[-*+•]\s*)?\[[ xX]?\]\s*|[-*+•]\s+)?/, '').trim();
+function gleichheit(a, b) {
+  a = kern(a); b = kern(b); if (a === b) return 1; const n = Math.min(a.length, b.length); let v = 0, h = 0;
+  while (v < n && a[v] === b[v]) v++; while (h < n - v && a[a.length - 1 - h] === b[b.length - 1 - h]) h++; return Math.max((v + h) / Math.max(a.length, b.length), n > 2 && v + h === n ? .5 : 0); // nur etwas dazugeschrieben oder weggenommen: gehört zusammen
+}
+/** Welche alte Zeile steckt in welcher neuen? Zu jeder neuen die Stelle der alten oder -1. Erst das Unveränderte, dann das Umgestellte, zuletzt das Geänderte dazwischen. So behält eine Zeile, was man im Text nicht sieht: Tag, Verknüpfung, Herkunft. */
+export function zuordnung(alt, neu) {
+  const zu = neu.map(() => -1), frei = new Set(alt.keys()), nimm = (j, i) => { zu[j] = i; frei.delete(i); };
+  let v = 0, a = alt.length, n = neu.length; while (v < a && v < n && alt[v] === neu[v]) { nimm(v, v); v++; } while (a > v && n > v && alt[a - 1] === neu[n - 1]) nimm(--n, --a);
+  const h = a - v, b = n - v;
+  if (h * b && h * b < 4e6) {
+    const m = new Uint32Array((h + 1) * (b + 1)), w = b + 1; for (let i = h - 1; i >= 0; i--) for (let j = b - 1; j >= 0; j--) m[i * w + j] = alt[v + i] === neu[v + j] ? m[(i + 1) * w + j + 1] + 1 : Math.max(m[(i + 1) * w + j], m[i * w + j + 1]);
+    for (let i = 0, j = 0; i < h && j < b;) if (alt[v + i] === neu[v + j]) nimm(v + j++, v + i++); else if (m[(i + 1) * w + j] >= m[i * w + j + 1]) i++; else j++;
+  }
+  neu.forEach((t, j) => { if (zu[j] < 0 && t.trim()) { const i = [...frei].find((x) => alt[x] === t); if (i !== undefined) nimm(j, i); } });
+  for (let j = 0; j < neu.length;) {
+    if (zu[j] >= 0) { j++; continue; } let e = j; while (e < neu.length && zu[e] < 0) e++;
+    const ab = zu[j - 1] ?? -1, bis = zu[e] ?? alt.length, l = [...frei].filter((i) => i > ab && i < bis);
+    if (l.length * (e - j) < 2e5) { // das Ähnlichste zuerst, gleich in welcher Reihenfolge
+      const paare = []; for (let k = j; k < e; k++) l.forEach((i, m) => { const g = gleichheit(alt[i], neu[k]); if (g > .4) paare.push([g, Math.abs(m - (k - j)), i, k]); });
+      paare.sort((x, y) => y[0] - x[0] || x[1] - y[1]); for (const [, , i, k] of paare) if (zu[k] < 0 && frei.has(i)) nimm(k, i);
+    }
+    const rest = l.filter((i) => frei.has(i)), offen = []; for (let k = j; k < e; k++) if (zu[k] < 0) offen.push(k);
+    if (rest.length === offen.length) rest.forEach((i, k) => nimm(offen[k], i));
+    j = e;
+  }
+  return zu;
+}
 /** Alles als ein lesbares Textdokument: erst die Seiten, dann die Tage, neueste zuerst. */
 export function allesAlsText(zeilen, seiten) {
   const teile = [], namen = new Map(seiten.map((s) => [s.id, s.titel]));

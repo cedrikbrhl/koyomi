@@ -1,6 +1,6 @@
 // Koyomi, Taten: alles, was man mit Zeilen und Seiten tun kann. Kennt den Speicher, aber keinen Bildschirm.
 import { MITGEBRACHT, zeilenAus } from './vorlagen.js';
-import { SPAETER, faellig, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
+import { SPAETER, faellig, leseBlattzeile, zuordnung, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
 
 export function macheTaten(lager, { jetzt = heute } = {}) {
   const anhang = (id) => { const z = lager.zeile(id); return z ? mitAnhang(lager.von(z.ort), id) : []; };
@@ -171,6 +171,37 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
         const pos = letzter.text.length; if (b) t.zeile(letzter.id, { text: letzter.text + b });
         return { id: letzter.id, pos };
       }, { fokus: fokus(id, von), buendel: z.text ? null : `t:${id}`, dazu });
+    },
+    /** Die ganze Seite kam als ein Text zurück. `basis`: Zeilen mit Kennung, wie sie dem Text zugrunde lagen. Es ändert sich nur, was darin anders ist. Was inzwischen ein anderes Gerät schrieb, bleibt. */
+    schreibBlatt(ort, basis, text, { zwischen = false, sitzung = '' } = {}) {
+      const zeilen = text.replace(/\r\n?/g, '\n').split('\n'); while (zeilen.length && !zeilen.at(-1).trim()) zeilen.pop();
+      const alt = basis.filter((b) => !b.weg), tot = basis.filter((b) => b.weg), zu = zuordnung(alt.map((b) => b.roh), zeilen), da = (id) => { const z = id && lager.zeile(id); return lebt(z) && z.ort === ort ? z : null; }, neu = [];
+      /* Die längste Folge, die schon richtig herum steht, bleibt liegen. Nur der Rest wandert. */
+      const kette = [], vor = new Map(); zu.forEach((i, j) => { if (i < 0) return; let k = 0; while (k < kette.length && zu[kette[k]] < i) k++; vor.set(j, kette[k - 1]); kette[k] = j; }); const fest = new Set(); for (let j = kette.at(-1); j !== undefined; j = vor.get(j)) fest.add(j);
+      const fort = alt.filter((b, i) => !zu.includes(i)); let anders = fort.length;
+      lager.tue((t) => {
+        for (const b of fort) if (da(b.id)) { t.loesche(b.id); tot.push({ ...b, weg: true }); } let davor = null, tiefe = -1;
+        zeilen.forEach((roh, j) => {
+          let b = alt[zu[j]], z = da(b?.id), liegt = fest.has(j);
+          if (!b && roh.trim()) { const k = tot.findIndex((q) => q.roh === roh); if (k >= 0) { b = tot.splice(k, 1)[0]; t.zeile(b.id, { geloescht: undefined }); z = da(b.id); } } // ausgeschnitten und woanders wieder eingesetzt: dieselbe Zeile
+          const x = leseBlattzeile(roh), gleich = !!z && b.roh === roh, w = gleich ? null : z ? leseBlattzeile(b.roh) : {};
+          if (zwischen && w && (x.art === 'seite' || w.art === 'seite')) { if (z) { neu.push(b); davor = z.id; } return; } // halb getippte Seitennamen warten bis zum Schluss
+          if (w && !x.text && (x.art === 'aufgabe' || x.art === 'liste')) { if (z) { t.loesche(z.id); tot.push({ ...b, weg: true }); anders++; } neu.push({ id: null, roh }); return; }
+          const einzug = Math.max(0, Math.min(x.einzug, tiefe + 1)), f = {}; let id = z?.id;
+          if (w) {
+            anders++; if (x.art !== w.art) f.art = x.art; if (x.text !== w.text) f.text = x.text; if (x.einzug !== w.einzug) f.einzug = einzug;
+            if (x.fertig !== w.fertig) f.fertig = x.fertig ? (istTag(ort) ? ort : jetzt()) : null;
+            if (x.art === 'seite' && (f.art || f.text)) { // ein neuer Name in den Klammern: Gibt es die Seite, führt die Zeile dorthin, sonst heißt die alte jetzt so
+              const s = lager.seiten().find((q) => lebt(q) && !q.vorlage && glatt(q.titel) === glatt(x.text)), war = z?.art === 'seite' && lager.seite(z.ziel);
+              if (!s && lebt(war)) t.seite(war.id, { titel: x.text }); else { f.ziel = (s || seiteNamens(t, x.text)).id; f.auch = undefined; }
+            } else if (z && (z.art === 'seite' ? f.art : !x.text)) { f.ziel = undefined; f.auch = undefined; }
+          }
+          if (z) { if (!liegt) { f.rang = t.platz(ort, davor, [id]); anders++; } if (Object.keys(f).length) t.zeile(id, f); }
+          else id = t.neueZeile({ ort, ...f, einzug, fertig: f.fertig ?? null, rang: t.platz(ort, davor) }).id;
+          davor = id; tiefe = ['titel', 'unter', 'strich'].includes(x.art) ? -1 : gleich ? z.einzug || 0 : einzug; neu.push({ id, roh });
+        });
+      }, { buendel: `blatt:${ort}:${sitzung}`, dazu: true });
+      return { basis: [...neu, ...tot], anders };
     },
     /** Aus dem Eingabefeld. An einem Tag stellt sich eine Aufgabe zu den Aufgaben, sonst kommt sie ans Ende. */
     lege({ text, ort, tag, zu = [], art = 'aufgabe' }) {

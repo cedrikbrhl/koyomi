@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { oeffneLager } from '../site/lager.js';
 import { macheTaten } from '../site/taten.js';
-import { tagesblatt, offenVonVorher, liegenGeblieben, seitenbaum, SPAETER } from '../site/kern.js';
+import { alsBlattzeile, tagesblatt, offenVonVorher, liegenGeblieben, seitenbaum, SPAETER } from '../site/kern.js';
 const T = '2026-12-30';
 async function auf(zeilen = [], ort = T) {
   const l = await oeffneLager({ platte: { async lies() { return []; }, async lege() {} } }), t = macheTaten(l, { jetzt: () => T }), ids = {};
@@ -175,4 +175,43 @@ test('Seitenliste: steht sie dort schon, bleibt es bei einer; nie in sich selbst
   const { t, s, baum } = await baumAuf(); t.ordneEin(s.a1, s.B);
   t.ordneSeite(s.a1, { von: s.A, unter: s.B, nach: null }); assert.equal(baum(), 'A B C | A: a2 a3 | B: a1 b1');
   assert.equal(t.ordneSeite(s.B, { unter: s.B }), false); assert.equal(t.ordneSeite(s.B, { unter: s.b1 }), false); assert.equal(baum(), 'A B C | A: a2 a3 | B: a1 b1');
+});
+const blatt = (l, o = T) => l.von(o).map((z) => ({ id: z.id, roh: alsBlattzeile(z, o, (id) => l.seite(id)?.titel) }));
+test('Ganze Seite als Text: unverändert heißt unverändert', async () => {
+  const { l, t } = await auf([['Orte', 'titel'], ['Zelt', 'aufgabe', 0, { fertig: T }], ['Heringe', 'aufgabe', 1], ['ganz tief', 'liste', 2], ['', 'text'], ['# kein Titel', 'text'], ['', 'strich'], ['Klein', 'unter'], ['zwei', 'text', 2]]);
+  const vor = JSON.stringify(l.zeilen()), b = blatt(l), r = t.schreibBlatt(T, b, b.map((x) => x.roh).join('\n'));
+  assert.equal(r.anders, 0); assert.equal(JSON.stringify(l.zeilen()), vor); assert.deepEqual(r.basis, b); assert.equal(b[3].roh, '\t\t- ganz tief');
+});
+test('Ganze Seite als Text: ändern, umstellen, löschen, dazuschreiben', async () => {
+  const S = 's1', { l, t, ids, bild } = await auf([], S); l.tue((x) => x.neueSeite({ id: S, titel: 'Reise' }));
+  for (const [text, art, mehr] of [['Zelt', 'aufgabe', { tag: '2027-01-05' }], ['Kocher', 'aufgabe', {}], ['Karte', 'text', { ziel: 's2' }], ['Seil', 'liste', {}]]) ids[text] = l.tue((x) => x.neueZeile({ ort: S, text, art, rang: x.platz(S), ...mehr })).id;
+  const r = t.schreibBlatt(S, blatt(l, S), '# Packen\n- [x] Kocher\n- [ ] Zelt mit Heringen\nKarte\n\t- [ ] Lampe\n\n');
+  assert.deepEqual(bild(S), ['#Packen', 'xKocher', 'oZelt mit Heringen', 'Karte', '>oLampe']);
+  assert.equal(l.zeile(ids.Zelt).tag, '2027-01-05'); assert.equal(l.zeile(ids.Zelt).text, 'Zelt mit Heringen'); assert.equal(l.zeile(ids.Karte).ziel, 's2');
+  l.zurueck(); assert.deepEqual(bild(S), ['oZelt', 'oKocher', 'Karte', '-Seil']);
+});
+test('Ganze Seite als Text: alles auf einmal zu Notizen, alles weg, Fremdes bleibt', async () => {
+  const { l, t, ids, bild } = await auf([['a'], ['b'], ['c']]); let r = t.schreibBlatt(T, blatt(l), 'a\nb\nc'); assert.deepEqual(bild(), ['a', 'b', 'c']); assert.ok(ids.a === l.von(T)[0].id && ids.c === l.von(T)[2].id);
+  l.tue((x) => x.neueZeile({ ort: T, text: 'vom Handy', rang: x.platz(T, ids.a) })); r = t.schreibBlatt(T, r.basis, 'a\nb'); assert.deepEqual(bild(), ['a', 'vom Handy', 'b']);
+  r = t.schreibBlatt(T, r.basis, '- [ ] \n'); assert.deepEqual(bild(), ['vom Handy']); r = t.schreibBlatt(T, r.basis, '- [ ] neu'); assert.equal(bild().filter((x) => x === 'oneu').length, 1);
+});
+test('Ganze Seite als Text: Seiten in Klammern', async () => {
+  const { l, t, bild } = await auf(); l.tue((x) => { x.neueSeite({ id: 'p1', titel: 'Berge' }); x.neueSeite({ id: 'p2', titel: 'Meer' }); x.neueZeile({ ort: T, art: 'seite', ziel: 'p1', text: 'Berge', rang: 1 }); });
+  let r = t.schreibBlatt(T, blatt(l), '[[Hohe Berge]]'); assert.equal(l.seite('p1').titel, 'Hohe Berge'); assert.equal(l.von(T)[0].ziel, 'p1'); assert.equal(l.seiten().length, 2);
+  r = t.schreibBlatt(T, r.basis, '[[meer]]'); assert.equal(l.von(T)[0].ziel, 'p2'); assert.equal(l.seite('p1').titel, 'Hohe Berge');
+  t.schreibBlatt(T, r.basis, 'Meer'); assert.deepEqual(bild(), ['Meer']); assert.equal(l.von(T)[0].ziel, undefined);
+});
+test('Ganze Seite als Text: zufällig umgebaut kommt immer genau das heraus', async () => {
+  let s = 7; const w = (n) => (s = (s * 48271) % 2147483647) % n;
+  for (let q = 0; q < 300; q++) {
+    const { l, t } = await auf(Array.from({ length: w(9) }, (_, i) => [`z${w(5)}${i % 2 ? ' lang' : ''}`, ['aufgabe', 'text', 'liste'][w(3)]])); let b = blatt(l);
+    for (let k = 0; k < 3; k++) { const x = b.map((y) => y.roh); for (let m = w(5); m >= 0; m--) { const i = w(x.length + 1); [() => x.splice(i, 1), () => x.splice(i, 0, `neu${w(9)}`), () => { if (x[i]) x[i] += '!'; }, () => x.splice(w(x.length + 1), 0, ...x.splice(i, 1))][w(4)](); } b = t.schreibBlatt(T, b, x.join('\n')).basis; assert.deepEqual(blatt(l).map((y) => y.roh), x); assert.deepEqual(blatt(l).map((y) => y.id), b.filter((y) => !y.weg).map((y) => y.id)); b = b.filter((y) => !y.weg); }
+  }
+});
+test('Ganze Seite als Text: ausgeschnitten, zwischendurch gesichert, wieder eingesetzt; ein Schritt zurück', async () => {
+  const { l, t, ids, bild } = await auf([['a', 'aufgabe', 0, { jaehrlich: true }], ['b'], ['c']]), o = { zwischen: true, sitzung: 1 };
+  let r = t.schreibBlatt(T, blatt(l), '- [ ] b\n- [ ] c', o); assert.deepEqual(bild(), ['ob', 'oc']); r = t.schreibBlatt(T, r.basis, '- [ ] b\n- [ ] c\n- [ ] a\n[[Halb]]', o);
+  assert.deepEqual(bild(), ['ob', 'oc', 'oa']); assert.equal(l.von(T)[2].id, ids.a); assert.equal(l.von(T)[2].jaehrlich, true); assert.equal(l.seiten().length, 0);
+  r = t.schreibBlatt(T, r.basis, '- [ ] b\n- [ ] c\n- [ ] a\n[[Halb fertig]]', { sitzung: 1 }); assert.deepEqual(bild(), ['ob', 'oc', 'oa', '@Halb fertig']);
+  l.zurueck(); assert.deepEqual(bild(), ['oa', 'ob', 'oc']); assert.equal(l.seiten().filter((s) => !s.geloescht).length, 0);
 });
