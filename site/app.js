@@ -49,7 +49,11 @@ function hinweis(text, tat = null, dauer) {
 const nav = el('nav.nav', { 'aria-label': 'Koyomi' }), kopf = el('header.kopf'), offen = el('section.offen'), auswahl = el('section.auswahl', { 'aria-label': 'Mit Vorlage beginnen' }), zeilen = el('div.zeilen'), liegen = el('section.liegen'), weiter = el('section.weiter', { 'aria-label': 'Weitergeschoben' }), frueher = el('aside.frueher', { 'aria-label': 'Früher an diesem Tag' });
 const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, el('div.tage', {}, offen, weiter), zeilen, auswahl, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
 const canvas = el('canvas.band'), eingabe = macheEingabe(), menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk');
-const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), fuss = el('footer.fuss', {}, unt, canvas);
+/* „Zu heute“ liegt am Telefon auf dem Zeitstrahl und zeigt sich nur an anderen Tagen. Wer von dort aus zieht, zieht das Band. */
+const zuHeute = el('button.zuheute', { onclick: () => { if (!zuHeute.gezogen) zeige(jetzt); } }, el('span', {}, 'Zu heute')); { let da = null;
+  zuHeute.addEventListener('pointerdown', (e) => { zuHeute.gezogen = false; da = e.button ? null : e; }); zuHeute.addEventListener('pointerup', () => { da = null; });
+  zuHeute.addEventListener('pointermove', (e) => { if (!da || Math.abs(e.clientX - da.clientX) < 8) return; const { clientX, clientY, pointerId, pointerType } = da; da = null; zuHeute.gezogen = true; canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX, clientY, pointerId, pointerType, bubbles: true })); }); }
+const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), fuss = el('footer.fuss', {}, unt, el('div.strahl', {}, canvas, zuHeute));
 app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // Das iPhone färbt den Streifen hinter der Uhr nach dem, was oben fest steht. Ohne .himmel behält es die Farbe der vorigen Seite.
 if (KLEIN) { app.prepend(kopf, unt); }
 const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg() });
@@ -130,11 +134,15 @@ const heim = () => el(`button.heim${istTag(ort) && ort < jetzt ? '.vor' : ''}`, 
 function untertitel() { const n = abstand(jetzt, ort), w = TAGE[wochentag(ort)]; if (!n) return [el('span', {}, el('b', {}, 'Heute'), `, ${w}`)]; return `${n === 1 ? 'Morgen, ' : n === -1 ? 'Gestern, ' : ''}${w}${jahrVon(ort) !== jahrVon(jetzt) ? `, ${jahrVon(ort)}` : ''}`; }
 let zieheNamenNach = () => {};
 function zeichneKopf() {
-  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), [...wegHier(s.id), ...baum().alleEltern(s.id)].map((x) => [x, name(x)])], vonHier() && [herkunft, name(herkunft)]]); if (wie === kopfWie) return;
+  const s = seite(), fon = !KLEIN && !BREIT.matches, wie = JSON.stringify([ort, jetzt, fon, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), [...wegHier(s.id), ...baum().alleEltern(s.id)].map((x) => [x, name(x)])], vonHier() && [herkunft, name(herkunft)]]); if (wie === kopfWie) return;
   const gleicheSeite = s && kopf.dataset.ort === ort; kopfWie = wie; kopf.dataset.ort = ort;
   if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (t.value !== s.titel) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); kopf.querySelector('.tagname').replaceWith(seitenZeile(s)); return; }
+  const fern = istTag(ort) && ort !== jetzt; zuHeute.classList.toggle('da', fern); zuHeute.inert = !fern;
   const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr);
-  if (istTag(ort)) {
+  if (istTag(ort) && fon) { // Am Telefon steht oben nur Text. Datum und Wochentag sind ein Knopf: Kalender, darunter alles, was man mit dem Tag tun kann.
+    const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, Kalender und Aktionen`, 'aria-haspopup': 'dialog', onclick: () => zeigeKalender({ bei: wo, tag: ort, voll, waehle: (t) => zeige(t), taten: aktionen(wo, false), titel: datumText(ort), auf: () => wo.classList.add('auf'), zu: () => wo.classList.remove('auf') }) }, datumText(ort));
+    const wo = el('div.tagkopf', {}, el(`h1${ort === jetzt ? '' : '.anders'}`, {}, datum), el('p.tagname', {}, ...[untertitel()].flat(), el('i', { html: zeichen('runter') }))); kopf.replaceChildren(wo);
+  } else if (istTag(ort)) {
     const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, anderen Tag wählen`, onclick: () => zeigeKalender({ bei: datum, tag: ort, voll, waehle: (t) => zeige(t) }) }, datumText(ort));
     kopf.replaceChildren(rechts, el(`h1${ort === jetzt ? '' : '.anders'}`, {}, datum), el('p.tagname', {}, ...[untertitel()].flat(), ort !== jetzt ? heim() : null));
   } else if (!s) kopf.replaceChildren(rechts, zeichneWeg(SPAETER), el('h1', {}, 'Später'), KLEIN ? el('p.tagname', {}, heim()) : el('p.tagname.leer'));
@@ -169,11 +177,12 @@ function nimmVorlage(id, v) {
 }
 function zeichenWahl(bei) {
   const s = seite(); zeigeMenue({ bei, titel: 'Zeichen', eintraege: SEITENZEICHEN.map((n) => ({ name: '', titel: `Zeichen ${n}`, bild: n, an: false, tut: () => lager.tue((t) => t.seite(s.id, { zeichen: n })) })) });
-  schwebendes().kasten.classList.add('raster');
+  schwebendes()?.kasten.classList.add('raster');
 }
 /** Unter welcher Seite eine Seite liegt, als leises Wort daneben. */
 const ueberSeite = (id) => { const o = wegZu(baum(), id).at(-1); return o ? name(o) : ''; };
-function mehrMenue(bei) {
+/** Was man mit dem Tag oder der Seite tun kann. `rechts`: Weitere Menüs hängen rechts am Knopf. */
+function aktionen(bei, rechts = true) {
   const s = seite(), l = istTag(ort) ? (() => { const t = tagesblatt(lager.zeilen(), ort); return [...t.wieder, ...t.vonSeiten, ...t.eigene]; })() : lager.von(ort), offene = istTag(ort) ? l.filter((z) => z.art === 'aufgabe' && !z.fertig && !z.jaehrlich && z.text.trim()) : [];
   const e = [
     KLEIN && { name: 'Seiten und Suche', bild: 'suche', tut: () => oeffneBlatt() },
@@ -184,18 +193,19 @@ function mehrMenue(bei) {
     s?.vorlage && !taten.mitgebracht(s.id) && { name: s.vorlage === 'tag' ? 'Für neue Seiten verwenden' : 'Zum Einfügen mit „/“ verwenden', bild: 'blatt', tut: () => { taten.fuerTage(s.id); } },
     s && istMensch(s) && { name: 'Treffen eintragen', bild: 'person', tut: () => trageTreffenEin(s) },
     s && !s.vorlage && { name: 'Neue Unterseite', bild: 'plus', tut: () => { const n = taten.neueSeite(''); taten.ordneEin(n.id, s.id); zeige(n.id); fokusTitel(); } },
-    seiten().some((x) => x.id !== ort) && { name: 'Seite hierher legen …', bild: 'at', tut: () => { const schon = lager.von(ort).filter((z) => z.art === 'seite').map((z) => z.ziel), l = seiten().filter((x) => x.id !== ort && !schon.includes(x.id)); zeigeMenue({ bei, rechts: true, suche: true, titel: 'Welche Seite?', eintraege: l.length ? l.map((x) => ({ name: x.titel || 'Ohne Titel', bild: bild(x), kurz: ueberSeite(x.id), tut: () => { taten.ordneEin(x.id, ort); zeilen.querySelector('.phantom')?.scrollIntoView({ block: 'nearest' }); hinweis(`„${x.titel || 'Ohne Titel'}“ steht jetzt hier`, zurueckTat); } })) : [{ name: 'Alle Seiten stehen schon hier', bild: 'fertig', tut: () => {} }] }); } },
+    seiten().some((x) => x.id !== ort) && { name: 'Seite hierher legen …', bild: 'at', tut: () => { const schon = lager.von(ort).filter((z) => z.art === 'seite').map((z) => z.ziel), l = seiten().filter((x) => x.id !== ort && !schon.includes(x.id)); zeigeMenue({ bei, rechts, suche: true, titel: 'Welche Seite?', eintraege: l.length ? l.map((x) => ({ name: x.titel || 'Ohne Titel', bild: bild(x), kurz: ueberSeite(x.id), tut: () => { taten.ordneEin(x.id, ort); zeilen.querySelector('.phantom')?.scrollIntoView({ block: 'nearest' }); hinweis(`„${x.titel || 'Ohne Titel'}“ steht jetzt hier`, zurueckTat); } })) : [{ name: 'Alle Seiten stehen schon hier', bild: 'fertig', tut: () => {} }] }); } },
     s && !s.vorlage && seiten().length > 1 && { name: 'Einordnen unter …', bild: 'rein', tut: () => {
       const b = baum(), hier = wegHier(s.id).at(-1), l = baumListe(b).filter((x) => x.id !== s.id && !wegZu(b, x.id).includes(s.id)), n = (id) => name(id) || 'Ohne Titel';
-      zeigeMenue({ bei, rechts: true, suche: true, titel: 'Einordnen unter', eintraege: [...(hier && b.alleEltern(s.id).length === 1 ? [{ name: 'Ganz oben', bild: 'hoch', tut: () => { taten.nachOben(s.id, hier); herkunft = null; zeichneRest(); hinweis(`Liegt jetzt ganz oben, nicht mehr unter „${n(hier)}“`, zurueckTat, 5000); } }, null] : []), ...l.map((x) => ({ name: n(x.id), bild: bild(lager.seite(x.id)), tiefe: x.tiefe, an: x.id === hier, tut: () => { if (x.id === hier) return; taten.zieheUm(s.id, x.id, hier); herkunft = null; zeichneRest(); hinweis(`Liegt jetzt unter „${n(x.id)}“${hier ? `, nicht mehr unter „${n(hier)}“` : ''}`, zurueckTat, 5000); } }))] });
+      zeigeMenue({ bei, rechts, suche: true, titel: 'Einordnen unter', eintraege: [...(hier && b.alleEltern(s.id).length === 1 ? [{ name: 'Ganz oben', bild: 'hoch', tut: () => { taten.nachOben(s.id, hier); herkunft = null; zeichneRest(); hinweis(`Liegt jetzt ganz oben, nicht mehr unter „${n(hier)}“`, zurueckTat, 5000); } }, null] : []), ...l.map((x) => ({ name: n(x.id), bild: bild(lager.seite(x.id)), tiefe: x.tiefe, an: x.id === hier, tut: () => { if (x.id === hier) return; taten.zieheUm(s.id, x.id, hier); herkunft = null; zeichneRest(); hinweis(`Liegt jetzt unter „${n(x.id)}“${hier ? `, nicht mehr unter „${n(hier)}“` : ''}`, zurueckTat, 5000); } }))] });
     } },
     s && !s.vorlage && l.some((z) => z.art === 'aufgabe' && z.fertig) && { name: 'Alle Haken entfernen', bild: 'aufgabe', tut: () => { taten.ohneHaken(s.id); hinweis('Alles wieder offen', zurueckTat); } },
     s && !s.vorlage && l.length > 1 && { name: 'Als Vorlage speichern', bild: 'blatt', tut: () => { const n = taten.alsVorlage(s.id); hinweis(`„${n.titel}“ ist jetzt auch eine Vorlage`, { name: 'Ansehen', tut: () => zeige(n.id) }); } },
     s && null, s?.vorlage && { name: taten.mitgebracht(s.id) ? 'Ursprüngliche Vorlage wiederherstellen' : 'Vorlage löschen', bild: taten.mitgebracht(s.id) ? 'zurueck' : 'korb', schlimm: !taten.mitgebracht(s.id), tut: () => { taten.loescheSeite(s.id); zeige(jetzt); oeffneBlatt('vorlagen'); hinweis(taten.mitgebracht(s.id) ? `„${s.titel}“ ist wieder wie am Anfang` : `Vorlage „${s.titel || 'Ohne Titel'}“ gelöscht`, zurueckTat); } },
     s && !s.vorlage && { name: 'Seite löschen', bild: 'korb', schlimm: true, tut: () => { const drunter = baum().kinder(s.id).length; zeige(wegHier(s.id).at(-1) ?? jetzt); taten.loescheSeite(s.id); hinweis(`„${s.titel || 'Ohne Titel'}“ gelöscht.${drunter ? ' Unterseiten bleiben.' : ''}`, { name: 'Rückgängig', danach: () => zeige(s.id) }); } },
   ].filter((x) => x !== false && x !== 0 && x !== undefined);
-  zeigeMenue({ bei, rechts: true, titel: 'Mehr', eintraege: s ? e : e.filter(Boolean) });
+  return s ? e : e.filter(Boolean);
 }
+const mehrMenue = (bei) => zeigeMenue({ bei, rechts: true, titel: 'Mehr', eintraege: aktionen(bei) });
 
 /** Die letzten Tage beim Namen, so wie unter „demnächst“. */
 const seitWann = (t) => { const n = abstand(t, jetzt); return n > 1 && n < 7 ? TAGE[wochentag(t)] : naehe(t, jetzt); };
@@ -366,7 +376,7 @@ function oeffneBlatt(sicht = 'suche') {
   function zeichneHilfe() {
     reihen = []; const mac = /Mac/.test(navigator.platform), c = mac ? '⌘' : 'Strg ', a = mac ? '⌥' : 'Alt ', s = mac ? '⇧' : 'Umschalt ';
     const auf = (e) => { if (e.target.open) e.target.scrollIntoView({ block: 'nearest' }); }, teil = (name, zn, ...inhalt) => el('details.thema', { name: 'hilfe', ontoggle: auf }, el('summary', {}, el('i', { html: zeichen(zn) }), el('span', {}, name), el('i.pfeil', { html: zeichen('runter') })), ...inhalt);
-    koerper.replaceChildren(zurueck('Hilfe', 'einstellungen'), ...hilfe({ finger: GROB.matches, mac: !!MAC }).map((t) => teil(t.name, t.bild, el('dl', {}, ...t.punkte.flatMap(([f, a]) => [el('dt', {}, f), el('dd', {}, a)])))), GROB.matches ? '' : teil('Tasten', 'schraeg', el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)]))));
+    koerper.replaceChildren(zurueck('Hilfe', 'einstellungen'), ...hilfe({ finger: GROB.matches, mac: !!MAC, fon: !KLEIN && !BREIT.matches }).map((t) => teil(t.name, t.bild, el('dl', {}, ...t.punkte.flatMap(([f, a]) => [el('dt', {}, f), el('dd', {}, a)])))), GROB.matches ? '' : teil('Tasten', 'schraeg', el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)]))));
   }
   blatt = { sicht, schleier, davor: document.activeElement, zeichne() { suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
   feld.addEventListener('input', zeichneSuche);

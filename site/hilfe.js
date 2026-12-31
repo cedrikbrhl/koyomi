@@ -1,8 +1,8 @@
 // Koyomi, Hilfe: hier steht alles, was die App kann, damit sie es sonst nirgends erklären muss.
 import { CODE, POST } from './config.js';
 
-/** Abschnitte mit [Frage, Antwort]. `finger`: Handy oder Tablet, `mac`: die Mac-App. */
-export function hilfe({ finger, mac }) {
+/** Abschnitte mit [Frage, Antwort]. `finger`: Handy oder Tablet, `mac`: die Mac-App, `fon`: schmales Fenster, dort hängen die Aktionen am Datum. */
+export function hilfe({ finger, mac, fon = finger }) {
   const w = (am, sonst) => (finger ? am : sonst);
   return [
     { name: 'Tage', bild: 'kalender', punkte: [
@@ -10,7 +10,8 @@ export function hilfe({ finger, mac }) {
       ['Blättern', w('Wische nach links oder rechts. Oder ziehe am bunten Band unten: Jede Scheibe ist ein Tag.', 'Klicke im bunten Band auf einen Tag oder ziehe daran.')],
       ['Andere Tage', `Unter dem Datum steht in einer Zeile, was zu anderen Tagen gehört: Offenes von vorher, Verschobenes und was demnächst kommt. ${w('Tippe darauf', 'Klicke darauf')}, dann klappt die Liste auf. Ein Ring heißt Aufgabe, ein Punkt Notiz.`],
       ['Etwas vorziehen', `${w('Halte eine Aufgabe unter „demnächst“ kurz gedrückt', 'Greife eine Aufgabe unter „demnächst“')} und ziehe sie nach unten in den heutigen Tag.`],
-      ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. „Zu heute“ bringt dich zurück.`],
+      ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. Noch einmal, und er schließt sich. „Zu heute“ bringt dich zurück.`],
+      ['Mit dem ganzen Tag', fon ? `${w('Tippe', 'Klicke')} auf das Datum. Unter dem Kalender kannst du Offenes auf morgen schieben, den Tag als Text kopieren, ein Jahr zurückgehen oder eine Seite hierher legen.` : 'Das liegt hinter den drei Punkten oben rechts: Offenes auf morgen schieben, den Tag als Text kopieren, ein Jahr zurückgehen oder eine Seite hierher legen.'],
       ['Jedes Jahr', `Für Jahrestage: ${w('Halte die Zeile gedrückt', 'Klicke mit rechts auf die Zeile')} und wähle „Jedes Jahr“.`],
     ] },
     { name: 'Aufgaben', bild: 'aufgabe', punkte: [

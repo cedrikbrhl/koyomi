@@ -24,6 +24,8 @@ export const ohneFokus = (e) => { e.addEventListener('pointerdown', (x) => x.pre
 let schwebt = null;
 export const schwebendes = () => schwebt;
 export function schliesse(warum) { const s = schwebt; if (!s) return; schwebt = null; s.kasten.remove(); s.schleier?.remove(); removeEventListener('pointerdown', s.ausserhalb, true); window.visualViewport?.removeEventListener('resize', s.passt); s.zu?.(warum); }
+/** Derselbe Knopf noch einmal: Dann geht nur zu, was an ihm hängt. */
+const nochmal = (bei) => { if (!schwebt || schwebt.behalte || schwebt.bei !== bei || !(bei instanceof Element)) return false; schliesse('daneben'); return true; };
 /** Am Kreis einer Zeile zählt die ganze Zeile, sonst läge das Menü auf ihrer zweiten Textzeile. */
 function stelle(bei) { if (!(bei instanceof Element)) return bei; const r = bei.getBoundingClientRect(), t = bei.matches('.k, .griff') && bei.closest('.z')?.querySelector('.tx')?.getBoundingClientRect(); return t ? { left: r.left, right: r.right, top: Math.min(r.top, t.top), bottom: Math.max(r.bottom, t.bottom) } : r; }
 /** Setzt einen Kasten an ein Element oder Rechteck, immer ganz im sichtbaren Bereich. */
@@ -34,16 +36,16 @@ function schwebe(kasten, { bei, zu, rechts = false, behalte = false }) {
   kasten.style.maxHeight = kasten.style.top = kasten.style.bottom = '';
   const r = stelle(bei), a = app.getBoundingClientRect(), k = { width: kasten.offsetWidth, height: kasten.offsetHeight }, rand = 10;
   const unten = a.bottom - r.bottom - rand, oben = r.top - a.top - rand, drunter = unten >= k.height + 6 || unten >= oben;
-  let hoch = Math.max(120, (drunter ? unten : oben) - 6); if (GROB.matches && k.height > hoch && kasten.matches('.menue')) hoch = [...kasten.querySelectorAll('button')].map((e) => e.offsetTop + e.offsetHeight * .55).findLast((y) => y <= hoch && y > 100) ?? hoch; kasten.style.maxHeight = `${hoch}px`; // ein halb sichtbarer Eintrag zeigt, dass es weitergeht
+  let hoch = Math.max(120, (drunter ? unten : oben) - 6); if (GROB.matches && k.height > hoch && kasten.matches('.menue,.mittaten')) hoch = [...kasten.querySelectorAll('button')].map((e) => e.offsetTop + e.offsetHeight * .55).findLast((y) => y <= hoch && y > 100) ?? hoch; kasten.style.maxHeight = `${hoch}px`; // ein halb sichtbarer Eintrag zeigt, dass es weitergeht
   // Passt er weder darüber noch darunter, aber ganz in die App, steht er ganz da, rechts neben dem Kreis der Zeile.
-  if (GROB.matches && !behalte && k.height > hoch) { const sicher = parseFloat(getComputedStyle(app).getPropertyValue('--sicherunten')) || 0, obenab = parseFloat(getComputedStyle(app).getPropertyValue('--sicheroben')) || 0, frei = a.height - rand * 2 - sicher - obenab;
+  if (GROB.matches && !behalte && k.height > hoch && !kasten.matches('.mittaten')) { const sicher = parseFloat(getComputedStyle(app).getPropertyValue('--sicherunten')) || 0, obenab = parseFloat(getComputedStyle(app).getPropertyValue('--sicheroben')) || 0, frei = a.height - rand * 2 - sicher - obenab;
     if (frei >= k.height) { kasten.style.maxHeight = ''; kasten.style.left = `${a.width - k.width - rand}px`; kasten.style.top = `${drunter ? a.height - k.height - rand - sicher : rand + obenab}px`; kasten.style.transformOrigin = 'right center'; return; } }
   const h = Math.min(k.height, hoch), links = rechts ? r.right - k.width : r.left;
   kasten.style.left = `${Math.max(rand, Math.min(a.width - k.width - rand, links - a.left))}px`; if (drunter) kasten.style.top = `${r.bottom + 6 - a.top}px`; else if (h < r.top - a.top - 6) kasten.style.bottom = `${a.bottom - r.top + 6}px`; else kasten.style.top = `${r.top - h - 6 - a.top}px`; // über der Zeile hängt es an ihr, auch wenn Filtern es kürzer macht
   kasten.style.transformOrigin = `${rechts ? 'right' : 'left'} ${drunter ? 'top' : 'bottom'}`;
   };
   setze(); kasten.classList.add('da'); let uhr = 0;
-  const s = { kasten, zu, passt: () => { clearTimeout(uhr); uhr = setTimeout(() => { if (schwebt === s && !(bei instanceof Element && !bei.isConnected)) setze(); }, 120); }, ausserhalb: (e) => { if (!kasten.contains(e.target) && !(bei instanceof Element && bei.contains(e.target))) { schliesse('daneben'); if (!behalte) { e.preventDefault(); const halt = (x) => { x.stopPropagation(); x.preventDefault(); }, nicht = (x) => { if (x.cancelable) x.preventDefault(); }; addEventListener('click', halt, { capture: true, once: true }); addEventListener('touchend', nicht, { capture: true, once: true, passive: false }); setTimeout(() => { removeEventListener('click', halt, true); removeEventListener('touchend', nicht, true); }, 400); } } } };
+  const s = { kasten, bei, behalte, zu, passt: () => { clearTimeout(uhr); uhr = setTimeout(() => { if (schwebt === s && !(bei instanceof Element && !bei.isConnected)) setze(); }, 120); }, ausserhalb: (e) => { if (!kasten.contains(e.target) && !(bei instanceof Element && bei.contains(e.target))) { schliesse('daneben'); if (!behalte) { e.preventDefault(); const halt = (x) => { x.stopPropagation(); x.preventDefault(); }, nicht = (x) => { if (x.cancelable) x.preventDefault(); }; addEventListener('click', halt, { capture: true, once: true }); addEventListener('touchend', nicht, { capture: true, once: true, passive: false }); setTimeout(() => { removeEventListener('click', halt, true); removeEventListener('touchend', nicht, true); }, 400); } } } };
   schwebt = s; addEventListener('pointerdown', s.ausserhalb, true); window.visualViewport?.addEventListener('resize', s.passt); // geht die Tastatur danach zu, ist mehr Platz
   return s;
 }
@@ -55,6 +57,7 @@ const zurueckZeile = (s) => el('button.zurueck', { 'aria-label': `Zurück zu ${s
 /** `suche`: Lange Listen bekommen oben ein Feld zum Filtern. */
 /** Einträge: { name, kurz, bild, an, tut } oder null für eine Trennung. `fremd`: Der Fokus bleibt im Textfeld, Tasten kommen über taste(). */
 export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, rechts = false, titel = 'Auswahl', zu = null, auf = null, wieder = null, davor = null, ueber = fremd ? null : nimmStufe() }) {
+  if (!fremd && nochmal(bei)) return null;
   const hoch = ueber ? zurueckZeile(ueber) : null; davor ??= ueber?.davor ?? document.activeElement;
   const kasten = el('div.menue', { role: 'menu', 'aria-label': titel, tabindex: '-1' }), feld = suche && eintraege.length > 8 ? el('input.filter', { type: 'text', placeholder: 'Suchen', 'aria-label': `${titel}, suchen`, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }) : null; let knoepfe = [], an = fremd ? 0 : -1;
   const waehle = (i) => { const k = knoepfe[i]; if (!k) return; if (k.bleibt) { k.tut(); return; } const rolle = kasten.scrollTop; schliesse('gewählt');
@@ -96,11 +99,14 @@ export function seitlich(ziel, { gilt = () => true, tut }) {
   }, { passive: false });
 }
 const RUHE = matchMedia('(prefers-reduced-motion:reduce)');
-/** Ein Monat zum Auswählen. Tage mit Inhalt tragen ihre Jahresfarbe. */
-export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = false, zu }) {
+/** Ein Monat zum Auswählen. Tage mit Inhalt tragen ihre Jahresfarbe. `taten`: Einträge wie im Menü, sie stehen unter dem Monat. Von ihren Untermenüs führt `titel` hierher zurück. */
+export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = false, taten = null, titel = '', auf, zu }) {
+  if (nochmal(bei)) return;
   const ueber = nimmStufe(), hoch = ueber ? [zurueckZeile(ueber)] : [];
-  let [j, m] = (tag || heute()).split('-').map(Number); const jetzt = heute(), kasten = el('div.kalender', { role: 'dialog', 'aria-label': 'Tag wählen' }), davor = ueber?.davor ?? document.activeElement;
+  let [j, m] = (tag || heute()).split('-').map(Number); const jetzt = heute(), kasten = el(`div.kalender${taten ? '.mittaten' : ''}`, { role: 'dialog', 'aria-label': taten ? 'Kalender und Aktionen' : 'Tag wählen' }), davor = ueber?.davor ?? document.activeElement;
   const nimm = (t) => { schliesse('gewählt'); waehle(t); };
+  const tue = (x) => { schliesse('gewählt'); stufe = { titel, davor, auf: () => zeigeKalender({ bei, tag, voll, waehle, rechts, taten, titel, auf, zu }) }; try { x.tut(); } finally { stufe = null; } };
+  const fuss = taten ? el('div.taten', {}, ...taten.map((x) => el('button', { onclick: () => tue(x) }, el('span.bild', { html: zeichen(x.bild) }), el('span.n', {}, x.name)))) : el('footer', {}, el('button.still', { onclick: () => nimm(jetzt) }, 'Heute'));
   let monate = false; const blaettere = (um) => { if (monate) j += um; else m += um; j += Math.floor((m - 1) / 12); m = (m - 1 + 120) % 12 + 1; zeichne(); };
   const oben = () => el('header', {}, el('button.monat', { 'aria-expanded': String(monate), 'aria-label': `${MONATE[m - 1]} ${j}, ${monate ? 'Tage zeigen' : 'anderen Monat wählen'}`, onclick: () => { monate = !monate; zeichne(); } }, monate ? String(j) : `${MONATE[m - 1]} ${j}`, el('i', { html: zeichen('runter') })), el('span', {}, knopf('links', monate ? 'Ein Jahr zurück' : 'Ein Monat zurück', () => blaettere(-1)), knopf('rechts', monate ? 'Ein Jahr weiter' : 'Ein Monat weiter', () => blaettere(1))));
   function zeichne(fokus) {
@@ -110,7 +116,7 @@ export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = f
       const t = plus(start, i), f = farbe(tagNr(t));
       zellen.push(el(`button${+t.slice(5, 7) === m ? '' : '.fremd'}${voll(t) ? '.voll' : ''}${t === jetzt ? '.heute' : ''}${t === tag ? '.an' : ''}`, { style: `--h:${f.h.toFixed(0)};--c:${f.c.toFixed(2)}`, 'data-t': t, 'aria-label': `${datumText(t)} ${t.slice(0, 4)}`, 'aria-current': t === jetzt ? 'date' : null, onclick: () => nimm(t) }, String(tagImMonat(t))));
     }
-    kasten.replaceChildren(...hoch, oben(), el('div.wt', { 'aria-hidden': 'true' }, ...['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((x) => el('span', {}, x))), el('div.gitter', {}, ...zellen), el('footer', {}, el('button.still', { onclick: () => nimm(jetzt) }, 'Heute')));
+    kasten.replaceChildren(...hoch, oben(), el('div.wt', { 'aria-hidden': 'true' }, ...['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((x) => el('span', {}, x))), el('div.gitter', {}, ...zellen), fuss);
     if (fokus) kasten.querySelector(`[data-t="${fokus}"]`)?.focus();
   }
   zeichne();
@@ -126,7 +132,7 @@ export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = f
   kasten.addEventListener('touchmove', (e) => { if (!w) return; const dx = e.touches[0].clientX - w.x, dy = e.touches[0].clientY - w.y; if (!w.an) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { w = null; return; } if (Math.abs(dx) < 10) return; w.an = true; } e.preventDefault(); w.dx = dx; blatt().forEach((x) => { x.style.transform = `translateX(${dx * .35}px)`; x.style.opacity = Math.max(.35, 1 - Math.abs(dx) / 260); }); }, { passive: false });
   kasten.addEventListener('touchend', () => lasse(true)); kasten.addEventListener('touchcancel', () => lasse(false));
   seitlich(kasten, { tut: wische });
-  schwebe(kasten, { bei, rechts, zu: (w) => { if (w === 'esc') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
+  auf?.(); schwebe(kasten, { bei, rechts, zu: (w) => { if (w === 'esc') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
   if (!GROB.matches) kasten.querySelector(`[data-t="${tag || jetzt}"]`)?.focus({ preventScroll: true });
 }
 

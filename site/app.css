@@ -42,6 +42,8 @@ h1{font:650 50px/1 "Tagein Display","Tagein Text",system-ui,sans-serif;letter-sp
 :root:not(.klein,.zeitlos) h1{font-size:clamp(38px,12.6vw,50px)}
 h1 .datum{font:inherit;letter-spacing:inherit;padding:4px 0;margin:-4px 0}
 .tagname{color:var(--leise);margin:8px 0 14px;display:flex;align-items:center;gap:12px;min-height:26px}
+.tagkopf{position:relative;width:fit-content}.tagkopf .datum:after{content:"";position:absolute;inset:-6px -12px 6px -8px;border-radius:14px}.tagkopf .datum:focus-visible{outline:0}.tagkopf .datum:focus-visible:after{outline:2px solid var(--akzent)}
+.tagkopf .tagname{gap:5px}.tagkopf i svg.zn{width:15px;height:15px;stroke-width:2;opacity:.75;transition:transform .2s var(--weich)}.tagkopf.auf i svg.zn{transform:rotate(180deg)}
 .heim{color:var(--akzent);font-weight:600;font-size:15px;line-height:26px;padding:0 12px;border-radius:13px;background:var(--tief);position:relative;white-space:nowrap;flex:none}
 .heim i{display:inline-grid;vertical-align:-3px;margin:0 3px 0 -5px}.heim i svg{width:16px;height:16px;stroke-width:1.9}.heim.vor{display:inline-flex;flex-direction:row-reverse;align-items:center}.heim.vor i{margin:0 -5px 0 3px}
 .tagname b{color:var(--akzent);font-weight:650}h1.anders{color:var(--leise)}
@@ -155,7 +157,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 /* ---------- Fuß ---------- */
 .fuss{position:relative;flex:none;padding-bottom:max(12px,calc(env(safe-area-inset-bottom) + 2px));z-index:2}
 .fuss:before{content:"";position:absolute;left:0;right:0;bottom:100%;height:34px;background:linear-gradient(oklch(from var(--grund) l c h/0),var(--grund));pointer-events:none}
-.unt{display:flex;gap:10px;padding:0 20px;align-items:flex-end}
+.unt{display:flex;gap:10px;padding:0 var(--rand);align-items:flex-end}
 .sk{width:52px;height:52px;border-radius:50%;background:var(--tief);display:grid;place-items:center;flex:none}.sk svg.zn{width:22px;height:22px}.sk{overflow:hidden;transition:width .2s var(--weich),margin .2s var(--weich),opacity .15s,visibility .2s}.unt:has(.eing:focus-within) .sk{width:0;margin-right:-10px;opacity:0;visibility:hidden}
 .eing{flex:1;min-width:0;min-height:52px;border-radius:26px;background:var(--tief);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0 7px 0 21px}
 .eing .tx{flex:1;padding:13px 0;max-height:132px;overflow:auto}
@@ -164,9 +166,13 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .notiz{width:38px;height:38px;border-radius:50%;background:var(--grund);color:var(--tinte);display:grid;place-items:center;flex:none;animation:rein .2s var(--weich)}.notiz:active{transform:scale(.92)}.notiz svg.zn{width:19px;height:19px}.plus svg.zn{width:22px;height:22px;stroke-width:1.8}.eing .notiz,.eing .plus{position:relative}.eing .notiz:after,.eing .plus:after{content:"";position:absolute;inset:-7px -4px}
 .marke{background:var(--grund);color:var(--akzent);font-weight:600;font-size:15px;line-height:30px;border-radius:15px;padding:0 7px 0 12px;display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:rein .2s var(--weich)}.marke svg.zn{width:14px;height:14px}@keyframes rein{0%{opacity:0;transform:scale(.9)}}
 .plus{width:38px;height:38px;border-radius:50%;background:var(--akzent);display:grid;place-items:center;flex:none;transition:transform .2s var(--weich)}.plus svg{width:18px;stroke:var(--aufakzent);stroke-width:2.2;stroke-linecap:round;fill:none}.plus:active{transform:scale(.92)}
-.band{display:block;width:100%;margin-top:12px;touch-action:none;cursor:ew-resize;color:var(--leise)}
-.zeitlos .band{display:none}.zeitlos .fuss{padding-bottom:max(16px,env(safe-area-inset-bottom))}
-.tastatur .band,.tippt .fuss{display:none}.tastatur .fuss{padding-bottom:10px}
+.strahl{position:relative;margin-top:12px}.band{display:block;width:100%;touch-action:none;cursor:ew-resize;color:var(--leise)}
+/* Der Knopf blendet das Band unter sich aus, damit nichts durch ihn hindurchläuft. Auf schmalen Geräten wird der Übergang kürzer, damit der gewählte Tag frei bleibt. */
+.zuheute{position:absolute;right:0;top:1px;bottom:3px;padding:0 var(--rand) 0 clamp(10px,50% - 141px,44px);display:flex;align-items:center;touch-action:none;background:linear-gradient(90deg,oklch(from var(--grund) l c h/0),var(--grund) 34px);transition:opacity .2s,visibility .2s}.zuheute:not(.da){opacity:0;visibility:hidden}
+.zuheute span{height:36px;padding:0 15px;border-radius:18px;background:var(--tief);color:var(--akzent);font-size:15px;line-height:36px;font-weight:650;white-space:nowrap}
+.klein .zuheute{display:none}
+.zeitlos .strahl{display:none}.zeitlos .fuss{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.tastatur .strahl,.tippt .fuss{display:none}.tastatur .fuss{padding-bottom:10px}
 .tasten{display:none}
 .tippt .tasten{display:flex;flex:none;align-items:center;justify-content:space-between;height:50px;padding:0 8px;background:var(--grund);box-shadow:0 -.5px 0 oklch(from var(--tinte) l c h/.16);z-index:2}
 .tasten button{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--tinte)}.tasten button:active{background:var(--tief)}.tasten svg.zn{width:22px;height:22px}.tasten .fertigKnopf{width:auto;padding:0 10px;color:var(--akzent);font-weight:650}
@@ -184,7 +190,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 /* Die Art der Zeile: das ganze Feld ist gewählt, nicht ein Häkchen am Rand. */
 .kacheln button:has(.bild+.n+.bild){background:oklch(from var(--tinte) l c h/.13)}.kacheln button:has(.bild+.n+.bild) .bild:first-child{color:var(--akzent)}.kacheln button .n+.bild{display:none}
 .menue.raster{width:auto;display:grid;grid-template-columns:repeat(5,46px)}.raster button{justify-content:center;padding:0;height:46px}.raster .n,.raster em{display:none}.raster .bild{color:var(--tinte)}.raster svg.zn{width:22px;height:22px}
-@media (pointer:coarse){.menue button{min-height:44px;font-size:16px}.menue button:active{background:var(--tief)}.menue{width:272px}}
+@media (pointer:coarse){.menue button{min-height:44px;font-size:16px}.menue{width:272px}}
 .kalender{touch-action:pan-y;width:308px;max-width:calc(100% - 20px);padding:12px}
 .kalender header{display:flex;align-items:center;justify-content:space-between;padding:0 0 4px 10px}.kalender header b{font:650 18px/24px "Tagein Display";letter-spacing:-.02em}.kalender header span{display:flex}.kalender .rund{color:var(--leise)}.monat{font:650 18px/24px "Tagein Display";letter-spacing:-.02em;display:flex;align-items:center;gap:5px;min-height:40px}.monat i{color:var(--leise)}.monat i svg.zn{width:15px;height:15px;transition:transform .2s}.monat[aria-expanded=true] i svg{transform:rotate(180deg)}.monate{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 0 4px}.monate button{height:52px;text-align:center;border-radius:12px;background:var(--tief)}.monate .an{background:var(--akzent);color:var(--aufakzent);font-weight:650}
 .wt,.gitter{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.wt{color:var(--leise);font-size:13px;line-height:24px}
@@ -193,6 +199,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .gitter .heute{font-weight:700;color:var(--akzent)}.gitter .an{background:oklch(.735 calc(.13*(.35 + .65*var(--c))) var(--h));color:#16181c;font-weight:700}.gitter .an.voll:after{background:#16181c88}
 @media (hover:hover){.gitter button:not(.an):hover{background:var(--tief)}}
 .kalender footer{text-align:center;padding-top:8px}
+.taten{margin:10px -6px -6px;padding-top:6px;box-shadow:0 -1px var(--tief)}.taten button{display:flex;align-items:center;gap:11px;width:100%;min-height:40px;padding:0 12px;border-radius:9px;text-align:left}.taten .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.taten .bild{color:var(--leise)}@media (hover:hover){.taten button:hover{background:var(--tief)}}@media (pointer:coarse){.taten button{min-height:44px;font-size:16px}}
 .hinweis{position:absolute;z-index:25;left:50%;bottom:calc(env(safe-area-inset-bottom) + 140px);transform:translateX(-50%);width:max-content;max-width:min(calc(100% - 32px),460px);background:var(--tinte);color:var(--grund);border-radius:22px;font-size:15px;line-height:22px;padding:11px 8px 11px 19px;display:flex;align-items:center;gap:6px;box-shadow:0 12px 30px -12px #0008;animation:hin .3s var(--weich);transition:opacity .2s}
 .zeitlos .hinweis{bottom:calc(env(safe-area-inset-bottom) + 92px)}.tastatur .hinweis{bottom:74px}.hinweis.geht{opacity:0}@keyframes hin{0%{opacity:0;transform:translate(-50%,10px)}}
 .hinweis span{flex:1;min-width:0;overflow-wrap:anywhere}.hinweis .tat{font-weight:650;padding:4px 10px;margin:-4px 0;border-radius:12px;color:var(--grund);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}.hinweis .x{color:inherit;opacity:.65;margin:-7px 0}
@@ -204,7 +211,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .zug{height:22px;flex:none;display:grid;place-items:center}.zug:before{content:"";width:36px;height:5px;border-radius:3px;background:oklch(from var(--leise) l c h/.45)}
 .suchfeld{display:flex;align-items:center;gap:10px;height:46px;border-radius:23px;background:var(--tief);padding:0 18px;margin:2px 4px 8px;color:var(--leise);flex:none}.suchfeld input{flex:1;min-width:0;color:var(--tinte);height:100%}
 .koerper{overflow:hidden auto;overscroll-behavior:contain;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);min-height:0}
-.reihe{display:flex;align-items:center;gap:13px;width:100%;min-height:48px;padding:9px 14px;border-radius:12px;line-height:24px}.reihe.an{background:var(--tief)}.reihe i{color:var(--akzent)}.reihe .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.reihe em{font-style:normal;color:var(--leise);font-size:14.5px;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reihe.leise,.reihe.leise i{color:var(--leise)}.reihe:active:not(.korb){background:var(--tief)}
+.reihe{display:flex;align-items:center;gap:13px;width:100%;min-height:48px;padding:9px 14px;border-radius:12px;line-height:24px}.reihe.an{background:var(--tief)}.reihe i{color:var(--akzent)}.reihe .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.reihe em{font-style:normal;color:var(--leise);font-size:14.5px;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reihe.leise,.reihe.leise i{color:var(--leise)}@media (pointer:fine){.reihe:active:not(.korb){background:var(--tief)}} /* am Finger nicht: Beim Rollen färbte sich sonst die Zeile, auf der er gerade liegt */
 mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3px}
 .nichts{color:var(--leise);font-size:15px;line-height:23px;padding:10px 14px}
 .koerper header{display:flex;align-items:center;gap:4px;padding:0 4px 8px;color:var(--leise)}.koerper header b{flex:1;color:var(--tinte);font:650 19px/26px "Tagein Display";letter-spacing:-.02em}
@@ -231,7 +238,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
  .oben :is(.start,.start+i),.oben:not(:has(.kam,.pfad)){display:none}
  :root:not(.klein) .fuss{grid-area:2/1/auto/3;padding:6px 28px 12px}:root:not(.klein) .fuss:before{left:232px;height:26px}
  :root:not(.klein) .tasten{grid-area:2/1/auto/3;justify-content:center;gap:10px}:root:not(.klein) .tippt .fuss{display:none}
- :root:not(.klein) .unt{display:none}:root:not(.klein) .band{margin-top:0}
+ :root:not(.klein) .unt{display:none}:root:not(.klein) .strahl{margin-top:0}:root:not(.klein) .zuheute{display:none}
  :root:not(.klein) .inhalt{padding-top:56px;max-width:660px}
  :root:not(.klein) .rechts{top:4px;bottom:auto}
  :root:not(.klein) .blattseite{container-type:inline-size}:root:not(.klein).zeitlos .kopf:has(.oben :is(.kam,.pfad)) .rechts{top:-3px}
@@ -272,7 +279,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 .klein .offenzeile{font-size:14px;padding:3px 0 5px}.klein li{font-size:14.5px;line-height:20px;padding:6px 0}.klein .still{font-size:13.5px}
 .klein .frueher{padding-top:12px}.klein .jahr{margin:0}.klein .zahl{font-size:16px;line-height:22px}.klein .jahr p{font-size:14px;line-height:20px}.klein .jahr p.aufgabe:before{top:5.500px}
 .klein .oben :is(.start,.start+i),.klein .oben:not(:has(.kam,.pfad)){display:none}
-.klein .fuss{padding-bottom:10px}.klein .band{margin-top:0}.klein .hinweis{bottom:58px;font-size:14px;line-height:20px;padding:8px 6px 8px 16px}.klein .blatt{max-height:calc(100% - 24px)}.klein .reihe{min-height:38px;padding-top:6px;padding-bottom:6px;font-size:15px}.klein .menue button{min-height:32px}
+.klein .fuss{padding-bottom:10px}.klein .strahl{margin-top:0}.klein .hinweis{bottom:58px;font-size:14px;line-height:20px;padding:8px 6px 8px 16px}.klein .blatt{max-height:calc(100% - 24px)}.klein .reihe{min-height:38px;padding-top:6px;padding-bottom:6px;font-size:15px}.klein .menue button{min-height:32px}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media (prefers-contrast:more){:root{--leise:var(--tinte)}}
@@ -283,8 +290,8 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 @media (max-height:479px) and (max-width:999px) and (min-width:480px){
  :root:not(.klein) .inhalt{max-width:720px;width:100%;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:28px}:root:not(.klein).zeitlos{--ob:calc(env(safe-area-inset-top) + 14px)}
  :root:not(.klein) h1{font-size:34px}:root:not(.klein) .tagname{margin:4px 0 8px}
- :root:not(.klein) .fuss{display:flex;align-items:center;gap:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}:root:not(.klein) .fuss .unt{flex:1 1 52%;min-width:0}:root:not(.klein) .fuss .band{flex:1 1 48%;min-width:0;width:0;margin:0 14px 0 0}:root:not(.klein) .fuss:before{height:18px}
- :root:not(.klein) .tippt .fuss,:root:not(.klein).zeitlos .fuss .band,:root:not(.klein) .tastatur .band{display:none}
+ :root:not(.klein) .fuss{display:flex;align-items:center;gap:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}:root:not(.klein) .fuss .unt{flex:1 1 52%;min-width:0}:root:not(.klein) .fuss .strahl{flex:1 1 48%;min-width:0;width:0;margin:0 14px 0 0}:root:not(.klein) .fuss:before{height:18px}
+ :root:not(.klein) .tippt .fuss,:root:not(.klein).zeitlos .fuss .strahl,:root:not(.klein) .tastatur .strahl{display:none}
  :root:not(.klein) .tasten{height:44px;justify-content:center;gap:12px}
  :root:not(.klein) .hinweis{bottom:78px}
 }
