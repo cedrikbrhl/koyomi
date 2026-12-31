@@ -1,4 +1,5 @@
 // Koyomi, die Verbindung zu Firebase. Wird erst geladen, wenn der Abgleich eingeschaltet ist; nur hier kommt die Bibliothek vor.
+// Der Briefkasten für den Kurzbefehl: briefkasten/{Zugang} = { uid }, darin post/{Brief} = { text, art, zeit }.
 // Ablage: notizen/{Konto}/dinge/{Kennung} = { d: Zeile oder Seite, server: Zeit des Servers }. Die Server-Zeit ist die Marke, ab der ein Gerät nachhört.
 import { ueberholt } from './lager.js';
 import { initializeApp } from './firebase/firebase-app.js';
@@ -32,6 +33,25 @@ export function oeffneVerbindung({ emulator, ...config }) {
     /** Firebase meldet dabei alle Geräte ab; ausgeschaltet ist es dann trotzdem. */
     async codeAus() { try { await multiFactor(auth.currentUser).unenroll(faktor()); } catch (e) { if (e.code !== 'auth/user-token-expired') throw e; } },
     abmelden: () => signOut(auth),
+    /** Der Briefkasten, siehe briefkasten.js. */
+    fach(uid) {
+      const kaesten = collection(db, 'briefkasten'), alle = collection(db, 'notizen', uid, 'dinge');
+      return {
+        lausche(melde, fehler) {
+          const innen = new Map(), aus = (z) => { innen.get(z)?.(); innen.delete(z); };
+          const aussen = onSnapshot(query(kaesten, where('uid', '==', uid)), { includeMetadataChanges: true }, (s) => {
+            if (s.metadata.fromCache) return;
+            const da = s.docs.filter((d) => !d.metadata.hasPendingWrites).map((d) => d.id).sort(); for (const z of [...innen.keys()]) if (!da.includes(z)) aus(z);
+            melde({ zugaenge: da });
+            for (const z of da) if (!innen.has(z)) innen.set(z, onSnapshot(collection(kaesten, z, 'post'), (p) => melde({ briefe: p.docChanges().filter((c) => c.type === 'added').map((c) => ({ zugang: z, id: c.doc.id, zeit: c.doc.data().zeit })) }), () => { if (innen.has(z)) fehler(); }));
+          }, fehler);
+          return () => { aussen(); for (const z of [...innen.keys()]) aus(z); };
+        },
+        nimm: (zugang, id, mache) => runTransaction(db, async (t) => { const ort = doc(kaesten, zugang, 'post', id), b = await t.get(ort); if (!b.exists()) return; t.delete(ort); for (const { k, d } of mache(b.data())) t.set(doc(alle, k), { d, server: serverTimestamp() }); }),
+        richteEin: (zugang) => runTransaction(db, async (t) => { t.set(doc(kaesten, zugang), { uid }); }),
+        schliesse: (zugaenge) => runTransaction(db, async (t) => { for (const z of zugaenge) t.delete(doc(kaesten, z)); }),
+      };
+    },
     tor(uid) {
       const alle = collection(db, 'notizen', uid, 'dinge');
       return {

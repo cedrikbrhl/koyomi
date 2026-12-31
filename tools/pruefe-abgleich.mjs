@@ -4,7 +4,7 @@ let fehler = 0; const ok = (t, w, mehr = '') => { if (!w) fehler++; console.log(
 const P = 'demo-koyomi', ruf = (url, body, method = 'POST') => fetch(url, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer owner' }, body: body && JSON.stringify(body) });
 await ruf(`http://127.0.0.1:9099/emulator/v1/projects/${P}/accounts`, null, 'DELETE'); await ruf(`http://127.0.0.1:8080/emulator/v1/projects/${P}/databases/(default)/documents`, null, 'DELETE');
 for (const n of ['cedrik', 'fremd']) await ruf(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${P}/accounts`, { localId: n, email: `${n}@example.test`, password: 'nur-zum-testen' });
-const CONFIG = `export const VERBINDUNG = { apiKey: 'demo', projectId: '${P}', emulator: '127.0.0.1' }; export const CODE = false;`;
+const CONFIG = `export const VERBINDUNG = { apiKey: 'demo', projectId: '${P}', emulator: '127.0.0.1' }; export const CODE = false; export const POST = false;`;
 async function geraet(opt) {
   const c = await chrome({ heute: '2026-12-30', daten: null, ...opt });
   await c.s('Fetch.enable', { patterns: [{ urlPattern: '*config.js' }] }); c.beiEreignis('Fetch.requestPaused', (p) => c.s('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }], body: Buffer.from(CONFIG).toString('base64') }));

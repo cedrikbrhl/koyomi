@@ -10,3 +10,5 @@ export const VERBINDUNG = {
 };
 // Anmeldung mit Code aus einer App anbieten. Erst auf true, wenn es in Firebase freigeschaltet ist (docs/anmeldung-mit-code.md). Wer den Code schon hat, wird immer danach gefragt.
 export const CODE = false;
+// Vom iPhone aufschreiben mit einem Kurzbefehl. Erst auf true, wenn firestore.rules mit dem Briefkasten in Firebase steht (docs/kurzbefehl.md).
+export const POST = false;

@@ -25,7 +25,7 @@ const dienst = createServer(async (q, a) => {
   try { a.end(JSON.stringify((ANTWORT[weg] ?? nein(`unbekannt ${weg}`))(b))); } catch (e) { a.statusCode = 400; a.end(JSON.stringify({ error: { code: 400, message: e.message, errors: [{ message: e.message }] } })); }
 }); await new Promise((r) => { dienst.listen(9099, '127.0.0.1', r); });
 async function geraet(opt = {}, an = true) {
-  const c = await chrome({ heute: '2026-12-30', ...opt }); const text = `export const VERBINDUNG = { apiKey: 'demo', projectId: 'demo-koyomi', emulator: '127.0.0.1' }; export const CODE = ${an};`;
+  const c = await chrome({ heute: '2026-12-30', ...opt }); const text = `export const VERBINDUNG = { apiKey: 'demo', projectId: 'demo-koyomi', emulator: '127.0.0.1' }; export const CODE = ${an}; export const POST = false;`;
   await c.s('Fetch.enable', { patterns: [{ urlPattern: '*config.js' }] }); c.beiEreignis('Fetch.requestPaused', (p) => c.s('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }], body: Buffer.from(text).toString('base64') }));
   await c.lade(); await c.js('tagein.einstellungen()'); return c;
 }

@@ -1,5 +1,5 @@
 // Koyomi, Hilfe: hier steht alles, was die App kann, damit sie es sonst nirgends erklären muss.
-import { CODE } from './config.js';
+import { CODE, POST } from './config.js';
 
 /** Abschnitte mit [Frage, Antwort]. `finger`: Handy oder Tablet, `mac`: die Mac-App. */
 export function hilfe({ finger, mac }) {
@@ -40,6 +40,7 @@ export function hilfe({ finger, mac }) {
     { name: 'Geräte und Sicherheit', bild: 'person', punkte: [
       ['Abgleich', 'Melde dich auf jedem Gerät in den Einstellungen an, dann ist überall dasselbe. Ohne Anmeldung bleiben deine Texte nur auf diesem Gerät.'],
       CODE && ['Anmeldung mit Code', 'In den Einstellungen unter „Mit Code schützen“. Danach brauchst du beim Anmelden außer dem Passwort einen Code aus der App „Passwörter“. Auf einem angemeldeten Gerät fragt Koyomi nicht danach.'],
+      POST && ['Vom iPhone aufschreiben', 'Ein Kurzbefehl schreibt direkt in Koyomi. Einrichten geht in den Einstellungen unter „Vom iPhone aufschreiben“. Danach legst du ihn als Widget „Kurzbefehle“ auf den Home-Bildschirm. Er braucht Internet, und sein Zugang kann nur einwerfen, nichts lesen.'],
       ['Ohne Netz', 'Koyomi läuft weiter. Deine Änderungen gehen raus, sobald wieder Verbindung da ist.'],
       ['Papierkorb', 'Gelöschtes liegt dort 30 Tage. Direkt danach hilft auch „Rückgängig“.'],
       ['Sicherung', '„Sicherung speichern“ legt alles in eine Datei. „Sicherung zurückspielen“ holt Gelöschtes wieder. Was du seitdem geändert hast, bleibt, wie es jetzt ist.'],

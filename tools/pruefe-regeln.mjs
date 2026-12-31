@@ -28,4 +28,23 @@ for (const wer of ['ich', 'anderer', null]) {
   soll(`${wer}: quer über alle suchen`, await ruf(wer, ':runQuery', { structuredQuery: { from: [{ collectionId: 'dinge', allDescendants: true }] } }), false);
   soll(`${wer}: andere Sammlung lesen`, await ruf(wer, '/sonst/a'), false); soll(`${wer}: andere Sammlung schreiben`, await lege(wer, 'sonst/b'), false);
 }
+// Der Briefkasten: Einwerfen kann, wer den Zugang kennt. Lesen und leeren kann nur, wem er gehört.
+const Z = 'z'.repeat(40), t = (x) => ({ stringValue: x }), POST = { text: t('Milch'), art: t('aufgabe'), zeit: t('2026-12-31T12:00:00+01:00') };
+const wirf = (wer, z, fields = POST) => ruf(wer, `/briefkasten/${z}/post`, { fields }), kasten = (wer, z, fields) => ruf(wer, `/briefkasten?documentId=${z}`, { fields });
+const meine = (wer, wem) => ruf(wer, ':runQuery', { structuredQuery: { from: [{ collectionId: 'briefkasten' }], ...(wem ? { where: { fieldFilter: { field: { fieldPath: 'uid' }, op: 'EQUAL', value: t(wem) } } } : {}) } });
+soll('Einwurf ohne Briefkasten', await wirf(null, Z), false);
+soll('Briefkasten ohne Anmeldung', await kasten(null, Z, { uid: t('ich') }), false); soll('Briefkasten für andere', await kasten('anderer', Z, { uid: t('ich') }), false);
+soll('kurzer Zugang', await kasten('ich', 'kurz', { uid: t('ich') }), false); soll('Briefkasten mit mehr', await kasten('ich', Z, { uid: t('ich'), mehr: t('x') }), false);
+soll('eigener Briefkasten', await kasten('ich', Z, { uid: t('ich') }), true); soll('Briefkasten übernehmen', await ruf('anderer', `/briefkasten/${Z}`, { fields: { uid: t('anderer') } }, 'PATCH'), false);
+for (const wer of ['ich', 'anderer', null]) {
+  const darf = wer === 'ich', n = wer ?? 'ohne Anmeldung';
+  soll(`${n}: einwerfen`, await wirf(wer, Z), true); soll(`${n}: falscher Zugang`, await wirf(wer, 'y'.repeat(40)), false);
+  await ruf('chef', `/briefkasten/${Z}/post?documentId=brief-${n.slice(0, 3)}`, { fields: POST }); const brief = `/briefkasten/${Z}/post/brief-${n.slice(0, 3)}`;
+  soll(`${n}: Post lesen`, await ruf(wer, `/briefkasten/${Z}/post`), darf); soll(`${n}: einen Brief lesen`, await ruf(wer, brief), darf);
+  soll(`${n}: Brief ändern`, await ruf(wer, brief, { fields: POST }, 'PATCH'), false); soll(`${n}: Brief entfernen`, await ruf(wer, brief, null, 'DELETE'), darf);
+  soll(`${n}: Briefkasten lesen`, await ruf(wer, `/briefkasten/${Z}`), darf); soll(`${n}: alle Briefkästen`, await meine(wer), false); soll(`${n}: meinen suchen`, await meine(wer, 'ich'), darf);
+  soll(`${n}: Post quer suchen`, await ruf(wer, ':runQuery', { structuredQuery: { from: [{ collectionId: 'post', allDescendants: true }] } }), false);
+}
+for (const [n, f] of [['zu lang', { ...POST, text: t('x'.repeat(4001)) }], ['leer', { ...POST, text: t('') }], ['andere Art', { ...POST, art: t('seite') }], ['ohne Zeit', { text: POST.text, art: POST.art }], ['lange Zeit', { ...POST, zeit: t('x'.repeat(41)) }], ['Zahl', { ...POST, text: { integerValue: 1 } }], ['mehr Felder', { ...POST, mehr: t('x') }]]) soll(`Einwurf ${n}`, await wirf(null, Z, f), false);
+soll('fremder schließt', await ruf('anderer', `/briefkasten/${Z}`, null, 'DELETE'), false); soll('ich schließe', await ruf('ich', `/briefkasten/${Z}`, null, 'DELETE'), true); soll('danach einwerfen', await wirf(null, Z), false);
 console.log(`${gut} Zugriffe wie gewünscht`); console.log(fehler ? `${fehler} Fehler` : 'Regeln in Ordnung'); process.exit(fehler ? 1 : 0);

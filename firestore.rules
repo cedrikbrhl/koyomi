@@ -9,5 +9,21 @@ service cloud.firestore {
       allow create, update: if selbst() && request.resource.data.keys().hasOnly(['d', 'server'])
         && request.resource.data.d is map && request.resource.data.server == request.time;
     }
+    // Der Briefkasten für den Kurzbefehl am iPhone: Wer den langen, zufälligen Zugang kennt, kann etwas einwerfen, sonst nichts.
+    // Lesen und leeren kann nur das Konto, dem er gehört.
+    match /briefkasten/{zugang} {
+      allow read, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && zugang.size() >= 40
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      match /post/{id} {
+        function kasten() { return /databases/$(database)/documents/briefkasten/$(zugang); }
+        allow read, delete: if request.auth != null && get(kasten()).data.uid == request.auth.uid;
+        allow create: if request.resource.data.keys().hasOnly(['text', 'art', 'zeit'])
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000
+          && request.resource.data.art in ['aufgabe', 'text']
+          && request.resource.data.zeit is string && request.resource.data.zeit.size() <= 40
+          && exists(kasten());
+      }
+    }
   }
 }
