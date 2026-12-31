@@ -137,12 +137,35 @@ export function zeigeKalender({ bei, tag, voll = () => false, waehle, rechts = f
 }
 
 /* ---------- Hinweis ---------- */
-let hinweisUhr = 0;
-export function hinweis(text, tat = null, dauer = 6000) {
-  clearTimeout(hinweisUhr); document.querySelector('.hinweis')?.remove();
-  const weg = () => { clearTimeout(hinweisUhr); h.classList.add('geht'); setTimeout(() => h.remove(), 200); };
-  const h = el('div.hinweis', { role: 'status' }, el('span', {}, text), tat ? el('button.tat', { onclick: () => { weg(); tat.tut(); } }, tat.name) : null, knopf('weg', 'Hinweis schließen', weg, 'x'));
-  ohneFokus(h); document.querySelector('.app').append(h); hinweisUhr = setTimeout(weg, dauer);
+/* Kommt kurz über den Fuß und geht von selbst: mit einer Tat nach 5 s, sonst nach gut 2 s. Wer ihn berührt oder mit der Maus darauf steht, hält ihn; nach unten gewischt ist er weg.
+   `BLEIBT` steht, bis man ihn schließt. Kommt etwas Kurzes dazwischen, ist er danach wieder da, sonst löschte ein „Gelöscht“ die Warnung, dass nichts gespeichert wird. */
+export const BLEIBT = Infinity;
+const stehen = []; let gezeigt = null;
+const ansage = el('div.ansage', { role: 'status' }); document.querySelector('.app')?.append(ansage); // steht immer da, sonst liest VoiceOver den ersten Satz nicht vor
+export function hinweis(text, tat = null, dauer = tat ? 5000 : 2200) {
+  const h = { text, tat, dauer };
+  if (dauer === BLEIBT) { const i = stehen.findIndex((x) => x.text === text); if (i >= 0) stehen.splice(i, 1); stehen.push(h); }
+  zeigeHinweis(h); return () => loese(h);
+}
+const loese = (h) => { const i = stehen.indexOf(h); if (i >= 0) stehen.splice(i, 1); if (gezeigt?.h === h) gezeigt.weg(); };
+function zeigeHinweis(h) {
+  gezeigt?.fort(); let uhr = 0, y = null;
+  const app = document.querySelector('.app'), unten = [...app.querySelectorAll('.fuss,.tasten')];
+  const e = el(`div.hinweis${h.dauer === BLEIBT ? '.bleibt' : ''}`, {}, el('span', {}, h.text), h.tat ? el('button.tat', { onclick: () => { loese(h); h.tat.tut(); } }, h.tat.name) : null, h.dauer === BLEIBT ? knopf('weg', 'Hinweis schließen', () => loese(h), 'x') : null);
+  /* Er sitzt immer knapp über dem, was unten gerade steht: Fuß, Tastenleiste oder nichts von beidem. */
+  const setze = () => { const r = app.getBoundingClientRect(), oben = Math.min(r.bottom, ...unten.map((x) => x.getBoundingClientRect()).filter((x) => x.height && x.width).map((x) => x.top)); e.style.setProperty('--ab', `${Math.round(r.bottom - oben)}px`); };
+  const wacht = new ResizeObserver(setze); [app, ...unten].forEach((x) => wacht.observe(x));
+  const los = () => { clearTimeout(uhr); if (h.dauer !== BLEIBT) uhr = setTimeout(weg, h.dauer); }, halt = () => clearTimeout(uhr);
+  const fort = () => { clearTimeout(uhr); wacht.disconnect(); e.remove(); if (gezeigt?.h === h) gezeigt = null; };
+  const weg = () => { clearTimeout(uhr); e.classList.add('geht'); setTimeout(() => { if (gezeigt?.h !== h) return; fort(); ansage.textContent = ''; if (stehen.length) zeigeHinweis(stehen.at(-1)); }, 180); };
+  gezeigt = { h, weg, fort }; ohneFokus(e);
+  e.addEventListener('pointerleave', () => { if (y === null) los(); });
+  e.addEventListener('pointerdown', (x) => { halt(); y = x.clientY; });
+  const um = (x) => Math.max(0, x.clientY - y);
+  e.addEventListener('pointermove', (x) => { if (x.pointerType === 'mouse') { if (x.movementX || x.movementY) halt(); return; } /* nur wer sie bewegt, hält ihn; eine Maus, die zufällig dort liegt, nicht */ if (y === null) return; if (um(x) > 4) { e.setPointerCapture(x.pointerId); e.style.transition = 'none'; e.style.translate = `0 ${um(x)}px`; } });
+  e.addEventListener('pointerup', (x) => { if (y === null) return; const d = x.pointerType === 'mouse' ? 0 : um(x); y = null; e.style.transition = ''; if (d > 18) loese(h); else { e.style.translate = ''; los(); } });
+  e.addEventListener('pointercancel', () => { y = null; e.style.transition = e.style.translate = ''; los(); });
+  setze(); app.append(e); ansage.textContent = h.text; los();
 }
 
 /* ---------- Ziehen in einer Liste ---------- */

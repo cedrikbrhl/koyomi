@@ -5,7 +5,7 @@ import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
 import { befehl, macheEditor } from './editor.js';
 import { hilfe } from './hilfe.js';
-import { GROB, RUHIG, el, hinweis as zeigeHinweis, knopf, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
+import { BLEIBT, GROB, RUHIG, el, hinweis as zeigeHinweis, knopf, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
 import { SEITENZEICHEN, ahne, zeichen } from './zeichen.js';
 import { macheKonto } from './konto.js';
 import { wacheFassung } from './fassung.js';
@@ -42,7 +42,7 @@ const zurueckTat = { name: 'Rückgängig' };
 /** „Rückgängig“ in einem Hinweis gehört zu dem Schritt, von dem er spricht, auch wenn danach schon weitergeschrieben wurde. */
 function hinweis(text, tat = null, dauer) {
   if (tat?.name === 'Rückgängig') { const s = lager.letzterSchritt(), danach = tat.danach; tat = { name: tat.name, tut: () => { rueckgaengig(false, s); danach?.(); } }; }
-  zeigeHinweis(text, tat, dauer);
+  return zeigeHinweis(text, tat, dauer);
 }
 
 /* ---------- Gerüst ---------- */
@@ -61,9 +61,9 @@ const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => 
 const tasten = editor.leiste(); app.append(tasten);
 /* Erst hören, was andere Geräte getan haben, dann aufräumen. */
 let gehoert = false, rettUhr = 0; const retteBald = (ms) => { if (gehoert) { clearTimeout(rettUhr); rettUhr = setTimeout(rette, ms); } }; // auch später noch: Ein anderes Gerät kann jederzeit auf eine gelöschte Seite schreiben
-const rette = () => { const n = taten.rette(); if (n) hinweis(`${n === 1 ? 'Eine Zeile lag' : `${n} Zeilen lagen`} auf einer gelöschten Seite. Jetzt unter Später.`, { name: 'Ansehen', tut: () => zeige(SPAETER) }, 12000); };
+const rette = () => { const n = taten.rette(); if (n) hinweis(`${n === 1 ? 'Eine Zeile lag' : `${n} Zeilen lagen`} auf einer gelöschten Seite. Jetzt unter Später.`, { name: 'Ansehen', tut: () => zeige(SPAETER) }, BLEIBT); };
 const nachHoeren = () => { lager.raeumeAuf(); gehoert = true; retteBald(15000); };
-const konto = macheKonto({ lager, beiGehoert: nachHoeren, beiAbgemeldet: () => hinweis('Der Abgleich ist aus. Melde dich neu an.', { name: 'Anmelden', tut: () => oeffneBlatt('einstellungen') }, 8000), beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
+const konto = macheKonto({ lager, beiGehoert: nachHoeren, beiAbgemeldet: () => hinweis('Der Abgleich ist aus. Melde dich neu an.', { name: 'Anmelden', tut: () => oeffneBlatt('einstellungen') }, BLEIBT), beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
 
 /* ---------- Wo bin ich ---------- */
 const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf jeder Seite war, und woher man kam
@@ -121,10 +121,11 @@ function zeichneRest() {
   const f = fortschritt(lager.zeilen(), jetzt); sageMac('stand', { offen: f.offen, anteil: f.gesamt ? f.fertig / f.gesamt : -1, zurueck: lager.kannZurueck() });
   document.title = MAC ? 'Koyomi' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Koyomi`;
 }
+let warnung = null;
 lager.beobachte((was) => {
-  if (was.art === 'gesichert') { if (!lager.gesichert) hinweis('Auf diesem Gerät lässt sich gerade nichts speichern. Lass die App offen, deine Änderungen sind noch da.', null, 20000); return; }
+  if (was.art === 'gesichert') { if (lager.gesichert) { warnung?.(); warnung = null; } else warnung = hinweis('Auf diesem Gerät lässt sich gerade nichts speichern. Lass die App offen, deine Änderungen sind noch da.', null, BLEIBT); return; }
   vollSet = null; staende.clear(); baumDa = null;
-  if (was.doppelt) setTimeout(() => hinweis(`${was.doppelt === 1 ? 'Eine Zeile wurde' : `${was.doppelt} Zeilen wurden`} auf zwei Geräten zugleich geändert. Beide Versionen stehen untereinander.`, null, 12000));
+  if (was.doppelt) setTimeout(() => hinweis(`${was.doppelt === 1 ? 'Eine Zeile wurde' : `${was.doppelt} Zeilen wurden`} auf zwei Geräten zugleich geändert. Beide Versionen stehen untereinander.`, null, BLEIBT));
   if (!istTag(ort) && ort !== SPAETER && !lebt(lager.seite(ort))) { zeige(jetzt); return; }
   zeichne(); if (was.art !== 'fremd') ordne(); else retteBald(7e4); baldRest();
 });
@@ -188,7 +189,7 @@ function aktionen(bei, rechts = true) {
     KLEIN && { name: 'Seiten und Suche', bild: 'suche', tut: () => oeffneBlatt() },
     GROB.matches && lager.kannZurueck() && { name: 'Rückgängig', bild: 'zurueck', tut: () => rueckgaengig() },
     offene.length && ort >= jetzt && { name: `${offene.length === 1 ? 'Offenes' : `${offene.length} Offene`} auf ${tagWort(plus(ort, 1), jetzt)}`, bild: 'rechts', tut: () => { taten.aufTag(offene.filter((z) => !offene.some((x) => x !== z && taten.anhang(x.id).some((q) => q.id === z.id))).map((z) => z.id), plus(ort, 1)); hinweis(`Auf ${tagWort(plus(ort, 1), jetzt)} verschoben`, zurueckTat); } },
-    { name: 'Als Text kopieren', bild: 'blatt', tut: async () => { const t = `# ${istTag(ort) ? `${TAGE[wochentag(ort)]}, ${datumText(ort)} ${jahrVon(ort)}` : name(ort)}\n\n${alsText(l, istTag(ort) ? ort : undefined, (id) => name(id))}\n`; try { await navigator.clipboard.writeText(t); hinweis('Kopiert'); } catch { hinweis('Kopieren hat nicht geklappt'); } } },
+    { name: 'Als Text kopieren', bild: 'blatt', tut: async () => { const t = `# ${istTag(ort) ? `${TAGE[wochentag(ort)]}, ${datumText(ort)} ${jahrVon(ort)}` : name(ort)}\n\n${alsText(l, istTag(ort) ? ort : undefined, (id) => name(id))}\n`; try { await navigator.clipboard.writeText(t); hinweis('Kopiert'); } catch { hinweis('Kopieren hat nicht geklappt', null, 5000); } } },
     istTag(ort) && { name: 'Ein Jahr zurück', bild: 'links', tut: () => zeige(imJahr(ort, jahrVon(ort) - 1)) },
     s?.vorlage && !taten.mitgebracht(s.id) && { name: s.vorlage === 'tag' ? 'Für neue Seiten verwenden' : 'Zum Einfügen mit „/“ verwenden', bild: 'blatt', tut: () => { taten.fuerTage(s.id); } },
     s && istMensch(s) && { name: 'Treffen eintragen', bild: 'person', tut: () => trageTreffenEin(s) },
@@ -329,7 +330,7 @@ function oeffneBlatt(sicht = 'suche') {
   const zurueck = (titel, nach) => el('header', {}, knopf('links', 'Zurück', () => { blatt.sicht = nach; blatt.zeichne(); }), el('b', {}, titel), knopf('weg', 'Schließen', schliesseBlatt));
   function zeichneEinstellungen() {
     reihen = [];
-    const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { const n = lager.spieleEin(JSON.parse(await datei.files[0].text())); hinweis(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} zurückgeholt` : 'Alles war schon da'); } catch (e) { hinweis(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message); } } });
+    const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { const n = lager.spieleEin(JSON.parse(await datei.files[0].text())); hinweis(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} zurückgeholt` : 'Alles war schon da'); } catch (e) { hinweis(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message, null, 6000); } } });
     koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), konto.kasten(), reihe('blatt', 'Vorlagen', '', () => { blatt.sicht = 'vorlagen'; blatt.zeichne(); }), el('h3', {}, 'Sichern'),
       reihe('blatt', 'Alles als Text', '', () => gib(`Koyomi ${jetzt}.md`, allesAlsText(lager.zeilen(), lager.seiten()), 'text/markdown')), reihe('schachtel', 'Sicherung speichern', '', () => gib(`Koyomi-Sicherung ${jetzt}.json`, JSON.stringify(lager.sicherung()), 'application/json')), reihe('zurueck', 'Sicherung zurückspielen', '', () => datei.click()), datei, el('hr'),
       MAC ? null : reihe('neu', 'Koyomi aktualisieren', neuText, aktualisiere), reihe('korb', 'Papierkorb', '', () => { blatt.sicht = 'papierkorb'; blatt.zeichne(); }), reihe('hilfe', 'Hilfe', '', () => { blatt.sicht = 'hilfe'; blatt.zeichne(); })].filter(Boolean));
@@ -367,7 +368,7 @@ async function gib(name, inhalt, typ) {
 
 /* ---------- Rückgängig, Tasten, Fokus ---------- */
 function rueckgaengig(vor = false, schritt = null) {
-  const f = vor === true ? lager.vor() : schritt ? lager.nimm(schritt) : lager.zurueck(); if (!f) { hinweis(vor === true ? 'Nichts zu wiederholen' : 'Nichts mehr rückgängig zu machen', null, 2500); return; }
+  const f = vor === true ? lager.vor() : schritt ? lager.nimm(schritt) : lager.zurueck(); if (!f) { hinweis(vor === true ? 'Nichts zu wiederholen' : 'Nichts mehr rückgängig zu machen'); return; }
   const z = f.id && lager.zeile(f.id), da = lebt(z) && zeilen.querySelector(`[data-id="${f.id}"]`);
   if (da && (editor.aktiv || !GROB.matches) && !document.activeElement?.closest?.('.eing, .kopf .titel')) editor.fokussiere(f.id, f.pos);
   else if (!da && lebt(z) && z.ort !== ort && z.tag !== ort) hinweis(`Geändert auf „${name(z.ort)}“`, { name: 'Ansehen', tut: () => zeige(z.ort) }, 4000);
@@ -420,7 +421,7 @@ async function ladeNeu(sage = false) { await lager.gespeichert(); if (sage) sich
 function neueFassung() {
   if (!neuDa || sucht) return;
   if (!schreibtGerade() && !blatt && !schwebendes() && (document.hidden || (letzteTat < sichtbarSeit && Date.now() - sichtbarSeit < 15e3))) { ladeNeu(); return; }
-  hinweis('Es gibt eine neue Version von Koyomi', { name: 'Laden', tut: () => ladeNeu(true) }, 20000);
+  hinweis('Es gibt eine neue Version von Koyomi', { name: 'Laden', tut: () => ladeNeu(true) }, BLEIBT);
 }
 const setzeNeuText = (t) => { neuText = t; if (blatt?.sicht === 'einstellungen') { const r = koerperReihe(); if (r) { let e = r.querySelector('em'); if (!e) r.append(e = el('em', { role: 'status' })); e.textContent = t; } } };
 const koerperReihe = () => [...document.querySelectorAll('.koerper .reihe')].find((r) => r.textContent.startsWith('Koyomi aktualisieren'));
@@ -429,11 +430,11 @@ async function aktualisiere() {
   if (sucht) return; sucht = true; setzeNeuText('Sucht …'); konto.wecke();
   const [was] = await Promise.all([!navigator.onLine ? 'fehler' : fassung ? fassung.suche() : 'aktuell', new Promise((r) => setTimeout(r, 600))]); sucht = false;
   if (was === 'neu') { setzeNeuText('Lädt neu …'); await ladeNeu(true); return; }
-  const text = was === 'aktuell' ? 'Alles aktuell' : 'Keine Verbindung'; setzeNeuText(text); if (blatt?.sicht !== 'einstellungen') hinweis(text, null, 2500);
+  const text = was === 'aktuell' ? 'Alles aktuell' : 'Keine Verbindung'; setzeNeuText(text); if (blatt?.sicht !== 'einstellungen') hinweis(text);
   setTimeout(() => { if (!sucht) setzeNeuText(''); }, 6000);
 }
 function starteFassung() {
-  if (sicher(() => sessionStorage.getItem('koyomi-neu'))) { sicher(() => sessionStorage.removeItem('koyomi-neu')); hinweis('Koyomi ist jetzt aktuell', null, 3000); }
+  if (sicher(() => sessionStorage.getItem('koyomi-neu'))) { sicher(() => sessionStorage.removeItem('koyomi-neu')); hinweis('Koyomi ist jetzt aktuell'); }
   if (MAC || !('serviceWorker' in navigator) || (location.protocol !== 'https:' && !new URLSearchParams(location.search).has('dienst'))) return;
   fassung = wacheFassung({ dienst: navigator.serviceWorker, neu: () => { neuDa = true; neueFassung(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sichtbarSeit = Date.now(); neueFassung(); if (!document.hidden) fassung.sucheBald(); });
