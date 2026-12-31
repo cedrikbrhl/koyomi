@@ -114,19 +114,29 @@ export function tagesblatt(alle, tag) {
 
 const tagVonAufgabe = (z) => (istTag(z.ort) ? z.ort : z.tag);
 const offeneAufgabe = (z) => lebt(z) && z.art === 'aufgabe' && !z.fertig && !z.jaehrlich && z.text.trim() !== '';
-/** Offenes der letzten zwei Wochen. Nichts wird verschoben, das ist nur eine Ansicht. */
-export function offenVonVorher(alle, ab = heute()) {
-  const grenze = plus(ab, -RUECKSTAND_TAGE);
-  return alle.filter((z) => { const t = tagVonAufgabe(z); return offeneAufgabe(z) && !z.ruht && t && t < ab && t >= grenze; })
-    .sort((a, b) => (tagVonAufgabe(a) < tagVonAufgabe(b) ? -1 : tagVonAufgabe(a) > tagVonAufgabe(b) ? 1 : nachRang(a, b)));
+/** Ein Tag mitten im Satz: „auf morgen“, „für Samstag“, „auf den 5. März“. */
+export const tagWort = (t, ab = heute()) => { const n = naehe(t, ab); return /^(Heute|Morgen|Gestern)$/.test(n) ? n.toLowerCase() : /^\d/.test(n) ? `den ${n}` : n; };
+/** Wann war diese Aufgabe dran? Bei Jährlichem der letzte Jahrestag vor `ab`. */
+export function faellig(z, ab = heute()) {
+  if (!z.jaehrlich || !istTag(z.ort)) return tagVonAufgabe(z);
+  const t = imJahr(z.ort, jahrVon(ab)), letzter = t < ab ? t : imJahr(z.ort, jahrVon(ab) - 1); return letzter < z.ort ? null : letzter;
 }
-/** Was auf einem Tag liegen blieb und älter ist oder bewusst ruht. Steht unter „Später“. */
+/** Offenes der letzten zwei Wochen, auch nicht Abgehaktes, das jedes Jahr kommt. Nichts wird verschoben, das ist nur eine Ansicht. */
+export function offenVonVorher(alle, ab = heute()) {
+  const grenze = plus(ab, -RUECKSTAND_TAGE), wann = new Map();
+  for (const z of alle) {
+    if (!lebt(z) || z.art !== 'aufgabe' || z.ruht || (z.fertig && !z.jaehrlich) || !z.text.trim()) continue;
+    const t = faellig(z, ab); if (t && t < ab && t >= grenze && !istFertig(z, t)) wann.set(z, t);
+  }
+  return [...wann.keys()].sort((a, b) => (wann.get(a) < wann.get(b) ? -1 : wann.get(a) > wann.get(b) ? 1 : nachRang(a, b)));
+}
+/** Was auf einem Tag liegen blieb, auch als Termin von einer Seite, und älter ist oder bewusst ruht. Steht unter „Später“. */
 export function liegenGeblieben(alle, ab = heute()) {
   const grenze = plus(ab, -RUECKSTAND_TAGE);
-  return alle.filter((z) => istTag(z.ort) && offeneAufgabe(z) && z.ort < ab && (z.ruht || z.ort < grenze)).sort((a, b) => (a.ort > b.ort ? -1 : a.ort < b.ort ? 1 : nachRang(a, b)));
+  return alle.filter((z) => { const t = tagVonAufgabe(z); return t && offeneAufgabe(z) && t < ab && (z.ruht || t < grenze); }).sort((a, b) => (tagVonAufgabe(a) > tagVonAufgabe(b) ? -1 : tagVonAufgabe(a) < tagVonAufgabe(b) ? 1 : nachRang(a, b)));
 }
 export function offenText(liste, ab = heute()) {
-  const n = liste.length, erster = liste.length ? tagVonAufgabe(liste[0]) : ab, d = abstand(erster, ab);
+  const n = liste.length, erster = liste.length ? faellig(liste[0], ab) : ab, d = abstand(erster, ab);
   if (d === 1) return `${n} offen von gestern`;
   return `${n} offen seit ${d < 7 ? TAGE[wochentag(erster)] : `dem ${datumText(erster)}`}`;
 }
@@ -141,12 +151,12 @@ const sagtEtwas = (z) => z.art === 'seite' || (z.art !== 'strich' && z.text.trim
 /** Tage mit Inhalt, einmal durchgezählt. */
 export function volleTage(alle) { const s = new Set(); for (const z of alle) if (lebt(z) && sagtEtwas(z)) { if (istTag(z.ort)) s.add(z.ort); if (z.tag) s.add(z.tag); for (const t of z.war || []) s.add(t); } return s; }
 
-/** Was in den nächsten Tagen ansteht: Aufgaben und Termine eine Woche voraus, Jährliches zwei. */
+/** Was in den nächsten zwei Wochen ansteht. Notizen nur eine Woche voraus. */
 export function demnaechst(alle, ab = heute()) {
   const l = [];
   for (let i = 1; i <= 14; i++) {
     const tag = plus(ab, i), { eigene, wieder, vonSeiten } = tagesblatt(alle, tag), nah = i <= 7;
-    for (const z of [...wieder, ...vonSeiten, ...eigene]) if (sagtEtwas(z) && !z.einzug && !istFertig(z, tag) && (nah || z.jaehrlich || (z.tag && istTag(z.tag)))) l.push({ tag, z });
+    for (const z of [...wieder, ...vonSeiten, ...eigene]) if (sagtEtwas(z) && !z.einzug && !istFertig(z, tag) && (nah || z.art === 'aufgabe' || z.jaehrlich || (z.tag && istTag(z.tag)))) l.push({ tag, z });
   }
   return l;
 }
@@ -214,9 +224,11 @@ const monatNr = (w) => MONATE.findIndex((m) => m.toLowerCase().startsWith(w.toLo
 
 /** Ein einzelner Ausdruck wie „morgen“, „am Fr“, „in 3 Tagen“, „12.3.“ → Tag oder null. */
 export function deuteTag(ausdruck, ab = heute()) {
-  const a = ausdruck.trim().toLowerCase().replace(/\s+/g, ' ');
+  const a = ausdruck.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^(am )?(?:mo|di|mi|do|fr|sa|so|[a-zäö]+tag|sonnabend)\.?,? (?:den )?(?=\d)/, '$1');
   if (a === 'heute') return ab; if (a === 'morgen') return plus(ab, 1); if (a === 'übermorgen') return plus(ab, 2);
   if (a === 'gestern') return plus(ab, -1);
+  if (/^(nächste|kommende) woche$/.test(a)) return plus(ab, (8 - wochentag(ab)) % 7 || 7);
+  if (/^(am|dieses|kommendes) wochenende$/.test(a)) return plus(ab, (6 - wochentag(ab) + 7) % 7);
   let m = a.match(/^(?:am |nächsten |kommenden )?([a-zäöü]+)\.?$/);
   if (m && m[1] in WOCHENTAGE) { const n = (WOCHENTAGE[m[1]] - wochentag(ab) + 7) % 7; return plus(ab, n || 7); }
   m = a.match(/^in (\d{1,3}|[a-zäöü]+) (tag|tagen|woche|wochen|monat|monaten|jahr|jahren)$/);
@@ -236,22 +248,30 @@ export function deuteTag(ausdruck, ab = heute()) {
   }
   return null;
 }
-const AUSDRUCK = `heute|morgen|übermorgen|(?:am |nächsten |kommenden )?(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|mo|di|mi|do|fr|sa|so)|in (?:\\d{1,3}|einem|einer|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) (?:tagen|tag|wochen|woche|monaten|monat|jahren|jahr)|(?:am )?\\d{1,2}\\.\\s?\\d{1,2}\\.(?:\\d{4}|\\d{2})?|(?:am )?\\d{1,2}\\.? (?:${MONATSNAME})\\.?(?: \\d{4})?`;
-const AM_ENDE = new RegExp(`(?:^|\\s)(${AUSDRUCK})$`, 'i'), AM_ANFANG = new RegExp(`^(${AUSDRUCK})[:,]?\\s+(?=\\S)`, 'i');
-/** Findet am Anfang oder Ende einer Eingabe ein Datum. „bis Freitag“, „am Morgen“ und „so“ im Satz bleiben Text. */
+const TAGLANG = 'montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag', TAGKURZ = 'mo|di|mi|do|fr|sa|so', DAVOR = `(?:(?:${TAGLANG}|${TAGKURZ})\\.?,? (?:den )?)?`;
+const LANG = `heute|morgen|übermorgen|(?:am |nächsten |kommenden )?(?:${TAGLANG})|(?:am|dieses|kommendes) wochenende|(?:nächste|kommende) woche|in (?:\\d{1,3}|einem|einer|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn) (?:tagen|tag|wochen|woche|monaten|monat|jahren|jahr)|(?:am )?${DAVOR}\\d{1,2}\\.\\s?\\d{1,2}\\.(?:\\d{4}|\\d{2})?|(?:am )?${DAVOR}\\d{1,2}\\.? (?:${MONATSNAME})\\.?(?: \\d{4})?`;
+const KURZ = `(?:am |nächsten |kommenden )?(?:${TAGKURZ})`, STUNDE = '\\d{1,2}(?:[:.]\\d{2})?';
+/* „Freitag 14 Uhr“, „morgen Abend“: Die Zeit gehört zum Tag, bleibt aber im Text stehen, denn Koyomi kennt nur Tage. */
+const ZEIT = `(?:,? (früh|morgens?|vormittags?|mittags?|nachmittags?|abends?|nachts?))?(?:,? ((?:(?:um|gegen|ab) )?${STUNDE}(?: ?(?:-|–|bis) ?${STUNDE})? ?uhr|(?:um|gegen|ab) ${STUNDE}|\\d{1,2}:\\d{2}))?`;
+const AM_ENDE = new RegExp(`(?:^|\\s)(${LANG}|${KURZ})${ZEIT}[.!?]?$`, 'i'), AM_ANFANG = new RegExp(`^(${LANG}|${KURZ})${ZEIT}([:,]?)\\s+(?=\\S)`, 'i');
+/* „Mama Freitag anrufen“: mitten im Satz nur, wenn danach noch wenige Worte und ein Tunwort kommen */
+const MITTEN = new RegExp(`\\s(${LANG})${ZEIT}\\s+(?=(?:\\S+ ){0,2}[a-zäöüß]*(?:en|ern|eln)$)`, 'i');
+const HAELT = /(?:^|\s)(bis|seit|vom|von|ab|vor|nach|jeden|am|zum|zu|für|ist|wie|und|oder)$/i, HAELT_WOCHENTAG = /(?:^|\s)(der|den|dem|das|dieser|jeder|jedem|letzte[nr]?|vergangene[nr]?|vorige[nr]?)$/i, HAELT_ZAHL = /(?:^|\s)(version|fassung|kapitel|abschnitt|absatz|punkt|teil|seite|zimmer|nummer|nr\.?|ios|macos|android|§)$/i;
+const ausgeschrieben = (w) => { const k = w.toLowerCase().replace(/s$/, ''); return k === 'früh' ? 'früh' : `${k}s`; };
+/** Findet in einer Eingabe ein Datum. „bis Freitag“, „am Morgen“, „Version 1.2.“ und „so“ im Satz bleiben Text. */
 export function leseEingabe(text, ab = heute()) {
   const roh = text.trim();
-  for (const [re, ende] of [[AM_ENDE, true], [AM_ANFANG, false]]) {
+  for (const [re, wo] of [[AM_ENDE, 'ende'], [AM_ANFANG, 'anfang'], [MITTEN, 'mitten']]) {
     const m = roh.match(re);
     if (!m) continue;
-    const wort = m[1], kurzform = /^(so|do|mi|di|sa|fr|mo)$/i.test(wort);
-    if (/^so$/i.test(wort) && !(ende && wort === 'So')) continue;
-    if (!ende && kurzform && wort[0] !== wort[0].toUpperCase()) continue;
-    if (wort === 'Morgen' && ende) continue; // „Guten Morgen“, „am Morgen“
-    const rest = (ende ? roh.slice(0, m.index) : roh.slice(m[0].length)).trim();
-    if (!rest || (ende && /(?:^|\s)(bis|seit|vom|von|ab|vor|nach|jeden|am|zum|zu|für|ist|wie|und|oder)$/i.test(rest))) continue;
+    const [, wort, tageszeit, uhr] = m, kurzform = new RegExp(`^(?:${TAGKURZ})$`, 'i').test(wort), davor = roh.slice(0, m.index).trim().replace(/,$/, ''), danach = roh.slice(m.index + m[0].length).trim();
+    if (/^so$/i.test(wort) && !(wo === 'ende' && wort === 'So')) continue;
+    if (wo === 'anfang' && kurzform && (wort[0] !== wort[0].toUpperCase() || !(m[4] || uhr || tageszeit))) continue; // „Fr: Müll raus“, aber nicht „Fr Müller“
+    if (wort === 'Morgen' && wo !== 'anfang' && !uhr) continue; // „Guten Morgen“, „am Morgen“
+    if (!davor && !danach) continue;
+    if (HAELT.test(davor) || (/[a-z]tag$|abend$/i.test(wort) && HAELT_WOCHENTAG.test(davor)) || (/^\d/.test(wort) && HAELT_ZAHL.test(davor)) || (/^in /i.test(wort) && new RegExp(`(?:${TAGLANG})$`, 'i').test(davor))) continue;
     const tag = deuteTag(wort, ab);
-    if (tag) return { text: rest, tag, wort };
+    if (tag) return { text: [davor, tageszeit && (wo === 'anfang' ? ausgeschrieben(tageszeit).replace(/^./, (c) => c.toUpperCase()) : ausgeschrieben(tageszeit)), uhr, danach].filter(Boolean).join(' '), tag, wort };
   }
   return { text: roh, tag: null, wort: '' };
 }

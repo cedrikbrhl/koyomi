@@ -33,9 +33,24 @@ test('Datumssprache: in der Eingabe', () => {
   }
 });
 
+test('Datumssprache: mit Uhrzeit, Tageszeit und Satzzeichen, und mitten im Satz', () => {
+  for (const [e, text, tag] of [
+    ['Zahnarzt Freitag 14 Uhr', 'Zahnarzt 14 Uhr', '2027-01-01'], ['Zahnarzt am Freitag um 14:30', 'Zahnarzt um 14:30', '2027-01-01'], ['Zahnarzt morgen um 10', 'Zahnarzt um 10', '2026-12-31'], ['Essen am 12.3. um 15 Uhr', 'Essen um 15 Uhr', '2027-03-12'], ['Kurs Samstag 14-16 Uhr', 'Kurs 14-16 Uhr', '2027-01-02'],
+    ['Kino morgen Abend', 'Kino abends', '2026-12-31'], ['morgen Abend Wäsche', 'Abends Wäsche', '2026-12-31'], ['heute Abend Wäsche', 'Abends Wäsche', '2026-12-30'], ['Brot, Milch morgen', 'Brot, Milch', '2026-12-31'], ['Mama anrufen morgen früh', 'Mama anrufen früh', '2026-12-31'], ['Laufen Freitag morgen', 'Laufen morgens', '2027-01-01'], ['Kino morgen Abend 20 Uhr', 'Kino abends 20 Uhr', '2026-12-31'], ['Freitag 14 Uhr Zahnarzt', '14 Uhr Zahnarzt', '2027-01-01'], ['Do 14 Uhr Zahnarzt', '14 Uhr Zahnarzt', '2026-12-31'],
+    ['Tom anrufen Samstag!', 'Tom anrufen', '2027-01-02'], ['Müll morgen.', 'Müll', '2026-12-31'], ['Termin Donnerstag, 7. Januar', 'Termin', '2027-01-07'], ['Termin am Do 7.1. 18 Uhr', 'Termin 18 Uhr', '2027-01-07'],
+    ['Flug buchen nächste Woche', 'Flug buchen', '2027-01-04'], ['Keller am Wochenende', 'Keller', '2027-01-02'], ['Mama Freitag anrufen', 'Mama anrufen', '2027-01-01'], ['Auto in 14 Tagen abholen', 'Auto abholen', '2027-01-13'], ['Oma morgen vom Bahnhof abholen', 'Oma vom Bahnhof abholen', '2026-12-31'],
+    ...['Fr Müller anrufen', 'Di Lorenzo schauen', 'Do it yourself', 'Version 1.2.', 'Zimmer 5 Mai', 'Fotos letzten Freitag', 'Der Freitag', 'Abgabe bis Freitag 14 Uhr', 'Rezept für Samstag suchen', 'Flug Montag in einer Woche', 'Notiz zum Morgen'].map((t) => [t, t, null])]) {
+    const r = K.leseEingabe(e, AB); assert.equal(r.text, text, e); assert.equal(r.tag, tag, e);
+  }
+});
+test('Nichts Offenes fällt aus dem Blick: Seitenaufgaben und Jährliches', () => {
+  const alle = [z('seite', 'Seite alt', { tag: '2026-12-01' }), z('2026-12-02', 'Tag alt'), z('2025-12-28', 'Reifen', { jaehrlich: true }), z('2025-12-27', 'getan', { jaehrlich: true, fertig: '2026-12-27' }), z('2020-12-28', 'Gedenktag', { jaehrlich: true, art: 'text' }), z('2027-12-29', 'kommt erst', { jaehrlich: true })];
+  assert.deepEqual(K.offenVonVorher(alle, AB).map((x) => x.text), ['Reifen']); assert.equal(K.faellig(alle[2], AB), '2026-12-28'); assert.equal(K.faellig(alle[2], '2027-01-03'), '2026-12-28'); assert.equal(K.offenText(K.offenVonVorher(alle, AB), AB), '1 offen seit Montag');
+  assert.deepEqual(K.liegenGeblieben(alle, AB).map((x) => x.text), ['Tag alt', 'Seite alt']);
+});
 test('Offenes: nur Aufgaben der letzten 14 Tage, Seitenaufgaben mit Tag eingeschlossen', () => {
   const alle = [z('2026-12-29', 'gestern'), z('2026-12-29', 'erledigt', { fertig: '2026-12-29' }), z('2026-12-10', 'alt'), z('2026-12-28', 'ruht', { ruht: true }), z('2026-12-29', 'Text', { art: 'text' }), z('seite', 'von Seite', { tag: '2026-12-28' }), z(AB, 'heute'), z('2026-12-29', '  '), z('2026-12-29', 'weg', { geloescht: 1 }), z('2026-12-29', 'jedes Jahr', { jaehrlich: true })];
-  assert.deepEqual(K.offenVonVorher(alle, AB).map((x) => x.text), ['von Seite', 'gestern']);
+  assert.deepEqual(K.offenVonVorher(alle, AB).map((x) => x.text), ['von Seite', 'gestern', 'jedes Jahr']);
   assert.deepEqual(K.liegenGeblieben(alle, AB).map((x) => x.text), ['ruht', 'alt']);
 });
 test('Offenes: Text der Zeile', () => {
@@ -91,9 +106,9 @@ test('Geburtstag lesen: mit und ohne Jahr, Unsinn nicht', () => {
   assert.equal(K.leseGeburtstag('Geburtstag: 14.3.94', AB)?.jahr, 1994); assert.equal(K.leseGeburtstag('Geburtstag: 14.03.', AB)?.jahr, null);
   for (const t of ['Geburtstag:', 'Geburtstag: ', 'Geburtstag: weiß ich nicht', 'Geschenk zum Geburtstag am 3.4.']) assert.equal(K.leseGeburtstag(t, AB), null, t);
 });
-test('Demnächst: nahe Tage ganz, fernere nur Jährliches und Termine', () => {
-  const l = K.demnaechst([z(AB, 'heute'), z('2027-01-02', 'nah'), z('2027-01-02', 'darunter', { einzug: 1 }), z('2027-01-10', 'fern'), z('1990-01-10', 'Mara hat Geburtstag', { art: 'text', jaehrlich: true }), z('s', 'von der Seite', { tag: '2027-01-12' }), z('2027-01-03', 'schon getan', { fertig: AB })], AB);
-  assert.deepEqual(l.map((x) => [x.tag, x.z.text]), [['2027-01-02', 'nah'], ['2027-01-10', 'Mara hat Geburtstag'], ['2027-01-12', 'von der Seite']]);
+test('Demnächst: Aufgaben und Termine zwei Wochen voraus, Notizen eine', () => {
+  const l = K.demnaechst([z(AB, 'heute'), z('2027-01-02', 'nah'), z('2027-01-02', 'darunter', { einzug: 1 }), z('2027-01-10', 'fern'), z('2027-01-10', 'ferne Notiz', { art: 'text' }), z('1990-01-10', 'Mara hat Geburtstag', { art: 'text', jaehrlich: true }), z('s', 'von der Seite', { tag: '2027-01-12' }), z('2027-01-03', 'schon getan', { fertig: AB })], AB);
+  assert.deepEqual(l.map((x) => [x.tag, x.z.text]), [['2027-01-02', 'nah'], ['2027-01-10', 'Mara hat Geburtstag'], ['2027-01-10', 'fern'], ['2027-01-12', 'von der Seite']]);
 });
 test('Vorlagen stehen weder im Seitenbaum noch in der Suche', () => {
   const s = [{ id: 'a', titel: 'Reise', rang: 1, am: 1 }, { id: 'v', titel: 'Reise', rang: 2, am: 1, vorlage: 'seite' }];

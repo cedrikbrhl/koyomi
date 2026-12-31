@@ -4,18 +4,23 @@
 @font-face{font-family:"Tagein Display";src:url(schrift/display.woff2) format("woff2");font-weight:400 800;font-display:swap}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 :root{--h:240;--c:.6;color-scheme:light dark;
- --grund:oklch(.95 calc(.004 + .021*var(--c)) var(--h));--tief:oklch(.9 calc(.006 + .036*var(--c)) var(--h));--tinte:oklch(.27 calc(.06*var(--c)) var(--h));--leise:oklch(.47 calc(.055*var(--c)) var(--h));--akzent:oklch(.5 calc(.05 + .1*var(--c)) var(--h));--aufakzent:#fff;--blatt:oklch(.985 calc(.008*var(--c)) var(--h));
+ --grund:oklch(.95 calc(.004 + .021*var(--c)) var(--h));--tief:oklch(.9 calc(.006 + .036*var(--c)) var(--h));--tinte:oklch(.27 calc(.06*var(--c)) var(--h));--leise:oklch(.47 calc(.055*var(--c)) var(--h));--akzent:oklch(.46 calc(.05 + .1*var(--c)) var(--h));--aufakzent:#fff;--blatt:oklch(.985 calc(.008*var(--c)) var(--h));
  --schatten:0 14px 36px -12px oklch(.3 .06 var(--h)/.35),0 0 0 .5px oklch(.3 .06 var(--h)/.18);--rand:24px;--weich:cubic-bezier(.3,.7,.2,1)}
 :root.zeitlos{--h:260;--c:0;--grund:#fbfbfc;--tief:#ececef;--tinte:#1f2023;--leise:#5d6067;--akzent:#3d4046;--blatt:#fff}
 @media (prefers-color-scheme:dark){
  :root{--grund:oklch(.215 calc(.034*var(--c)) var(--h));--tief:oklch(.285 calc(.046*var(--c)) var(--h));--tinte:oklch(.94 calc(.018*var(--c)) var(--h));--leise:oklch(.74 calc(.045*var(--c)) var(--h));--akzent:oklch(.8 calc(.04 + .075*var(--c)) var(--h));--aufakzent:oklch(.2 .03 var(--h));--blatt:oklch(.255 calc(.04*var(--c)) var(--h));--schatten:0 16px 40px -10px #000a,0 0 0 .5px #fff2}
  :root.zeitlos{--grund:#1c1d20;--tief:#2b2d31;--tinte:#ececef;--leise:#a4a7ae;--akzent:#d5d8de;--aufakzent:#1c1d20;--blatt:#26282c}
+ .blatt,.menue,.kalender{--tief:oklch(.33 calc(.05*var(--c)) var(--h))}.zeitlos :is(.blatt,.menue,.kalender){--tief:#36393e}
+ :is(.menue button,.reihe).an{background:oklch(from var(--tinte) l c h/.13)!important}
 }
 html{background:var(--grund)}html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-body{background:var(--grund);color:var(--tinte);font:17px/26px "Tagein Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;transition:background-color .45s var(--weich)}:root:not(.bereit) body{transition:none}@media (pointer:coarse){body{transition:none}}
+body{background:var(--grund);color:var(--tinte);font:17px/26px "Tagein Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+/* Beim Wechsel des Tages wandern alle Farben gemeinsam, nicht erst der Grund und dann die Knöpfe. */
+@property --grund{syntax:'<color>';inherits:true;initial-value:#888}@property --tief{syntax:'<color>';inherits:true;initial-value:#888}@property --tinte{syntax:'<color>';inherits:true;initial-value:#888}@property --leise{syntax:'<color>';inherits:true;initial-value:#888}@property --akzent{syntax:'<color>';inherits:true;initial-value:#888}@property --blatt{syntax:'<color>';inherits:true;initial-value:#888}
+@media (pointer:fine){:root.bereit{transition:--grund .3s var(--weich),--tief .3s var(--weich),--tinte .3s var(--weich),--leise .3s var(--weich),--akzent .3s var(--weich),--blatt .3s var(--weich)}}
 button,input,textarea{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;border-radius:0;text-align:left;outline:0}
 button{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-:focus-visible:not(textarea,input){outline:2px solid var(--akzent);outline-offset:2px;border-radius:8px}
+:focus-visible:not(textarea,input){outline:2px solid var(--akzent);outline-offset:2px}
 ::selection{background:oklch(from var(--akzent) l c h/.22)}
 [hidden]{display:none!important}
 svg.zn{width:18px;height:18px;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -77,16 +82,18 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .fertig>.k:before{transform:scale(1);opacity:.6}.fertig>.k svg{stroke-dashoffset:0;transition:stroke-dashoffset .22s .1s ease-out}
 .z textarea{transition:color .3s}.z.fertig textarea{color:var(--leise);text-decoration:line-through 1.5px}.z.fertig textarea::placeholder{text-decoration:none}
 .weiter{padding:0 0 10px}@media (pointer:coarse){.weiter{margin-top:-8px}}.weiter .offenzeile{color:var(--leise);font-weight:400}.weiter ul{list-style:none;padding:4px 14px;background:var(--tief);border-radius:16px;margin-bottom:6px}.weiter li{padding:0}.weiter li button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 0;text-align:left}.weiter li span{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}.weiter li small{flex:none;font-size:15px;line-height:24px}.weiter li i{color:var(--leise)}.weiter li svg.zn{width:15px;height:15px}
+/* Die nächsten Tage: Ring heißt Aufgabe, Punkt heißt Notiz, beides klein genug, um nicht nach Abhaken auszusehen. */
+.bald li{position:relative;padding:0 0 0 20px}.bald li:before{content:"";position:absolute;left:3px;top:19px;width:4px;height:4px;border-radius:50%;background:var(--leise)}.bald li.aufgabe:before{left:0;top:16px;width:9px;height:9px;background:none;box-shadow:inset 0 0 0 1.4px var(--akzent)}.bald li:has(.mehrzeile):before{display:none}.bald em{font-style:normal;color:var(--leise)}.weiter li .mehrzeile{color:var(--leise)}
 .k:active:not(.fertig>.k):before{transform:scale(.45)}
 .liste .tx{position:relative;padding-left:20px}.liste .tx:before{content:"";position:absolute;left:4px;top:10.500px;width:5px;height:5px;border-radius:50%;background:var(--akzent)}
 .z.text,.z.liste{line-height:27px;padding-top:2px;padding-bottom:2px;min-height:0}:where(.zeilen) .aufgabe+.text,:where(.zeilen) .aufgabe+.liste{padding-top:14px}:where(.zeilen) .text+.aufgabe,:where(.zeilen) .liste+.aufgabe{padding-top:15px}
-.seite>.k{display:grid;place-items:center;box-shadow:none;color:var(--akzent);margin-right:12px}.seite>.k:before{display:none}.seite>.k svg.zn{position:static;width:20px;height:20px;stroke:currentColor;stroke-width:1.5;stroke-dasharray:none}
+.seite>.k{display:grid;place-items:center;box-shadow:none;color:var(--akzent);margin-right:14px}.seite>.k:before{display:none}.seite>.k svg.zn{position:static;width:20px;height:20px;stroke:currentColor;stroke-width:1.5;stroke-dasharray:none}
 .z.seite{padding-top:6px;padding-bottom:6px;min-height:38px}.z.seite textarea{cursor:pointer;font-weight:600;caret-color:transparent}.z.seite .tx{cursor:pointer}.z.seite .tx:after{font-weight:600}.z.seite.aktiv:before{content:"";position:absolute;inset:0 -10px 0 calc(var(--e) - 10px);border-radius:11px;background:var(--tief);z-index:-1}
 .z.titel{font-weight:650;line-height:24px;letter-spacing:-.01em;padding:24px 0 5px;min-height:0;display:flex}.zeitlos .z.titel{font:650 23px/30px "Tagein Display","Tagein Text";letter-spacing:-.02em;padding:30px 0 5px}.z.unter{font-weight:650;line-height:26px;letter-spacing:-.005em;padding:16px 0 2px;min-height:0}.z.titel+.z.unter{padding-top:4px}.zeilen>.z.titel:first-child,.zeilen>.z.unter:first-child{padding-top:8px}.z.titel:after{display:none}
 .z.strich{min-height:30px;padding:0}.strich .tx:before{content:"";position:absolute;left:0;right:0;top:14px;height:1.5px;border-radius:1px;background:var(--tief)}.strich.aktiv .tx:before{background:var(--akzent)}.strich textarea{caret-color:transparent;height:30px}.strich .tx:after{display:none}
 .wann{display:flex;align-items:center;gap:2px;color:var(--leise);font-size:15px;flex:none;max-width:42%}
 .wann button{padding:0 0 0 12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:26px;position:relative}.wann .tag{color:var(--akzent)}.wann i svg.zn{width:16px;height:16px;vertical-align:-3px}.wann .tag i{display:none}.wann .ziel{display:flex;align-items:center;gap:6px;min-height:26px}.wann .ziel i{flex:none}.wann .link{color:var(--akzent);padding:5px 0 5px 12px}
-.wann .angebot{color:var(--akzent);font-weight:600;padding:0 7px 0 11px;margin-left:12px;border-radius:13px;background:var(--tief);display:flex;align-items:center;gap:1px;animation:rein .2s var(--weich)}.wann .angebot i svg.zn{width:14px;height:14px}.z:not(:focus-within) .angebot{display:none}
+.wann .angebot{color:var(--akzent);font-weight:600;padding:0 7px 0 11px;margin-left:12px;border-radius:13px;background:var(--tief);display:flex;align-items:center;gap:1px;animation:rein .2s var(--weich)}.wann .angebot i svg.zn{width:14px;height:14px}.z:not(:focus-within,.frisch) .angebot{display:none}
 .wann .geburtstag{color:var(--akzent);font-weight:600;padding:0 8px 0 11px;margin-left:12px;border-radius:13px;background:var(--tief);display:flex;align-items:center;gap:4px}.wann .geburtstag i svg.zn{width:14px;height:14px}
 .griff,.tilge{display:none}
 .phantom:not(.erste) textarea::placeholder{color:transparent}.phantom:focus-within textarea::placeholder,.phantom:hover textarea::placeholder{color:var(--leise)}
@@ -107,11 +114,16 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .offenzeile{color:var(--akzent);font-weight:600;font-size:15px;line-height:24px;padding:5px 0 9px;display:flex;align-items:center;gap:3px}.offenzeile svg{transition:transform .25s var(--weich);width:16px;height:16px}[aria-expanded=true]>i svg{transform:rotate(180deg)}
 .offen ul,.liegen ul{list-style:none;padding:0}
 .offen ul{background:var(--tief);border-radius:16px;padding:6px 14px;margin-bottom:6px}
-li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:24px}li>.k{margin-top:1px}li .t{flex:1;min-width:0;overflow-wrap:anywhere;transition:color .3s;user-select:text}li.fertig .t{color:var(--leise);text-decoration:line-through 1.5px}li small{display:block;font-size:13.5px;line-height:18px;color:var(--leise)}li>span{display:flex;flex:none;margin-left:8px}
+li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:24px}li>.k{margin-top:1px}li .t{flex:1;min-width:0;overflow-wrap:anywhere;transition:color .3s;user-select:text}li.fertig .t{color:var(--leise);text-decoration:line-through 1.5px}li small{display:block;overflow-wrap:normal;font-size:13.5px;line-height:18px;color:var(--leise)}li>span{display:flex;flex:none;margin-left:8px}
 .still{color:var(--akzent);font-weight:600;font-size:15px;line-height:24px;padding:5px 8px;margin:-5px 0;border-radius:9px}.still.leise{color:var(--leise);font-weight:500}
-.alle{margin:4px 0 14px -8px;display:flex;gap:8px}.offen li .x{margin-right:-8px}.offen li .x+.x{margin-left:2px}
+.alle{margin:4px 0 14px -8px;display:flex;gap:8px}.offen .aelter{margin:-5px 0 8px -8px}@media (pointer:coarse){.alle .still,.offen .aelter{padding-block:10px;margin-block:0}.alle{margin-block:0 6px}}.offen li .x{margin-right:-8px}.offen li .x+.x{margin-left:2px}
 .x{width:34px;height:34px;display:grid;place-items:center;color:var(--leise);border-radius:50%;margin:-5px -8px -5px 0;flex:none}.x svg.zn{width:16px;height:16px}
-@media (max-width:699px){:root:not(.klein) :is(.offen,.liegen) li{flex-wrap:wrap}:root:not(.klein) :is(.offen,.liegen) li .t{flex:1 0 calc(100% - 40px)}:root:not(.klein) :is(.offen,.liegen) li small{max-width:calc(100% - 210px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root:not(.klein) :is(.offen,.liegen) li>span{margin:-20px 0 0 auto;position:relative}}
+@media (max-width:699px){.app :is(.offen,.liegen) li{flex-wrap:wrap}.app :is(.offen,.liegen) li .t{flex:1 0 calc(100% - 40px)}.app :is(.offen,.liegen) li small{max-width:calc(100% - 210px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app :is(.offen,.liegen) li>span{margin:-20px 0 0 auto;position:relative}}
+/* Die Knöpfe ragen beim Finger nach oben über die erste Zeile. Dort soll ein Tipp den Text treffen, nicht „Heute“. */
+.app{--sicherunten:env(safe-area-inset-bottom);--sicheroben:env(safe-area-inset-top)}
+.offenzeile,.datum{border-radius:9px}:root:not(.klein) .z:is(.text,.liste) .wann{padding-top:2px}.kasten b{font-weight:650}
+:root:not(.klein) .tagname.leer{min-height:0;margin:0 0 14px}@media (pointer:coarse){.koerper header b{margin-left:-7px}}
+@media (max-width:699px) and (pointer:coarse){.app :is(.offen,.liegen) li>span>*{clip-path:inset(10px 0 0)}}
 @media (pointer:coarse){.tx textarea:not(:focus){user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.x{width:44px;height:44px;margin:-10px -12px -10px 4px}li .still{padding:10px 8px;margin:-10px 0}.rund{width:44px;height:44px}.wann .ziel,.wann .link{min-height:42px;margin:-8px -10px -8px 0;padding:0 10px 0 14px}}
 .liegen h2{font:650 17px/24px "Tagein Text";letter-spacing:-.01em;margin:26px 0 4px}
 
@@ -121,8 +133,6 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 /* ---------- Mit Vorlage beginnen, Demnächst ---------- */
 .auswahl{padding-top:22px}.auswahl p{color:var(--leise);font-size:15px;line-height:24px;margin-bottom:8px}.auswahl div{display:flex;flex-wrap:wrap;gap:8px}
 .auswahl button{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 15px 0 11px;border-radius:19px;background:var(--tief);font-size:15px;font-weight:600}.auswahl button i{color:var(--akzent);display:flex}.auswahl svg.zn{width:17px;height:17px}.auswahl button:active{opacity:.7}
-.bald{margin-bottom:26px}.bald h2{font:650 17px/25px "Tagein Text";letter-spacing:-.01em;margin-bottom:4px}
-.bald>button:not(.still){display:flex;gap:12px;width:100%;padding:4px 0;font-size:15px;line-height:22px;text-align:left}.bald small{flex:none;width:78px;white-space:nowrap;color:var(--leise);font-size:14px}.bald span{flex:1;min-width:0;overflow-wrap:anywhere}.bald em{font-style:normal;color:var(--leise)}.bald .still{margin-left:-8px}
 
 /* ---------- Früher ---------- */
 .frueher{padding-top:22px}
@@ -163,12 +173,14 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .zurueck{color:var(--leise)}.menue .zurueck{position:sticky;top:0;z-index:2;background:var(--blatt);border-radius:9px 9px 0 0}.menue .zurueck+.filter{top:36px}@media (pointer:coarse){.menue .zurueck+.filter{top:44px}.kalender .zurueck{min-height:44px!important}}.kalender .zurueck{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;text-align:left}
 .menue .filter{display:block;width:100%;height:38px;padding:0 12px;margin-bottom:6px;border-radius:9px;background:var(--tief);font-size:16px;position:sticky;top:0;z-index:1}.menue .nichts{padding:8px 12px}
 .kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:2px}.kacheln button{justify-content:center;padding:0}.kacheln .n{position:absolute;opacity:0;width:1px;height:1px}.kacheln .bild{color:var(--tinte)}.kacheln button>.bild:last-child:not(:only-of-type){position:absolute;margin:26px 0 0 26px;transform:scale(.6)}.kacheln button{position:relative}
+/* Die Art der Zeile: das ganze Feld ist gewählt, nicht ein Häkchen am Rand. */
+.kacheln button:has(.bild+.n+.bild){background:oklch(from var(--tinte) l c h/.13)}.kacheln button:has(.bild+.n+.bild) .bild:first-child{color:var(--akzent)}.kacheln button .n+.bild{display:none}
 .menue.raster{width:auto;display:grid;grid-template-columns:repeat(5,46px)}.raster button{justify-content:center;padding:0;height:46px}.raster .n,.raster em{display:none}.raster .bild{color:var(--tinte)}.raster svg.zn{width:22px;height:22px}
 @media (pointer:coarse){.menue button{min-height:44px;font-size:16px}.menue button:active{background:var(--tief)}.menue{width:272px}}
-.kalender{width:308px;padding:12px}
+.kalender{width:308px;max-width:calc(100% - 20px);padding:12px}
 .kalender header{display:flex;align-items:center;justify-content:space-between;padding:0 0 4px 10px}.kalender header b{font:650 18px/24px "Tagein Display";letter-spacing:-.02em}.kalender header span{display:flex}.kalender .rund{color:var(--leise)}.monat{font:650 18px/24px "Tagein Display";letter-spacing:-.02em;display:flex;align-items:center;gap:5px;min-height:40px}.monat i{color:var(--leise)}.monat i svg.zn{width:15px;height:15px;transition:transform .2s}.monat[aria-expanded=true] i svg{transform:rotate(180deg)}.monate{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 0 4px}.monate button{height:52px;text-align:center;border-radius:12px;background:var(--tief)}.monate .an{background:var(--akzent);color:var(--aufakzent);font-weight:650}
 .wt,.gitter{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.wt{color:var(--leise);font-size:13px;line-height:24px}
-.gitter button{height:40px;text-align:center;position:relative;border-radius:10px;font-variant-numeric:tabular-nums}.gitter .fremd{opacity:.38}
+.gitter button{height:40px;text-align:center;position:relative;border-radius:10px;font-variant-numeric:tabular-nums}.gitter .fremd{opacity:.62}
 .gitter .voll:after{content:"";position:absolute;left:50%;bottom:4px;width:14px;height:4px;margin-left:-7px;border-radius:2px;background:oklch(.735 calc(.13*(.35 + .65*var(--c))) var(--h))}
 .gitter .heute{font-weight:700;color:var(--akzent)}.gitter .an{background:oklch(.735 calc(.13*(.35 + .65*var(--c))) var(--h));color:#16181c;font-weight:700}.gitter .an.voll:after{background:#16181c88}
 @media (hover:hover){.gitter button:not(.an):hover{background:var(--tief)}}
@@ -179,9 +191,9 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 
 /* ---------- Blatt: Seiten, Suche, Einstellungen ---------- */
 .schleier{position:absolute;inset:0;z-index:20;background:oklch(.2 .02 var(--h)/.26);display:flex;flex-direction:column;justify-content:flex-end;animation:da .2s;transition:opacity .2s}@keyframes da{0%{opacity:0}}
-.blatt{background:var(--blatt);border-radius:24px 24px 0 0;max-height:calc(100% - env(safe-area-inset-top) - 20px);display:flex;flex-direction:column;padding:0 12px;box-shadow:0 -10px 40px -10px oklch(.2 .04 var(--h)/.3);animation:hoch .34s var(--weich);transition:transform .25s var(--weich)}@keyframes hoch{0%{transform:translateY(60%)}}
+.blatt{background:var(--blatt);border-radius:24px 24px 0 0;max-height:calc(100% - env(safe-area-inset-top) - 20px);display:flex;flex-direction:column;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));box-shadow:0 -10px 40px -10px oklch(.2 .04 var(--h)/.3);animation:hoch .34s var(--weich);transition:transform .25s var(--weich)}@keyframes hoch{0%{transform:translateY(60%)}}
 .geht{opacity:0;pointer-events:none}.geht .blatt{transform:translateY(40%)}
-.zug{height:22px;flex:none;display:grid;place-items:center}.zug:before{content:"";width:36px;height:5px;border-radius:3px;background:var(--tief)}
+.zug{height:22px;flex:none;display:grid;place-items:center}.zug:before{content:"";width:36px;height:5px;border-radius:3px;background:oklch(from var(--leise) l c h/.45)}
 .suchfeld{display:flex;align-items:center;gap:10px;height:46px;border-radius:23px;background:var(--tief);padding:0 18px;margin:2px 4px 8px;color:var(--leise);flex:none}.suchfeld input{flex:1;min-width:0;color:var(--tinte);height:100%}
 .koerper{overflow:hidden auto;overscroll-behavior:contain;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);min-height:0}
 .reihe{display:flex;align-items:center;gap:13px;width:100%;min-height:48px;padding:9px 14px;border-radius:12px;line-height:24px}.reihe.an{background:var(--tief)}.reihe i{color:var(--akzent)}.reihe .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.reihe em{font-style:normal;color:var(--leise);font-size:14.5px;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reihe.leise,.reihe.leise i{color:var(--leise)}.reihe:active:not(.korb){background:var(--tief)}
@@ -206,7 +218,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
  :root:not(.klein) .nav{display:flex;flex-direction:column;grid-area:1/1;padding:62px 8px 10px 18px;font-size:15px;line-height:22px;overflow:hidden auto;min-height:0}
  .nav button{display:flex;gap:11px;align-items:center;min-height:34px;flex:none;width:100%;padding:0 10px;color:var(--leise);border-radius:9px;transition:background-color .15s}.nav button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nav button.an{color:var(--tinte);font-weight:650}
  .nav .zweig button:first-child{padding-left:calc(10px + var(--t,0)*18px)}.nav .zweig:has(.auf) button:first-child{padding-right:30px}.nav .zweig .auf{width:26px;height:26px;min-height:0;margin-top:-13px;padding:0;display:grid;gap:0;border-radius:7px}.nav .zweig .auf svg.zn{width:13px;height:13px}
- .nav .seiten{margin-top:22px}.nav .unten{margin-top:auto}.nav .zieht{opacity:.75}
+ .nav .seiten{margin-top:22px}.nav .unten{margin-top:auto;position:sticky;bottom:-10px;background:var(--grund);padding:6px 0 10px;margin-bottom:-10px;z-index:1}.nav em{margin-left:auto;font-style:normal;font-weight:400;font-size:13.5px;color:var(--leise)}.nav .zieht{opacity:.75}
  :root:not(.klein) .roller{grid-area:1/2}
  .oben :is(.start,.start+i),.oben:not(:has(.kam,.pfad)){display:none}
  :root:not(.klein) .fuss{grid-area:2/1/auto/3;padding:6px 28px 12px}:root:not(.klein) .fuss:before{left:232px;height:26px}
@@ -214,7 +226,8 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
  :root:not(.klein) .unt{display:none}:root:not(.klein) .band{margin-top:0}
  :root:not(.klein) .inhalt{padding-top:56px;max-width:660px}
  :root:not(.klein) .rechts{top:4px;bottom:auto}
- :root:not(.klein,.zeitlos) h1{font-size:64px;margin-left:-3px;padding-right:44px}:root.zeitlos:not(.klein) h1{font-size:46px}
+ :root:not(.klein) .blattseite{container-type:inline-size}:root:not(.klein).zeitlos .kopf:has(.oben :is(.kam,.pfad)) .rechts{top:-3px}
+ :root:not(.klein,.zeitlos) h1{font-size:clamp(44px,calc((100cqw - 44px)/6.9),64px);margin-left:-3px;padding-right:44px}:root.zeitlos:not(.klein) h1{font-size:46px}
  :root:not(.klein) .tagname{margin:10px 0 20px}
  :root:not(.klein) .hinweis{bottom:96px}:root.zeitlos:not(.klein) .hinweis{bottom:28px}
  :root:not(.klein).zeitlos .fuss{display:none}
@@ -234,19 +247,20 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
  .griff{z-index:1;display:grid;place-items:center;position:absolute;left:calc(var(--e) - 27px);top:8px;width:24px;height:26px;border-radius:7px;color:var(--leise);opacity:0;cursor:grab;transition:opacity .12s}.z.titel .griff{top:24px}.zeitlos .z.titel .griff{top:32px}.z.unter .griff{top:16px}.z.text .griff,.z.liste .griff{top:3px}.aufgabe+.text .griff,.aufgabe+.liste .griff,:where(.text,.liste)+.aufgabe .griff{top:15px}.z.seite .griff{top:6px}.nav .auf:hover{background:var(--tief)}.z.seite:hover textarea{color:var(--akzent)}.strich .griff{top:2px}.z:hover>.griff,.gemeint>.griff{opacity:.75}.griff:hover{background:var(--tief);opacity:1!important}.phantom .griff,.klein .griff{display:none}
  .tilge{z-index:1;display:grid;place-items:center;position:absolute;right:-30px;top:8px;width:26px;height:26px;border-radius:7px;color:var(--leise);opacity:0;transition:opacity .12s}.tilge svg.zn{width:16px;height:16px}.z:hover>.tilge{opacity:.75}.tilge:hover{background:var(--tief);opacity:1!important}.z.titel .tilge{top:24px}.zeitlos .z.titel .tilge{top:32px}.z.unter .tilge{top:16px}.z.text .tilge,.z.liste .tilge{top:3px}.aufgabe+.text .tilge,.aufgabe+.liste .tilge,:where(.text,.liste)+.aufgabe .tilge{top:15px}.z.seite .tilge{top:6px}.strich .tilge{top:2px}.phantom .tilge{display:none}.klein .tilge{right:-20px;top:4px;width:20px}.klein .z:is(.text,.liste) .tilge{top:0}
  .k:hover:not(.fertig>.k):before{transform:scale(.4)}
- h1 .datum:hover{color:var(--akzent)}.zahl:hover{color:var(--akzent)}.still:hover,.rund:hover,.heim:hover{background:var(--tief)}.bald>button:not(.still):hover span{color:var(--akzent)}.blatt .rund:hover,.blatt .still:hover{background:var(--tief)}
+ h1 .datum:hover{color:var(--akzent)}.zahl:hover{color:var(--akzent)}.still:hover,.rund:hover,.heim:hover{background:var(--tief)}.weiter li button:hover span{color:var(--akzent)}.blatt .rund:hover,.blatt .still:hover{background:var(--tief)}
  .offen ul .still:hover{background:var(--grund)}.wann button:hover{color:var(--tinte)}
  *{scrollbar-width:thin;scrollbar-color:oklch(from var(--tinte) l c h/.2) transparent}
 }
 @media (max-width:699px){.mac:not(.klein) .inhalt{padding-top:46px}}
 
 /* ---------- Fenster in der Menüleiste ---------- */
-.klein .weiter li{padding:0}.klein .weiter li button{padding:6px 0}.klein .weiter li small{font-size:13.5px;line-height:20px}
+.klein .weiter li{padding:0}.klein .weiter li button{padding:6px 0}.klein .weiter li small{font-size:13.5px;line-height:20px}.klein .bald li:before{top:14px}.klein .bald li.aufgabe:before{top:11px}
 .klein{--rand:20px}@media (prefers-color-scheme:light){.klein:not(.zeitlos){--grund:oklch(.935 calc(.004 + .046*var(--c)) var(--h));--tief:oklch(.885 calc(.006 + .062*var(--c)) var(--h));--leise:oklch(.44 calc(.06*var(--c)) var(--h));--akzent:oklch(.47 calc(.05 + .1*var(--c)) var(--h))}}.klein body{font-size:15px;line-height:22px}
 .klein .kopf{padding:18px 20px 0;flex:none}.klein h1,.klein.zeitlos h1{font-size:28px;letter-spacing:-.03em;margin-left:-1px;padding-right:70px}.klein .tagname{font-size:14px;margin:3px 0 11px;min-height:22px}.klein .heim{font-size:13px;line-height:21px;padding:0 10px}.klein .rechts{right:11px;top:11px;bottom:auto}.klein .rund{width:34px;height:34px}.klein .seitenzeichen{display:none}
 .klein .unt{padding:0 20px 6px}.klein .sk{display:none}.klein .eing{min-height:40px;border-radius:20px;padding:0 5px 0 15px}.klein .eing .tx{padding:9px 0;max-height:84px}.klein .plus{width:30px;height:30px}.klein .plus svg{width:15px}.klein .marken{margin:-3px 0 7px -8px}.klein .notiz{width:30px;height:30px}.klein .notiz svg.zn{width:16px;height:16px}.klein .plus svg.zn{width:18px;height:18px}.klein .marke{font-size:13.5px;line-height:25px}
 .klein .inhalt{padding-top:2px;padding-bottom:26px}
 .klein .z{padding-top:6px;padding-bottom:6px;min-height:34px}.klein .z.e1{--e:29px}.klein .z.e2{--e:58px}.klein .k{width:18px;height:18px;margin-right:11px}.klein .z.text,.klein .z.liste{line-height:22px;padding-top:2px;padding-bottom:2px;min-height:0}.klein .aufgabe+.text,.klein .aufgabe+.liste{padding-top:6px}.klein .z.titel,.klein .z.unter{min-height:0}.klein .z.titel{padding:14px 0 3px;line-height:22px;font-size:inherit}.klein .z.unter{padding:9px 0 1px;line-height:22px}.klein .z.seite{min-height:30px;padding-top:4px;padding-bottom:4px}.klein .seite>.k svg.zn{width:17px;height:17px}.klein .oben{margin:-4px 0 4px;font-size:13.5px;line-height:20px;padding-right:80px}.klein .oben button{padding:2px 0}.klein .wann{font-size:13.5px}.klein .wann button{line-height:22px}.klein .liste .tx:before{top:8.500px}
+.klein :is(.offen,.liegen) li small{max-width:calc(100% - 176px)}.klein :is(.offen,.liegen) li>span{margin-top:-20px;gap:0;align-items:center}.klein :is(.offen,.liegen) li>span .still{padding:2px 7px;margin:0}.klein .hinweis{gap:2px;max-width:calc(100% - 20px)}.klein .hinweis span{flex:1 1 auto}
 .klein .offenzeile{font-size:14px;padding:3px 0 5px}.klein li{font-size:14.5px;line-height:20px;padding:6px 0}.klein .still{font-size:13.5px}
 .klein .frueher{padding-top:12px}.klein .jahr{margin:0}.klein .zahl{font-size:16px;line-height:22px}.klein .jahr p{font-size:14px;line-height:20px}.klein .jahr p.aufgabe:before{top:5.500px}
 .klein .oben :is(.start,.start+i),.klein .oben:not(:has(.kam,.pfad)){display:none}

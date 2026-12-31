@@ -17,12 +17,12 @@ test('Absturz direkt nach dem Tippen: die Sofortnotiz rettet den Text', async ()
   const platte = falschePlatte(), notiz = falscheNotiz(), l = await oeffneLager({ platte, notiz }); platte.langsam = 1e4;
   neu(l, 'fast verloren'); assert.equal(platte.m.size, 0); platte.langsam = 0;
   const l2 = await oeffneLager({ platte, notiz }); assert.deepEqual(texte(l2), ['fast verloren']); assert.equal(platte.m.size, 1); assert.equal(l2.ungesendet().length, 1);
-  assert.equal(Object.keys(notiz).length, 0);
+  assert.equal(Object.keys(notiz).filter((n) => n.startsWith('tagein-notiz-')).length, 0);
 });
 test('Datenbank streikt: Status meldet es, Notiz bleibt liegen, danach heilt es', async () => {
   const platte = falschePlatte(), notiz = falscheNotiz(), l = await oeffneLager({ platte, notiz }); platte.kaputt = true;
-  neu(l, 'x'); await warte(); assert.equal(l.gesichert, false); assert.equal(Object.keys(notiz).length, 1);
-  platte.kaputt = false; neu(l, 'y'); await warte(); assert.equal(l.gesichert, true); assert.equal(platte.m.size, 2); assert.equal(Object.keys(notiz).length, 0);
+  neu(l, 'x'); await warte(); assert.equal(l.gesichert, false); assert.equal(Object.keys(notiz).filter((n) => n.startsWith("tagein-notiz-")).length, 1);
+  platte.kaputt = false; neu(l, 'y'); await warte(); assert.equal(l.gesichert, true); assert.equal(platte.m.size, 2); assert.equal(Object.keys(notiz).filter((n) => n.startsWith("tagein-notiz-")).length, 0);
 });
 test('Rückgängig und Wiederholen: anlegen, ändern, löschen', async () => {
   const l = await oeffneLager({ platte: falschePlatte() }), a = neu(l, 'a');
@@ -40,6 +40,12 @@ test('Rückgängig dreht nur die eigenen Felder zurück', async () => {
   const l = await oeffneLager({ platte: falschePlatte() }), a = neu(l, 'a'); l.tue((t) => t.zeile(a.id, { fertig: T }));
   l.uebernimm([{ k: `z:${a.id}`, d: { ...l.zeile(a.id), text: 'von woanders', am: Date.now() + 1000 } }], { vomServer: true });
   l.zurueck(); assert.equal(l.zeile(a.id).text, 'von woanders'); assert.equal(l.zeile(a.id).fertig, null);
+});
+test('Ein bestimmter Schritt geht zurück, Späteres bleibt', async () => {
+  const l = await oeffneLager({ platte: falschePlatte() }), a = neu(l, 'a'), b = neu(l, 'b');
+  l.tue((t) => t.loesche(a.id)); const weg = l.letzterSchritt(); l.tue((t) => t.zeile(b.id, { text: 'bb' })); l.nimm(weg); assert.deepEqual(texte(l), ['a', 'bb']);
+  l.tue((t) => t.zeile(a.id, { fertig: T })); const haken = l.letzterSchritt(); l.tue((t) => t.zeile(a.id, { text: 'aa' })); l.nimm(haken); assert.equal(l.zeile(a.id).text, 'aa'); assert.equal(l.zeile(a.id).fertig, null);
+  assert.equal(l.nimm(haken), null); l.zurueck(); assert.equal(l.zeile(a.id).text, 'a');
 });
 test('Eng gewordene Ränge werden neu gezählt', async () => {
   const l = await oeffneLager({ platte: falschePlatte() }), a = neu(l, 'oben'); neu(l, 'unten');
@@ -142,4 +148,28 @@ test('Kaputte Sicherung: Unsinn in den Feldern macht die App nicht kaputt', asyn
 test('Rückgängig überschreibt keinen neueren Text von woanders', async () => {
   const l = await oeffneLager({ platte: falschePlatte() }), a = neu(l, 'a'); l.tue((t) => t.zeile(a.id, { text: 'ab' })); l.gesendet(l.ungesendet());
   l.uebernimm([{ k: `z:${a.id}`, d: { ...l.zeile(a.id), text: 'vom iPhone', am: Date.now() + 1000 } }], { vomServer: true }); l.zurueck(); assert.equal(l.zeile(a.id).text, 'vom iPhone');
+});
+/** Mehrere Fenster einer App: gemeinsame Datenbank, gemeinsame Sofortnotiz, ein Kanal, und jedes gleicht für sich ab. Der Server braucht `ms` je Weg. */
+async function fensterPaar(server, ms, wie = {}) {
+  const platte = wie.platte ?? falschePlatte(), notiz = wie.notiz ?? falscheNotiz(), alle = [], A = [];
+  for (let i = 0; i < (wie.fenster ?? 2); i++) {
+    const kanal = { postMessage(d) { const x = structuredClone(d); for (const o of alle) if (o !== kanal) setTimeout(() => o.onmessage?.({ data: structuredClone(x) }), 1); } }; alle.push(kanal);
+    const l = await oeffneLager({ platte, notiz, kanal }), t = server.tor(), tor = { lausche: (m, melde, f) => t.lausche(m, (p, n) => { setTimeout(() => melde(p, n), ms); }, f), schreibe: async (p) => { p = structuredClone(p); await warte(ms); const r = await t.schreibe(p); await warte(ms); return r; } };
+    A.push({ l, a: starteAbgleich({ lager: l, tor, pause: 5, nochmal: 20 }) });
+  }
+  return { platte, notiz, A };
+}
+test('Zwei Fenster einer App gleichen ab: Tippen verdoppelt nichts', async () => {
+  const alle = await Promise.all([3, 6, 9, 14].flatMap((ms) => [1, 2, 3].map(async () => {
+    const s = falscherServer(), { A: [a, b] } = await fensterPaar(s, ms); await warte(ms * 3); const x = neu(a.l, ''); let feld = '';
+    for (const c of 'Brot kaufem<n und Mi<<Honig') { feld = a.l.zeile(x.id).text; feld = c === '<' ? feld.slice(0, -1) : feld + c; a.l.tue((q) => q.zeile(x.id, { text: feld }), { buendel: 'x' }); await warte(7); }
+    await warte(ms * 8 + 60); const r = [texte(a.l), texte(b.l)]; a.a.beende(); b.a.beende(); return r;
+  })));
+  for (const [a, b] of alle) { assert.deepEqual(a, ['Brot kaufen und Honig']); assert.deepEqual(b, a); }
+});
+test('Mitten im Senden beendet, danach weitergeschrieben: verdoppelt nichts', async () => {
+  const s = falscherServer(), eins = await fensterPaar(s, 12, { fenster: 1 }), a = eins.A[0]; await warte(40);
+  const x = neu(a.l, 'Hallo Wekt'); await warte(20); a.a.beende();
+  const { A: [b] } = await fensterPaar(s, 12, { fenster: 1, platte: eins.platte, notiz: eins.notiz }); b.l.tue((q) => q.zeile(x.id, { text: 'Hallo Welt' })); await warte(150); b.a.beende();
+  assert.deepEqual(texte(b.l), ['Hallo Welt']);
 });

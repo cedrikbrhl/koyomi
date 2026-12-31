@@ -1,5 +1,6 @@
 // Koyomi, Zeichen: alle Symbole als einfache Linien auf 18 × 18.
 const Z = {
+  kreis: '<circle cx="9" cy="9" r="5.8"/>',
   heute: '<circle cx="9" cy="9" r="5.5"/><path d="M9 3.5V9"/>', suche: '<circle cx="8" cy="8" r="4.8"/><path d="M11.6 11.6L15 15"/>', plus: '<path d="M9 4v10M4 9h10"/>',
   spaeter: '<path d="M3 10.200l1.700-5.700h8.600L15 10.200v4.300H3zM3 10.200h3.400c.3 1.400 1.300 2.200 2.600 2.200s2.300-.8 2.600-2.200H15"/>', menue: '<path d="M3.500 5h11M3.500 9h11M3.500 13h7"/>', mehr: '<path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="2.200"/>', regler: '<path d="M3 6h6M13 6h2M3 12h2M9 12h6"/><circle cx="11" cy="6" r="1.800"/><circle cx="7" cy="12" r="1.800"/>',
   weg: '<path d="M5 5l8 8M13 5l-8 8"/>', runter: '<path d="M5 7.500L9 11.500l4-4"/>', hoch: '<path d="M5 10.500L9 6.500l4 4"/>', links: '<path d="M11 4.500L6.500 9l4.500 4.500"/>', rechts: '<path d="M7 4.500L11.500 9 7 13.500"/>', offen: '<path d="M6.500 5h6.500v6.500M13 5l-8 8"/>', fenster: '<path d="M10.500 3.500h4v4M14.500 3.500L10 8M7.500 14.500h-4v-4M3.500 14.500L8 10"/>',

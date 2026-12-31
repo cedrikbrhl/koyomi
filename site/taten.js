@@ -1,6 +1,6 @@
 // Koyomi, Taten: alles, was man mit Zeilen und Seiten tun kann. Kennt den Speicher, aber keinen Bildschirm.
 import { MITGEBRACHT, zeilenAus } from './vorlagen.js';
-import { SPAETER, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, ordnung, zeilenVon, ziele, lebt } from './kern.js';
+import { SPAETER, faellig, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, ordnung, zeilenVon, ziele, lebt } from './kern.js';
 
 export function macheTaten(lager, { jetzt = heute } = {}) {
   const anhang = (id) => { const z = lager.zeile(id); return z ? mitAnhang(lager.von(z.ort), id) : []; };
@@ -51,6 +51,16 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     aufTag(ids, tag, text) {
       lager.tue((t) => { if (text) t.zeile(ids, { text }); for (const id of [ids].flat()) { const z = lager.zeile(id); if (!z) continue; if (aufSeite(z)) t.zeile(id, { tag, art: 'aufgabe' }); else if (z.ort !== tag) bringe(t, id, tag); else t.zeile(id, { ruht: undefined }); } });
     },
+    /** Liegengebliebenes auf einen Tag holen. Was jedes Jahr kommt, behält sein Datum: Es ist für dieses Mal erledigt, und eine Abschrift liegt auf dem neuen Tag. */
+    holeNach(ids, tag) {
+      const alle = [ids].flat().map((id) => lager.zeile(id)).filter(Boolean), jaehrlich = alle.filter((z) => z.jaehrlich && istTag(z.ort)), rest = alle.filter((z) => !jaehrlich.includes(z));
+      lager.tue((t) => {
+        for (const z of jaehrlich) { t.zeile(z.id, { fertig: faellig(z, jetzt()) ?? jetzt() }); t.neueZeile({ ort: tag, art: 'aufgabe', text: z.text, ...(z.ziel ? { ziel: z.ziel } : {}), ...(z.auch ? { auch: z.auch } : {}), rang: t.platz(tag) }); }
+        for (const z of rest) if (aufSeite(z)) t.zeile(z.id, { tag, art: 'aufgabe' }); else if (z.ort !== tag) bringe(t, z.id, tag); else t.zeile(z.id, { ruht: undefined });
+      });
+    },
+    /** Eine Seite steht wieder ganz oben, nicht mehr unter `bisher`. */
+    nachOben(id, bisher) { const z = lager.von(bisher).find((x) => x.art === 'seite' && x.ziel === id); if (z) lager.tue((t) => t.loesche(z.id)); },
     /** Vergangenes bleibt auf seinem Tag stehen und ruht. Heutiges und Künftiges zieht nach „Später“ um. */
     spaeter(ids) {
       lager.tue((t) => { for (const id of [ids].flat()) { const z = lager.zeile(id); if (!z) continue; if (aufSeite(z)) t.zeile(id, { tag: undefined }); else if (istTag(z.ort) && z.ort < jetzt() && !z.jaehrlich) t.zeile(id, { ruht: true }); else bringe(t, id, SPAETER, { jaehrlich: undefined }); } });

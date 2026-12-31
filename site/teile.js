@@ -23,19 +23,28 @@ export const ohneFokus = (e) => { e.addEventListener('pointerdown', (x) => x.pre
 /* ---------- Schwebendes ---------- */
 let schwebt = null;
 export const schwebendes = () => schwebt;
-export function schliesse(warum) { const s = schwebt; if (!s) return; schwebt = null; s.kasten.remove(); s.schleier?.remove(); removeEventListener('pointerdown', s.ausserhalb, true); s.zu?.(warum); }
+export function schliesse(warum) { const s = schwebt; if (!s) return; schwebt = null; s.kasten.remove(); s.schleier?.remove(); removeEventListener('pointerdown', s.ausserhalb, true); window.visualViewport?.removeEventListener('resize', s.passt); s.zu?.(warum); }
+/** Am Kreis einer Zeile zählt die ganze Zeile, sonst läge das Menü auf ihrer zweiten Textzeile. */
+function stelle(bei) { if (!(bei instanceof Element)) return bei; const r = bei.getBoundingClientRect(), t = bei.matches('.k, .griff') && bei.closest('.z')?.querySelector('.tx')?.getBoundingClientRect(); return t ? { left: r.left, right: r.right, top: Math.min(r.top, t.top), bottom: Math.max(r.bottom, t.bottom) } : r; }
 /** Setzt einen Kasten an ein Element oder Rechteck, immer ganz im sichtbaren Bereich. */
 function schwebe(kasten, { bei, zu, rechts = false, behalte = false }) {
   schliesse('neu');
   const app = document.querySelector('.app'); app.append(kasten);
-  const r = bei instanceof Element ? bei.getBoundingClientRect() : bei, a = app.getBoundingClientRect(), k = { width: kasten.offsetWidth, height: kasten.offsetHeight }, rand = 10;
+  const setze = () => {
+  kasten.style.maxHeight = kasten.style.top = kasten.style.bottom = '';
+  const r = stelle(bei), a = app.getBoundingClientRect(), k = { width: kasten.offsetWidth, height: kasten.offsetHeight }, rand = 10;
   const unten = a.bottom - r.bottom - rand, oben = r.top - a.top - rand, drunter = unten >= k.height + 6 || unten >= oben;
   let hoch = Math.max(120, (drunter ? unten : oben) - 6); if (GROB.matches && k.height > hoch && kasten.matches('.menue')) hoch = [...kasten.querySelectorAll('button')].map((e) => e.offsetTop + e.offsetHeight * .55).findLast((y) => y <= hoch && y > 100) ?? hoch; kasten.style.maxHeight = `${hoch}px`; // ein halb sichtbarer Eintrag zeigt, dass es weitergeht
+  // Passt er weder darüber noch darunter, aber ganz in die App, steht er ganz da, rechts neben dem Kreis der Zeile.
+  if (GROB.matches && !behalte && k.height > hoch) { const sicher = parseFloat(getComputedStyle(app).getPropertyValue('--sicherunten')) || 0, obenab = parseFloat(getComputedStyle(app).getPropertyValue('--sicheroben')) || 0, frei = a.height - rand * 2 - sicher - obenab;
+    if (frei >= k.height) { kasten.style.maxHeight = ''; kasten.style.left = `${a.width - k.width - rand}px`; kasten.style.top = `${drunter ? a.height - k.height - rand - sicher : rand + obenab}px`; kasten.style.transformOrigin = 'right center'; return; } }
   const h = Math.min(k.height, hoch), links = rechts ? r.right - k.width : r.left;
   kasten.style.left = `${Math.max(rand, Math.min(a.width - k.width - rand, links - a.left))}px`; if (drunter) kasten.style.top = `${r.bottom + 6 - a.top}px`; else if (h < r.top - a.top - 6) kasten.style.bottom = `${a.bottom - r.top + 6}px`; else kasten.style.top = `${r.top - h - 6 - a.top}px`; // über der Zeile hängt es an ihr, auch wenn Filtern es kürzer macht
-  kasten.style.transformOrigin = `${rechts ? 'right' : 'left'} ${drunter ? 'top' : 'bottom'}`; kasten.classList.add('da');
-  const s = { kasten, zu, ausserhalb: (e) => { if (!kasten.contains(e.target) && !(bei instanceof Element && bei.contains(e.target))) { schliesse('daneben'); if (!behalte) { e.preventDefault(); const halt = (x) => { x.stopPropagation(); x.preventDefault(); }, nicht = (x) => { if (x.cancelable) x.preventDefault(); }; addEventListener('click', halt, { capture: true, once: true }); addEventListener('touchend', nicht, { capture: true, once: true, passive: false }); setTimeout(() => { removeEventListener('click', halt, true); removeEventListener('touchend', nicht, true); }, 400); } } } };
-  schwebt = s; addEventListener('pointerdown', s.ausserhalb, true);
+  kasten.style.transformOrigin = `${rechts ? 'right' : 'left'} ${drunter ? 'top' : 'bottom'}`;
+  };
+  setze(); kasten.classList.add('da'); let uhr = 0;
+  const s = { kasten, zu, passt: () => { clearTimeout(uhr); uhr = setTimeout(() => { if (schwebt === s && !(bei instanceof Element && !bei.isConnected)) setze(); }, 120); }, ausserhalb: (e) => { if (!kasten.contains(e.target) && !(bei instanceof Element && bei.contains(e.target))) { schliesse('daneben'); if (!behalte) { e.preventDefault(); const halt = (x) => { x.stopPropagation(); x.preventDefault(); }, nicht = (x) => { if (x.cancelable) x.preventDefault(); }; addEventListener('click', halt, { capture: true, once: true }); addEventListener('touchend', nicht, { capture: true, once: true, passive: false }); setTimeout(() => { removeEventListener('click', halt, true); removeEventListener('touchend', nicht, true); }, 400); } } } };
+  schwebt = s; addEventListener('pointerdown', s.ausserhalb, true); window.visualViewport?.addEventListener('resize', s.passt); // geht die Tastatur danach zu, ist mehr Platz
   return s;
 }
 

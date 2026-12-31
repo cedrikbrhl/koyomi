@@ -3,7 +3,7 @@
 // Beendet das iPhone die App dazwischen, holt der nächste Start die Sofortnotiz nach.
 import { ARTEN, istTag, kennung, lebt, zeilenVon, rangZwischen } from './kern.js';
 
-const NOTIZ = 'tagein-notiz-', BUENDEL_PAUSE = 1200, BUENDEL_DAUER = 6000, PAPIERKORB = 30 * 864e5;
+const NOTIZ = 'tagein-notiz-', GERAET = 'tagein-geraet', BUENDEL_PAUSE = 1200, BUENDEL_DAUER = 6000, PAPIERKORB = 30 * 864e5;
 const gleich = (a, b) => a === b || (a == null && b == null);
 const selbe = (a, b) => gleich(a, b) || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** Welches Gerät hat genau diesen Stand geschrieben? Die Zeit hängt mit daran: Ändert eine ältere Fassung der App die Zeile, passt sie nicht mehr. */
@@ -34,8 +34,12 @@ export function fuehreZusammen(basis, hier, dort) {
   return { d, rest: schrift === 'text' ? rest : '' };
 }
 
+/** Die Kennung gehört dem Gerät, nicht dem Fenster. Hätten zwei Fenster einer App oder zwei Starts verschiedene, hielten sie sich gegenseitig für fremde Geräte und verdoppelten beim Tippen Zeilen. */
+function eigeneKennung(notiz) {
+  try { if (!notiz.getItem(GERAET)) notiz.setItem(GERAET, kennung()); return notiz.getItem(GERAET) || kennung(); } catch { return kennung(); }
+}
 /** @param platte {lies(): Promise<[]>, lege([]): Promise} @param notiz wie localStorage @param kanal wie BroadcastChannel, für weitere Fenster @param geraet Kennung dieses Geräts */
-export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = Date.now, geraet = kennung() }) {
+export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = Date.now, geraet = eigeneKennung(notiz) }) {
   const dinge = { z: new Map(), s: new Map() }, offen = new Set(), basis = new Map(), hoerer = new Set(); // basis: der letzte Stand, den auch der Server kennt, solange hier etwas Neues wartet
   const meineNotiz = NOTIZ + kennung();
   let letzte = 0, listeZ = null, listeS = null, vergangen = [], kommend = [], gesichert = true, ungesichert = new Map(), zuletzt = Promise.resolve();
@@ -154,6 +158,11 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
     },
     kannZurueck: () => vergangen.length > 0, kannVor: () => kommend.length > 0,
     zurueck() { return spiele(vergangen, kommend, 'nachher', 'vorher', 'vor'); },
+    /** Nimmt genau diesen einen Schritt zurück, auch wenn danach schon anderes geschah. */
+    nimm(schritt) {
+      const i = vergangen.lastIndexOf(schritt); if (i < 0) return null; if (i === vergangen.length - 1) return this.zurueck();
+      vergangen.splice(i, 1); return spiele([schritt], [], 'nachher', 'vorher', 'vor', true);
+    },
     vor() { return spiele(kommend, vergangen, 'vorher', 'nachher', 'nach'); },
     letzterSchritt: () => vergangen.at(-1) ?? null,
 
@@ -185,7 +194,7 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
     },
   };
 
-  function spiele(aus, nach, ist, soll, fokus) {
+  function spiele(aus, nach, ist, soll, fokus, schonend = false) {
     const schritt = aus.pop();
     if (!schritt) return null;
     const am = uhr(), ks = [];
@@ -198,7 +207,7 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
       else {
         // nur die Felder zurückdrehen, die dieser Schritt geändert hat. Was inzwischen von woanders kam, bleibt.
         neu = { ...da };
-        for (const f of new Set([...Object.keys(ziel), ...Object.keys(war)])) if (f !== 'am' && f !== 'g' && !gleich(ziel[f], war[f]) && !((f === 'text' || f === 'titel') && !gleich(da[f], war[f]))) { if (ziel[f] === undefined) delete neu[f]; else neu[f] = ziel[f]; }
+        for (const f of new Set([...Object.keys(ziel), ...Object.keys(war)])) if (f !== 'am' && f !== 'g' && !gleich(ziel[f], war[f]) && !((schonend || f === 'text' || f === 'titel') && !gleich(da[f], war[f]))) { if (ziel[f] === undefined) delete neu[f]; else neu[f] = ziel[f]; }
         if (neu.geloescht && !ziel.geloescht && !war.geloescht && neu.text?.trim()) delete neu.geloescht; // geleert und beim Verlassen weggeräumt: kommt mit seinem Text zurück
         if (neu.art === 'seite' && !neu.ziel) neu.art = 'text';
       }
