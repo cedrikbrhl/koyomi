@@ -19,7 +19,7 @@ wurzel.classList.toggle('klein', KLEIN); wurzel.classList.toggle('mac', !!MAC);
 const lager = await oeffneLager({ platte: idbPlatte(), notiz: sicher(() => localStorage, null), kanal: sicher(() => new BroadcastChannel('tagein'), null) }).catch((e) => { wurzel.classList.add('bereit'); app.append(el('div.panne', {}, el('b', {}, 'Koyomi kommt gerade nicht an deine Texte.'), el('p', {}, 'Es ist nichts verloren. Meist hilft es, die Seite neu zu laden.'), el('button.still', { onclick: () => location.reload() }, 'Nochmal laden'))); throw e; });
 navigator.storage?.persist?.().catch(() => {});
 const taten = macheTaten(lager);
-let jetzt = heute(), ort = jetzt, vollSet = null, staende = new Map(), offenAuf = false, weiterAuf = false;
+let jetzt = heute(), ort = jetzt, vollSet = null, staende = new Map(), klapp = ''; // welche Liste unter dem Datum offen ist: 'offen', 'weiter', 'bald' oder keine
 const voll = (t) => (vollSet ??= volleTage(lager.zeilen())).has(t);
 const stand = (t) => { if (!staende.has(t)) { const f = fortschritt(lager.zeilen(), t); staende.set(t, f.gesamt ? .18 + .82 * f.fertig / f.gesamt : voll(t) ? 1 : 0); } return staende.get(t); };
 const seiten = () => lager.seiten().filter((s) => lebt(s) && !s.vorlage).sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1));
@@ -47,7 +47,7 @@ function hinweis(text, tat = null, dauer) {
 
 /* ---------- Gerüst ---------- */
 const nav = el('nav.nav', { 'aria-label': 'Koyomi' }), kopf = el('header.kopf'), offen = el('section.offen'), auswahl = el('section.auswahl', { 'aria-label': 'Mit Vorlage beginnen' }), zeilen = el('div.zeilen'), liegen = el('section.liegen'), weiter = el('section.weiter', { 'aria-label': 'Weitergeschoben' }), frueher = el('aside.frueher', { 'aria-label': 'Früher an diesem Tag' });
-const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, offen, zeilen, auswahl, weiter, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
+const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, el('div.tage', {}, offen, weiter), zeilen, auswahl, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
 const canvas = el('canvas.band'), eingabe = macheEingabe(), menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk');
 const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), fuss = el('footer.fuss', {}, unt, canvas);
 app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // Das iPhone färbt den Streifen hinter der Uhr nach dem, was oben fest steht. Ohne .himmel behält es die Farbe der vorigen Seite.
@@ -66,7 +66,7 @@ const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf 
 function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false } = {}) {
   if (!istTag(neu) && neu !== SPAETER && !lebt(lager.seite(neu))) neu = jetzt;
   const anders = neu !== ort; schliesse('weg');
-  if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); offenAuf = weiterAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
+  if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); if (klapp !== 'bald') klapp = ''; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
@@ -208,29 +208,43 @@ const wegKnopf = (z) => knopf('korb', `Löschen: ${z.text}`, () => { taten.loesc
 const tagKnoepfe = (z) => [el('button.still', { onclick: aufTagMit(z, jetzt) }, 'Heute'), el('button.still', { onclick: aufTagMit(z, plus(jetzt, 1)) }, 'Morgen'), z.jaehrlich ? null : knopf('mehr', `Anderer Tag: ${z.text}`, (e) => editor.wann(z.id, e.currentTarget), 'x'), z.jaehrlich ? null : wegKnopf(z)];
 /** Was länger als zwei Wochen offen ist und nicht von Hand nach „Später“ kam. Es steht dort, und die Zahl sagt es. */
 const aeltere = () => liegenGeblieben(lager.zeilen(), jetzt).filter((z) => !z.ruht).length;
+/* Was zu anderen Tagen gehört, steht in einer Zeile unter dem Datum: offen von vorher, verschoben, demnächst. Aufgeklappt ist höchstens eines davon. */
+const klappzeile = (was, text) => el('button.offenzeile', { 'aria-expanded': String(klapp === was), 'data-was': was, onclick: () => { klapp = klapp === was ? '' : was; baldAlle = false; zeichneOffen(); zeichneWeiter(); wurzel.querySelector(`.offenzeile[data-was="${was}"]`)?.focus({ preventScroll: true }); } }, text, el('i', { html: zeichen('runter') }));
 function zeichneOffen() {
-  const l = ort === jetzt ? offenVonVorher(lager.zeilen(), jetzt) : []; offen.hidden = !l.length; if (!l.length) { offen.replaceChildren(); offenAuf = false; return; }
-  const kopfzeile = el('button.offenzeile', { 'aria-expanded': String(offenAuf), onclick: () => { offenAuf = !offenAuf; zeichneOffen(); } }, offenText(l, jetzt), el('i', { html: zeichen('runter') }));
+  const l = ort === jetzt ? offenVonVorher(lager.zeilen(), jetzt) : []; offen.hidden = !l.length; if (!l.length) { offen.replaceChildren(); if (klapp === 'offen') klapp = ''; return; }
+  const offenAuf = klapp === 'offen';
   const aelter = offenAuf ? aeltere() : 0;
-  offen.replaceChildren(kopfzeile, ...(offenAuf ? [aufgabenListe(l, tagKnoepfe), l.length > 1 ? el('div.alle', {}, ...[['heute', jetzt], ['morgen', plus(jetzt, 1)]].map(([wort, t]) => el('button.still', { onclick: () => holeAuf(l.map((z) => z.id), t) }, `Alle auf ${wort}`))) : null, aelter ? el('button.still.leise.aelter', { onclick: () => zeige(SPAETER) }, `${aelter} ältere unter „Später“`) : null].filter(Boolean) : []));
+  offen.replaceChildren(klappzeile('offen', offenText(l, jetzt)), ...(offenAuf ? [aufgabenListe(l, tagKnoepfe), l.length > 1 ? el('div.alle', {}, ...[['heute', jetzt], ['morgen', plus(jetzt, 1)]].map(([wort, t]) => el('button.still', { onclick: () => holeAuf(l.map((z) => z.id), t) }, `Alle auf ${wort}`))) : null, aelter ? el('button.still.leise.aelter', { onclick: () => zeige(SPAETER) }, `${aelter} ältere unter „Später“`) : null].filter(Boolean) : []));
 }
 /* Weitergeschobenes liegt jetzt woanders. Auf seinem alten Tag bleibt nur eine leise Zeile, die auf Wunsch sagt, was und wohin. */
 function zeichneWeiter() {
   // Heute steht Verschobenes schon bei den nächsten Tagen, zweimal dasselbe verwirrt nur.
   const kommt = ort === jetzt ? gebuendelt(demnaechst(lager.zeilen(), jetzt)) : [], schon = new Set(kommt.map((x) => x.z.id)), l = istTag(ort) ? tagesblatt(lager.zeilen(), ort).weiter.filter((z) => !schon.has(z.id)) : [];
-  weiter.hidden = !l.length && !kommt.length; if (!l.length) weiterAuf = false;
-  const ziele = new Set(l.map((z) => z.ort)), wohin = ziele.size !== 1 ? '' : l[0].ort === SPAETER ? ' nach „Später“' : ` auf ${tagWort(l[0].ort, jetzt)}`;
-  const kopfzeile = (auf, tut, text) => el('button.offenzeile', { 'aria-expanded': String(auf), onclick: tut }, text, el('i', { html: zeichen('runter') }));
+  weiter.hidden = !l.length && !kommt.length; if (!l.length && klapp === 'weiter') klapp = '';
   const max = KLEIN ? 3 : 6, zeig = baldAlle || kommt.length === max + 1 ? kommt : kommt.slice(0, max);
   weiter.replaceChildren(
-    ...(l.length ? [kopfzeile(weiterAuf, () => { weiterAuf = !weiterAuf; zeichneWeiter(); }, `${l.length === 1 ? '1 Aufgabe' : `${l.length} Aufgaben`}${wohin} verschoben`)] : []),
-    ...(weiterAuf ? [el('ul', {}, ...l.map((z) => el('li', {}, el('button', { onclick: () => geheZeile(z.ort, z.id), 'aria-label': `${z.text}, liegt jetzt auf ${name(z.ort)}` }, el('span', {}, z.text), el('small', {}, name(z.ort)), el('i', { html: zeichen('rechts') })))))] : []),
-    ...(kommt.length ? [kopfzeile(baldAuf, () => { baldAuf = !baldAuf; baldAlle = false; try { localStorage.setItem('tagein-bald', baldAuf ? '1' : ''); } catch { /* dann eben nur bis zum Schließen */ } zeichneWeiter(); }, `${kommt.length} ${kommt.every((x) => x.tag === plus(jetzt, 1) && !x.bis) ? 'für morgen' : 'in den nächsten Tagen'}`)] : []),
-    ...(kommt.length && baldAuf ? [el('ul.bald', {}, ...zeig.map(({ tag, bis, z }) => { const was = z.art === 'aufgabe', wann = bis ? `${TAGE[wochentag(tag)].slice(0, 2)} – ${TAGE[wochentag(bis)].slice(0, 2)}` : naehe(tag, jetzt).replace(/ \d{4}$/, ''), text = z.art === 'seite' ? name(z.ziel) : z.text;
-      return el(`li${was ? '.aufgabe' : ''}`, {}, el('button', { onclick: () => geheZeile(tag, z.id), 'aria-label': `${was ? 'Aufgabe' : 'Notiz'}: ${text}, ${wann}` }, el('span', {}, text), el('small', {}, wann))); }),
-      kommt.length > zeig.length ? el('li', {}, el('button.mehrzeile', { onclick: () => { baldAlle = true; zeichneWeiter(); } }, `${kommt.length - zeig.length} weitere`)) : null)] : []));
+    ...(kommt.length ? [klappzeile('bald', `${kommt.length} demnächst`)] : []),
+    ...(kommt.length && klapp === 'bald' ? [el('ul.bald', {}, ...zeig.map(({ tag, bis, z }) => { const was = z.art === 'aufgabe', wann = bis ? `${TAGE[wochentag(tag)].slice(0, 2)} – ${TAGE[wochentag(bis)].slice(0, 2)}` : naehe(tag, jetzt).replace(/ \d{4}$/, ''), text = z.art === 'seite' ? name(z.ziel) : z.text;
+      return el(`li${was ? '.aufgabe' : ''}`, was && !z.jaehrlich ? { onpointerdown: (e) => greife(e, z.id) } : {}, el('button', { onclick: () => geheZeile(tag, z.id), 'aria-label': `${was ? 'Aufgabe' : 'Notiz'}: ${text}, ${wann}` }, el('span', {}, text), el('small', {}, wann))); }),
+      kommt.length > zeig.length ? el('li', {}, el('button.mehrzeile', { onclick: () => { baldAlle = true; zeichneWeiter(); } }, `${kommt.length - zeig.length} weitere`)) : null)] : []),
+    ...(l.length ? [klappzeile('weiter', `${l.length} verschoben`)] : []),
+    ...(klapp === 'weiter' ? [el('ul', {}, ...l.map((z) => el('li', {}, el('button', { onclick: () => geheZeile(z.ort, z.id), 'aria-label': `${z.text}, liegt jetzt auf ${name(z.ort)}` }, el('span', {}, z.text), el('small', {}, name(z.ort)), el('i', { html: zeichen('rechts') })))))] : []));
 }
-let baldAlle = false, baldAuf = (() => { try { return !!localStorage.getItem('tagein-bald'); } catch { return false; } })(); // ob die nächsten Tage auf- oder zugeklappt sind, merkt sich dieses Gerät
+let baldAlle = false;
+/** Eine Aufgabe aus „Demnächst“ greifen und in den heutigen Tag legen. Sie landet immer bei den Aufgaben, dort, wo der Strich ist. */
+function greife(e, id) {
+  if (e.button) return; const li = e.currentTarget, maus = e.pointerType === 'mouse', x0 = e.clientX, y0 = e.clientY; let gehalten = maus, uhr = 0;
+  const reihe = () => { const l = [...zeilen.children]; return l.slice(0, Math.max(0, l.findIndex((q) => q.matches('.phantom')))).filter((q) => !q.matches('.fremd')); };
+  const aus = () => { clearTimeout(uhr); li.classList.remove('gemeint'); removeEventListener('pointermove', zug); removeEventListener('pointerup', aus); removeEventListener('pointercancel', aus); removeEventListener('touchmove', halt); };
+  const halt = (x) => { if (gehalten) x.preventDefault(); };
+  const zug = (x) => {
+    const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (!gehalten) { if (weit > 8) aus(); return; } if (weit < 5) return; aus();
+    const kein = (c) => { c.stopPropagation(); c.preventDefault(); }, los = () => { for (const w of ['pointerup', 'touchend']) removeEventListener(w, los, true); setTimeout(() => removeEventListener('click', kein, true), 60); }; addEventListener('click', kein, true); for (const w of ['pointerup', 'touchend']) addEventListener(w, los, true); // Loslassen ist kein Antippen
+    ziehe({ e: x, element: li, liste: reihe, roller, leer: () => zeilen.querySelector('.phantom'), hier: (y) => y > zeilen.getBoundingClientRect().top - 6, ab: (n) => { taten.holeHin(id, jetzt, n?.dataset.id ?? null); hinweis(`Auf ${tagWort(jetzt, jetzt)} verschoben`, zurueckTat); } });
+  };
+  if (!maus) uhr = setTimeout(() => { gehalten = true; li.classList.add('gemeint'); }, 380);
+  addEventListener('pointermove', zug); addEventListener('pointerup', aus); addEventListener('pointercancel', aus); addEventListener('touchmove', halt, { passive: false });
+}
 /** Dieselbe Notiz an Tagen hintereinander ist ein Eintrag: „Sa – So“. Aufgaben bleiben einzeln, jede hat ihren Haken. */
 function gebuendelt(l) {
   const aus = [];

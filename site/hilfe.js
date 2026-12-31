@@ -6,7 +6,8 @@ export function hilfe({ finger, mac }) {
     { name: 'Tage', bild: 'kalender', punkte: [
       ['Eine Seite für jeden Tag', 'Was du aufschreibst, bleibt an seinem Tag.'],
       ['Blättern', w('Wische nach links oder rechts. Oder ziehe am bunten Band unten: Jede Scheibe ist ein Tag.', 'Klicke im bunten Band auf einen Tag oder ziehe daran.')],
-      ['Die nächsten Tage', 'Unter dem heutigen Tag steht, wie viel bald ansteht. Aufgeklappt heißt ein Ring Aufgabe und ein Punkt Notiz. Koyomi merkt sich, ob du die Liste offen magst.'],
+      ['Andere Tage', `Unter dem Datum steht in einer Zeile, was zu anderen Tagen gehört: Offenes von vorher, Verschobenes und was demnächst kommt. ${w('Tippe darauf', 'Klicke darauf')}, dann klappt die Liste auf. Ein Ring heißt Aufgabe, ein Punkt Notiz.`],
+      ['Etwas vorziehen', `${w('Halte eine Aufgabe unter „demnächst“ kurz gedrückt', 'Greife eine Aufgabe unter „demnächst“')} und ziehe sie nach unten in den heutigen Tag.`],
       ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. „Zu heute“ bringt dich zurück.`],
       ['Jedes Jahr', `Für Jahrestage: ${w('Halte die Zeile gedrückt', 'Klicke mit rechts auf die Zeile')} und wähle „Jedes Jahr“.`],
     ] },
@@ -16,7 +17,7 @@ export function hilfe({ finger, mac }) {
       ['Reihenfolge', 'Auf einem Tag stehen oben die Aufgaben und unter der Linie die Notizen. Schreib einfach bei „Neue Aufgabe“ oder „Neue Notiz“ weiter. Steht etwas im falschen Bereich, ordnet es sich, sobald du mit dem Schreiben fertig bist. Eingerücktes bleibt bei seiner Aufgabe. Unter einer Überschrift bleibt alles so, wie du es hinschreibst.'],
       ['Umsortieren', w('Halte die Aufgabe kurz gedrückt und ziehe sie nach oben oder unten.', 'Ziehe die Aufgabe am Kreis nach oben oder unten.')],
       ['Tage und Monate blättern', w('Wische nach links für den nächsten Tag und nach rechts für den vorigen. In der Datumsauswahl blätterst du so durch die Monate.', 'Wische mit zwei Fingern auf dem Trackpad nach links für den nächsten Tag und nach rechts für den vorigen. Die Pfeiltasten gehen auch. In der Datumsauswahl blätterst du so durch die Monate.')],
-      ['Auf einen anderen Tag', `${w('Halte die Aufgabe gedrückt und ziehe sie an den rechten Rand', 'Ziehe die Aufgabe am Kreis an den rechten Rand')}: Das ist der nächste Tag. Bleibst du dort, geht es Tag für Tag weiter. Links geht es zurück. Losgelassen liegt sie auf dem Tag, der gerade dasteht. Weiter entfernte Tage wählst du über „Wann“. Auf dem alten Tag steht unten, wohin etwas verschoben wurde.`],
+      ['Auf einen anderen Tag', `${w('Halte die Aufgabe gedrückt und ziehe sie an den rechten Rand', 'Ziehe die Aufgabe am Kreis an den rechten Rand')}: Das ist der nächste Tag. Bleibst du dort, geht es Tag für Tag weiter. Links geht es zurück. Losgelassen liegt sie auf dem Tag, der gerade dasteht. Weiter entfernte Tage wählst du über „Wann“. Auf dem alten Tag steht unter dem Datum, wohin etwas verschoben wurde.`],
       ['Löschen', w('Tippe die Aufgabe an, dann auf den Papierkorb über der Tastatur.', 'Zeige auf die Zeile und klicke rechts auf den Papierkorb.')],
       ['Nicht geschafft', 'Nichts wandert von selbst. Offenes aus den letzten zwei Wochen steht oben auf dem heutigen Tag. Dort legst du es auf heute, auf morgen oder löschst es. Was länger liegt, findest du unter „Später“.'],
       ['Später', `Der Ort für alles ohne Tag. ${w('Er steht oben, wenn du links unten auf die drei Striche tippst.', 'Er steht in der Seitenleiste und unter „Suchen“.')}`],
