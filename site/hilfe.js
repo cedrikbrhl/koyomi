@@ -7,7 +7,7 @@ export function hilfe({ finger, mac, fon = finger }) {
   return [
     { name: 'Tage', bild: 'kalender', punkte: [
       ['Eine Seite für jeden Tag', 'Was du aufschreibst, bleibt an seinem Tag.'],
-      ['Blättern', w('Wische nach links oder rechts. Oder ziehe am bunten Band unten: Jede Scheibe ist ein Tag.', 'Klicke im bunten Band auf einen Tag oder ziehe daran.')],
+      ['Blättern', w(`Wische nach links oder rechts. ${fon ? 'An anderen Tagen als heute steht unten ein buntes Band' : 'Oder ziehe am bunten Band unten'}: Jede Scheibe ist ein Tag${fon ? ', zieh daran' : ''}.`, `Klicke im bunten Band auf einen Tag oder ziehe daran.${fon ? ' Im schmalen Fenster steht es nur an anderen Tagen als heute.' : ''}`)],
       ['Andere Tage', `Unter dem Datum steht in einer Zeile, was zu anderen Tagen gehört: Offenes von vorher und Verschobenes. ${w('Tippe darauf', 'Klicke darauf')}, dann klappt die Liste auf.`],
       ['Was noch kommt', 'Geplantes steht an seinem Tag. Im Kalender sind die Tage markiert, an denen etwas steht.'],
       ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. Noch einmal, und er schließt sich. „Zu heute“ bringt dich zurück.`],

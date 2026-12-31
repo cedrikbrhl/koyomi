@@ -34,7 +34,7 @@ export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos 
     let t = tagVon(von);
     for (let n = von; n <= bis; n++, t = plus(t, 1)) {
       const l = x(n - .5), w = x(n + .5) - l; if (l + w < 0 || l > W) continue;
-      const e = Math.max(0, 1 - Math.abs(n - p)), luecke = Math.min(1.6, Math.max(.7, .7 + (w - 2.8) * .4)) /* ohne Stufe, sonst zuckt das Band */, ww = w - luecke, y = 6 - 6 * e, h = hb - 6 + 12 * e, f = farben[tagNr(t)], voll = istVoll(t);
+      const e = Math.max(0, 1 - Math.abs(n - p)), luecke = Math.min(1.6, w * .45, Math.max(.7, .7 + (w - 2.8) * .4)) /* ohne Stufe, sonst zuckt das Band; nie breiter als der Tag selbst */, ww = w - luecke, y = 6 - 6 * e, h = hb - 6 + 12 * e, f = farben[tagNr(t)], voll = istVoll(t);
       g.beginPath(); g.roundRect(l + luecke / 2, y, ww, h, Math.min(ww / 2, 3.5 + 5.5 * e));
       if (e < .99) { g.fillStyle = voll ? f.voll : f.leer; g.fill(); } // in der Mitte nicht darunter, sonst schimmert der Rand
       if (e) {
@@ -50,7 +50,7 @@ export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos 
     }
     if (jahrlang) {
       const jahr = jahrVon(tagVon(Math.round(p))), schrift = getComputedStyle(canvas); g.font = `500 13px "Tagein Text", system-ui`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = schrift.color;
-      MONATE.forEach((m, i) => g.fillText(m.length > 5 ? m.slice(0, 3) : m, x(nr(`${jahr}-${String(i + 1).padStart(2, '0')}-01`) - .5), hb + 26));
+      let bis = -9; MONATE.forEach((m, i) => { const wort = m.length > 5 || W < 640 ? m.slice(0, 3) : m, l = x(nr(`${jahr}-${String(i + 1).padStart(2, '0')}-01`) - .5); if ((W < 480 && i % 2) || l < bis + 5) return; /* im schmalen Fenster nur jeder zweite */ g.fillText(wort, l, hb + 26); bis = l + g.measureText(wort).width; });
     }
   }
   const starte = () => { if (!lauf) { zuletzt = performance.now(); lauf = requestAnimationFrame(schritt); } };
@@ -73,6 +73,7 @@ export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos 
     },
     /** Während eines Wischens über das Blatt läuft das Band mit. */
     neige(um) { if (!zieht) { p = ziel = nr(tag) + um; male(); } },
+    get zieht() { return !!zieht; },
     neu() { if (ruhig.matches) pegel = stand(tag); starte(); },
     form(neueArt, hoehe, mitte) { art = neueArt; hb = hoehe; breit = mitte; lupe(); miss(); },
   };

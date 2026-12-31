@@ -53,10 +53,21 @@ const canvas = el('canvas.band'), eingabe = macheEingabe(), menueKnopf = knopf('
 const zuHeute = el('button.zuheute', { onclick: () => { if (!zuHeute.gezogen) zeige(jetzt); } }, el('span', {}, 'Zu heute')); { let da = null;
   zuHeute.addEventListener('pointerdown', (e) => { zuHeute.gezogen = false; da = e.button ? null : e; }); zuHeute.addEventListener('pointerup', () => { da = null; });
   zuHeute.addEventListener('pointermove', (e) => { if (!da || Math.abs(e.clientX - da.clientX) < 8) return; const { clientX, clientY, pointerId, pointerType } = da; da = null; zuHeute.gezogen = true; canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX, clientY, pointerId, pointerType, bubbles: true })); }); }
-const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), fuss = el('footer.fuss', {}, unt, el('div.strahl', {}, canvas, zuHeute));
+const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), strahl = el('div.strahl', {}, canvas, zuHeute), fuss = el('footer.fuss', {}, strahl, unt);
 app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // Das iPhone färbt den Streifen hinter der Uhr nach dem, was oben fest steht. Ohne .himmel behält es die Farbe der vorigen Seite.
 if (KLEIN) { app.prepend(kopf, unt); }
-const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg() });
+const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => { merkeWeg(); zeigeBand(true); } });
+/* Am Telefon steht das Band nur an anderen Tagen. Wer es gerade zieht oder mit Tasten bedient, behält es auch auf heute, bis er loslässt. */
+let bandGeht = null;
+function zeigeBand(weich) {
+  const an = KLEIN || BREIT.matches || (istTag(ort) && (ort !== jetzt || band.zieht || canvas.matches(':focus-visible'))), ohne = wurzel.classList.contains('ohneband');
+  if (an && bandGeht) { bandGeht.cancel(); bandGeht = null; } if (an !== ohne || bandGeht) return;
+  if (an || !weich || RUHIG.matches) { wurzel.classList.toggle('ohneband', !an); return; }
+  bandGeht = strahl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 200, fill: 'forwards' }); bandGeht.onfinish = () => { wurzel.classList.add('ohneband'); bandGeht.cancel(); bandGeht = null; };
+}
+canvas.addEventListener('blur', () => zeigeBand(true));
+/* Der Fuß schwebt am Telefon über dem Blatt. So viel Platz lässt das Blatt unten frei; beim Schreiben ist er weg, dann bleibt das letzte Maß. */
+new ResizeObserver(() => { if (fuss.offsetHeight) roller.style.setProperty('--fuss', `${fuss.offsetHeight}px`); }).observe(fuss);
 const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => jetzt, voll, hinweis, geheZu: (o, x) => geheZeile(o, x?.id), neuDarin: (id) => { zeige(id); fokusTitel(); }, beiFokus, rueckgaengig, nachOben: () => { if (!seite()) return false; fokusTitel(); return true; }, zeigeTag: (t) => { if (istTag(ort)) band.setze(t || ort); } });
 const tasten = editor.leiste(); app.append(tasten);
 /* Erst hören, was andere Geräte getan haben, dann aufräumen. */
@@ -74,7 +85,7 @@ function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = fa
   const tag = istTag(ort);
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
-  faerbeRand(); zeichne(); ordne(); zeichneRest();
+  zeigeBand(vomBand); faerbeRand(); zeichne(); ordne(); zeichneRest();
   if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (!vomBand && !still) merkeWeg(); }
 }
 /** Zu einem Ort und dort zur Zeile, die gemeint war. */
@@ -117,7 +128,7 @@ const zeichneWeg = (id) => {
 };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
-  zeichneKopf(); zeichneAuswahl(); zeichneOffen(); zeichneWeiter(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
+  zeigeBand(true); zeichneKopf(); zeichneAuswahl(); zeichneOffen(); zeichneWeiter(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
   const f = fortschritt(lager.zeilen(), jetzt); sageMac('stand', { offen: f.offen, anteil: f.gesamt ? f.fertig / f.gesamt : -1, zurueck: lager.kannZurueck() });
   document.title = MAC ? 'Koyomi' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Koyomi`;
 }
@@ -390,15 +401,44 @@ function beiFokus(id) { if (!id) setTimeout(ordne, 300); /* erst, wenn der Tipp 
 
 /* Tastatur auf dem iPhone: Die App füllt genau den sichtbaren Rest. */
 const vv = window.visualViewport, volle = new Map(); // volle Höhe je Breite, ohne Tastatur gemessen: Das iPhone verkleinert manchmal auch innerHeight
+/* Beim Öffnen meldet das iPhone die neue Höhe erst, wenn die Tastatur steht, und schiebt vorher die ganze Seite hoch: Das Bild springt weg und zurück.
+   Dagegen hilft zweierlei. Ein durchsichtiges Feld verfolgt iOS nicht, deshalb ist es für einen Augenblick durchsichtig (der Text darin bleibt sichtbar, siehe .kommt).
+   Und die App gleitet von selbst auf die Höhe, die beim letzten Mal übrig blieb, statt auf die Meldung zu warten. */
+const TASTE = 'tagein-tastatur'; let kommt = 0, uhrTaste = 0, gleitet = null, ziel = 0;
+const rest = () => sicher(() => JSON.parse(localStorage.getItem(TASTE)))?.[innerWidth] ?? Math.round((volle.get(innerWidth) || innerHeight) * .5);
+const merkeRest = (h) => { if (rest() !== h) sicher(() => localStorage.setItem(TASTE, JSON.stringify({ ...sicher(() => JSON.parse(localStorage.getItem(TASTE))), [innerWidth]: h }))); };
+function gleite(h, rolle0 = roller.scrollTop, von = app.getBoundingClientRect().height) { // h = 0: wieder ganz
+  ziel = h; app.style.height = h ? `${h}px` : ''; const nach = h || app.getBoundingClientRect().height, rolle1 = roller.scrollTop, g = gleitet = {};
+  const fertig = () => { gleitet = null; app.style.height = h ? `${h}px` : ''; if (rolle1 !== rolle0) roller.scrollTop = rolle1; passeAn(); };
+  if (RUHIG.matches || !GROB.matches || Math.abs(nach - von) < 2) { gleitet = null; return; }
+  const lege = (k) => { app.style.height = `${von + (nach - von) * k}px`; if (rolle1 !== rolle0) roller.scrollTop = rolle0 + (rolle1 - rolle0) * k; };
+  /* Dieselbe Feder wie die Tastatur. Beim Öffnen steht die App kurz still, bis die Tastatur losfährt; die Uhr läuft deshalb erst ab dem nächsten gezeichneten Bild. */
+  let t0 = 0; const bild = (t) => { if (gleitet !== g) return; t0 ||= t; const x = (t - t0) * .024, k = 1 - (1 + x) * Math.exp(-x); if (k > .995) fertig(); else { lege(k); requestAnimationFrame(bild); } };
+  lege(0); requestAnimationFrame(bild);
+}
+const FELD = 'textarea,input:not([type=checkbox],[type=radio],[type=file],[type=date],[type=range])';
+document.addEventListener('focus', (e) => {
+  const f = e.target; if (!vv || !GROB.matches || !f.matches?.(FELD) || f.readOnly) return;
+  const tx = f.closest('.tx,.titel'); if (tx) tx.dataset.p = f.value ? '' : f.placeholder; f.classList.add('kommt'); setTimeout(() => f.classList.remove('kommt'), 60);
+  const h = rest(), von = app.getBoundingClientRect().height, rolle = roller.scrollTop; if (!h || kommt || app.classList.contains('tastatur')) return; // h = 0: Hier kam zuletzt keine, eine echte Tastatur ist verbunden
+  kommt = h; clearTimeout(uhrTaste); uhrTaste = setTimeout(() => { if (!kommt) return; kommt = 0; if (document.activeElement === f) merkeRest(0); passeAn(); }, 1200);
+  requestAnimationFrame(() => { if (document.activeElement !== f || !kommt) return; app.style.height = `${h}px`; zeigeAktives(); gleite(h, rolle, von); });
+}, true);
+function zeigeAktives() {
+  const e = document.activeElement;
+  if (editor.aktiv) { const r = e.getBoundingClientRect(), a = roller.getBoundingClientRect(), luft = Math.min(64, a.height * .15); if (r.bottom > a.bottom - luft) roller.scrollTop += r.bottom - a.bottom + luft; }
+  else if (e?.closest('.kopf')) e.closest('.titel')?.scrollIntoView({ block: 'nearest' });
+}
 function passeAn() {
   const schreibt = vv && GROB.matches && !!document.activeElement?.matches?.('textarea,input'); if (!schreibt) volle.set(innerWidth, Math.max(volle.get(innerWidth) || 0, innerHeight));
-  const hoch = schreibt && Math.max(volle.get(innerWidth) || 0, innerHeight) - vv.height > 40; app.classList.toggle('tastatur', !!hoch);
-  app.style.height = hoch ? `${vv.height}px` : ''; app.style.transform = hoch && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
-  if (hoch && editor.aktiv) { const e = document.activeElement; requestAnimationFrame(() => { const r = e.getBoundingClientRect(), a = roller.getBoundingClientRect(), luft = Math.min(64, a.height * .15); if (r.bottom > a.bottom - luft) roller.scrollTop += r.bottom - a.bottom + luft; }); }
-  else if (hoch && document.activeElement.closest('.kopf')) requestAnimationFrame(() => document.activeElement?.closest('.titel')?.scrollIntoView({ block: 'nearest' }));
+  const da = schreibt && Math.max(volle.get(innerWidth) || 0, innerHeight) - vv.height > 40; if (da) { kommt = 0; merkeRest(Math.round(vv.height)); } else if (!schreibt) kommt = 0;
+  const hoch = da || !!kommt, h = kommt || (da ? Math.round(vv.height) : 0); app.classList.toggle('tastatur', hoch);
+  app.style.transform = hoch && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
+  if (kommt && !gleitet) return; // das Gleiten beginnt gleich, siehe oben
+  if (h !== ziel) gleite(h); if (hoch && !gleitet) requestAnimationFrame(zeigeAktives);
 }
 passeAn(); vv?.addEventListener('resize', passeAn); vv?.addEventListener('scroll', passeAn);
-document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { app.style.height = ''; app.style.transform = ''; app.classList.remove('tastatur', 'tippt', 'schreibt'); scrollTo(0, 0); } }, 80));
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { kommt = 0; app.style.transform = ''; app.classList.remove('tastatur', 'tippt', 'schreibt'); if (ziel) gleite(0); scrollTo(0, 0); } }, 80));
 
 /* Seitlich wischen: ein Tag weiter oder zurück. Das Band läuft mit. */
 let wisch = null;

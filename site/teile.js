@@ -169,6 +169,8 @@ function zeigeHinweis(h) {
 }
 
 /* ---------- Ziehen in einer Liste ---------- */
+/** Bis hierhin ist vom Blatt etwas zu sehen. Am Telefon schwebt der Fuß darüber. */
+export const unterkante = (roller) => { const u = roller.getBoundingClientRect().bottom, f = document.querySelector('.fuss')?.getBoundingClientRect(); return f?.height && f.width ? Math.min(u, f.top) : u; };
 /** Verschiebt ein Element senkrecht in seiner Liste. `ab(nachElement|null)` bekommt das Element, hinter dem es landen soll.
  *  `rand` macht die Seitenränder zu Nachbartagen: `schritt(tag|null, ±1)` nennt den nächsten, `wort` und `genau` benennen ihn, `zeig(tag|null)` meldet, was gerade gilt, `ab(tag)` legt ab. Wer am Rand bleibt, zählt weiter. */
 export function ziehe({ e, element, mit = [element], liste, roller, ab, rand = null }) {
@@ -192,7 +194,7 @@ export function ziehe({ e, element, mit = [element], liste, roller, ab, rand = n
     griffe.forEach((g, i) => { if (!g) return; g.style.top = `${h}px`; g.style[i ? 'right' : 'left'] = `${i ? a.right - re : li - a.left}px`; g.classList.toggle('an', !!tag && seite === (i ? 1 : -1)); });
     const oben = h > 170; blase.style.cssText = `top:${h + (oben ? -58 : 58)}px;${seite < 0 ? `left:${li - a.left + 40}px` : `right:${a.right - re + 40}px`}`;
   }
-  const roll = () => { const r = roller.getBoundingClientRect(), v = seite ? 0 : y < r.top + 50 ? y - r.top - 50 : y > r.bottom - 60 ? y - r.bottom + 60 : 0; if (v) { roller.scrollTop += v * .25; lege(); } lauf = requestAnimationFrame(roll); };
+  const roll = () => { const r = roller.getBoundingClientRect(), u = unterkante(roller), v = seite ? 0 : y < r.top + 50 ? y - r.top - 50 : y > u - 60 ? Math.min(60, y - u + 60) : 0; if (v) { roller.scrollTop += v * .25; lege(); } lauf = requestAnimationFrame(roll); };
   const zug = (q) => { q.preventDefault(); const p = q.touches?.[0] || q; x = p.clientX; y = p.clientY; amRand(); lege(); };
   const ende = (gilt) => { cancelAnimationFrame(lauf); clearTimeout(uhr); const t = tag; for (const [n, f] of hoerer) removeEventListener(n, f, true); mit.forEach((q) => { q.classList.remove('zieht', 'geht-weg'); q.style.transform = ''; }); for (const q of [strich, blase, ...griffe]) q?.remove(); app.classList.remove('amZiehen'); if (tag) rand.zeig(null); if (!gilt) return; if (t) rand.ab(t); else if (!seite && Math.abs(y - y0) > 4) ab(ziel); };
   const hoerer = [['pointermove', zug], ['touchmove', zug], ['pointerup', () => ende(true)], ['pointercancel', () => { if (!GROB.matches) ende(false); }], ['touchend', () => ende(true)], ['touchcancel', () => ende(false)], ['keydown', (q) => { if (q.key === 'Escape') { q.preventDefault(); q.stopPropagation(); ende(false); } }]];

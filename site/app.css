@@ -5,10 +5,10 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 :root{--h:240;--c:.6;color-scheme:light dark;
  --grund:oklch(.95 calc(.004 + .021*var(--c)) var(--h));--tief:oklch(.9 calc(.006 + .036*var(--c)) var(--h));--tinte:oklch(.27 calc(.06*var(--c)) var(--h));--leise:oklch(.47 calc(.055*var(--c)) var(--h));--akzent:oklch(.46 calc(.05 + .1*var(--c)) var(--h));--aufakzent:#fff;--blatt:oklch(.985 calc(.008*var(--c)) var(--h));
- --schatten:0 14px 36px -12px oklch(.3 .06 var(--h)/.35),0 0 0 .5px oklch(.3 .06 var(--h)/.18);--rand:24px;--weich:cubic-bezier(.3,.7,.2,1)}
+ --schatten:0 14px 36px -12px oklch(.3 .06 var(--h)/.35),0 0 0 .5px oklch(.3 .06 var(--h)/.18);--rand:24px;--weich:cubic-bezier(.3,.7,.2,1);--leiste:color-mix(in oklab,var(--tief) 45%,var(--grund));--glas:oklch(from var(--blatt) l c h/.9)}
 :root.zeitlos{--h:260;--c:0;--grund:#fbfbfc;--tief:#ececef;--tinte:#1f2023;--leise:#5d6067;--akzent:#3d4046;--blatt:#fff}
 @media (prefers-color-scheme:dark){
- :root{--grund:oklch(.215 calc(.034*var(--c)) var(--h));--tief:oklch(.285 calc(.046*var(--c)) var(--h));--tinte:oklch(.94 calc(.018*var(--c)) var(--h));--leise:oklch(.74 calc(.045*var(--c)) var(--h));--akzent:oklch(.8 calc(.04 + .075*var(--c)) var(--h));--aufakzent:oklch(.2 .03 var(--h));--blatt:oklch(.255 calc(.04*var(--c)) var(--h));--schatten:0 16px 40px -10px #000a,0 0 0 .5px #fff2}
+ :root{--glas:oklch(.32 calc(.05*var(--c)) var(--h)/.94);--grund:oklch(.215 calc(.034*var(--c)) var(--h));--tief:oklch(.285 calc(.046*var(--c)) var(--h));--tinte:oklch(.94 calc(.018*var(--c)) var(--h));--leise:oklch(.74 calc(.045*var(--c)) var(--h));--akzent:oklch(.8 calc(.04 + .075*var(--c)) var(--h));--aufakzent:oklch(.2 .03 var(--h));--blatt:oklch(.255 calc(.04*var(--c)) var(--h));--schatten:0 16px 40px -10px #000a,0 0 0 .5px #fff2}
  :root.zeitlos{--grund:#1c1d20;--tief:#2b2d31;--tinte:#ececef;--leise:#a4a7ae;--akzent:#d5d8de;--aufakzent:#1c1d20;--blatt:#26282c}
  .blatt,.menue,.kalender{--tief:oklch(.33 calc(.05*var(--c)) var(--h))}.zeitlos :is(.blatt,.menue,.kalender){--tief:#36393e}
  :is(.menue button,.reihe).an{background:oklch(from var(--tinte) l c h/.13)!important}
@@ -33,7 +33,8 @@ i{font-style:normal;display:inline-flex}
 .himmel{display:none}@media (pointer:coarse){:root:not(.mac) .himmel{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:5;background:var(--grund);pointer-events:none}:root:not(.mac) .app:has(>.schleier:not(.geht))>.himmel{z-index:21;background:color-mix(in srgb,oklch(.2 .02 var(--h)) 26%,var(--grund))}} /* unter 12px beachtet das iPhone ihn nicht */
 .z,.eing{scroll-margin:44px 0}
 .roller{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;-webkit-overflow-scrolling:touch}
-.inhalt{min-height:100%;padding:calc(env(safe-area-inset-top) + 24px) var(--rand) 44px;display:flex;flex-direction:column}
+.roller{scroll-padding-bottom:var(--fuss,100px)}.tippt .roller{scroll-padding-bottom:0}
+.inhalt{min-height:100%;padding:calc(env(safe-area-inset-top) + 24px) var(--rand) calc(var(--fuss,100px) + 30px);display:flex;flex-direction:column}
 .nav{display:none}
 
 /* ---------- Kopf ---------- */
@@ -70,6 +71,7 @@ h1 .datum{font:inherit;letter-spacing:inherit;padding:4px 0;margin:-4px 0}
 .titel,.tx{display:grid;min-width:0}
 .titel:after,.tx:after{content:attr(data-t) "\200b";white-space:pre-wrap;overflow-wrap:anywhere;visibility:hidden;grid-area:1/1;pointer-events:none}
 .titel textarea,.tx textarea{grid-area:1/1;resize:none;overflow:hidden;width:100%;height:100%;overflow-wrap:anywhere;white-space:pre-wrap;line-height:inherit;display:block}
+.kommt{opacity:0}:is(.tx,.titel):has(>.kommt):after{content:attr(data-t) attr(data-p) "\200b";visibility:visible}:is(.tx,.titel):not([data-p=""]):has(>.kommt):after{color:var(--leise)}
 .tx{position:relative}.verweis{grid-area:1/1;white-space:pre-wrap;overflow-wrap:anywhere;color:transparent;pointer-events:none;user-select:none;-webkit-user-select:none}.verweis u{text-decoration:underline 1.5px oklch(from var(--akzent) l c h/.6);text-underline-offset:4px}.fertig .verweis{opacity:.5}
 h1 .titel{margin-bottom:-.16em}h1 .titel:after,h1 .titel textarea{padding-bottom:.16em}
 textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
@@ -153,9 +155,11 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .jahr .still{margin-left:-8px}
 
 /* ---------- Fuß ---------- */
-.fuss{position:relative;flex:none;padding-bottom:max(12px,calc(env(safe-area-inset-bottom) + 2px));z-index:2}
-.fuss:before{content:"";position:absolute;left:0;right:0;bottom:100%;height:34px;background:linear-gradient(oklch(from var(--grund) l c h/0),var(--grund));pointer-events:none}
-.unt{display:flex;gap:10px;padding:0 var(--rand);align-items:flex-end}
+/* Am Telefon schwebt er über dem Blatt, und der Text läuft darunter aus. */
+.fuss{position:absolute;left:env(safe-area-inset-left);right:env(safe-area-inset-right);bottom:0;padding-bottom:max(12px,calc(env(safe-area-inset-bottom) + 2px));z-index:2}
+.fuss:before{content:"";position:absolute;left:0;right:0;top:-26px;bottom:0;background:linear-gradient(oklch(from var(--grund) l c h/0),oklch(from var(--grund) l c h/.94) 46px);pointer-events:none}
+.fuss :is(.sk,.eing),.fuss .zuheute span{background:var(--glas);box-shadow:0 6px 22px -10px oklch(.3 .06 var(--h)/.35),0 0 0 .5px oklch(from var(--tinte) l c h/.14)}
+.unt{position:relative;display:flex;gap:10px;padding:0 var(--rand);align-items:flex-end}
 .sk{width:52px;height:52px;border-radius:50%;background:var(--tief);display:grid;place-items:center;flex:none}.sk svg.zn{width:22px;height:22px}.sk{overflow:hidden;transition:width .2s var(--weich),margin .2s var(--weich),opacity .15s,visibility .2s}.unt:has(.eing:focus-within) .sk{width:0;margin-right:-10px;opacity:0;visibility:hidden}
 .eing{flex:1;min-width:0;min-height:52px;border-radius:26px;background:var(--tief);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0 7px 0 21px}
 .eing .tx{flex:1;padding:13px 0;max-height:132px;overflow:auto}
@@ -164,12 +168,12 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .notiz{width:38px;height:38px;border-radius:50%;background:var(--grund);color:var(--tinte);display:grid;place-items:center;flex:none;animation:rein .2s var(--weich)}.notiz:active{transform:scale(.92)}.notiz svg.zn{width:19px;height:19px}.plus svg.zn{width:22px;height:22px;stroke-width:1.8}.eing .notiz,.eing .plus{position:relative}.eing .notiz:after,.eing .plus:after{content:"";position:absolute;inset:-7px -4px}
 .marke{background:var(--grund);color:var(--akzent);font-weight:600;font-size:15px;line-height:30px;border-radius:15px;padding:0 7px 0 12px;display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:rein .2s var(--weich)}.marke svg.zn{width:14px;height:14px}@keyframes rein{0%{opacity:0;transform:scale(.9)}}
 .plus{width:38px;height:38px;border-radius:50%;background:var(--akzent);display:grid;place-items:center;flex:none;transition:transform .2s var(--weich)}.plus svg{width:18px;stroke:var(--aufakzent);stroke-width:2.2;stroke-linecap:round;fill:none}.plus:active{transform:scale(.92)}
-.strahl{position:relative;margin-top:12px}.band{display:block;width:100%;touch-action:none;cursor:ew-resize;color:var(--leise)}
+.strahl{position:relative;margin-bottom:8px;animation:strahl .22s var(--weich)}@keyframes strahl{0%{opacity:0}}.band{display:block;width:100%;touch-action:none;cursor:ew-resize;color:var(--leise)}
 /* Der Knopf blendet das Band unter sich aus, damit nichts durch ihn hindurchläuft. Auf schmalen Geräten wird der Übergang kürzer, damit der gewählte Tag frei bleibt. */
 .zuheute{position:absolute;right:0;top:1px;bottom:3px;padding:0 var(--rand) 0 clamp(10px,50% - 141px,44px);display:flex;align-items:center;touch-action:none;background:linear-gradient(90deg,oklch(from var(--grund) l c h/0),var(--grund) 34px);transition:opacity .2s,visibility .2s}.zuheute:not(.da){opacity:0;visibility:hidden}
 .zuheute span{height:36px;padding:0 15px;border-radius:18px;background:var(--tief);color:var(--akzent);font-size:15px;line-height:36px;font-weight:650;white-space:nowrap}
 .klein .zuheute{display:none}
-.zeitlos .strahl{display:none}.zeitlos .fuss{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+:is(.zeitlos,.ohneband) .strahl{display:none}
 .tastatur .strahl,.tippt .fuss{display:none}.tastatur .fuss{padding-bottom:10px}
 .tasten{display:none}
 .tippt .tasten{display:flex;flex:none;align-items:center;justify-content:space-between;height:50px;padding:0 8px;background:var(--grund);box-shadow:0 -.5px 0 oklch(from var(--tinte) l c h/.16);z-index:2}
@@ -231,16 +235,16 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 @media (min-width:700px) and (min-height:480px),(min-width:1000px){
  :root:not(.klein){--rand:44px}
  :root:not(.klein) .app{display:grid;grid-template:minmax(0,1fr) auto/232px minmax(0,1fr)}
- :root:not(.klein) .nav{display:flex;flex-direction:column;grid-area:1/1;padding:62px 8px 10px 18px;font-size:15px;line-height:22px;overflow:hidden auto;min-height:0}
- .nav button{display:flex;gap:11px;align-items:center;min-height:34px;flex:none;width:100%;padding:0 10px;color:var(--leise);border-radius:9px;transition:background-color .15s}.nav button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nav button.an{color:var(--tinte);font-weight:650}
+ :root:not(.klein) .nav{display:flex;flex-direction:column;grid-area:1/1/3/2;padding:62px 10px 10px;background:var(--leiste);box-shadow:inset -.5px 0 oklch(from var(--tinte) l c h/.14);font-size:15px;line-height:22px;overflow:hidden auto;min-height:0}
+ .nav button{display:flex;gap:11px;align-items:center;min-height:34px;flex:none;width:100%;padding:0 10px;color:var(--leise);border-radius:9px;transition:background-color .15s}.nav button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nav button.an{color:var(--tinte);font-weight:650;background:oklch(from var(--tinte) l c h/.09)}
  .nav .zweig button:first-child{padding-left:calc(10px + var(--t,0)*18px)}.nav .zweig:has(.auf) button:first-child{padding-right:30px}.nav .zweig .auf{width:26px;height:26px;min-height:0;margin-top:-13px;padding:0;display:grid;gap:0;border-radius:7px}.nav .zweig .auf svg.zn{width:13px;height:13px}
- .nav .seiten{margin-top:22px}.nav .unten{margin-top:auto;position:sticky;bottom:-10px;background:var(--grund);padding:6px 0 10px;margin-bottom:-10px;z-index:1}.nav em{margin-left:auto;font-style:normal;font-weight:400;font-size:13.5px;color:var(--leise)}.nav .zieht{opacity:.75}
+ .nav .seiten{margin-top:22px}.nav .unten{margin-top:auto;position:sticky;bottom:-10px;background:var(--leiste);padding:6px 0 10px;margin-bottom:-10px;z-index:1}.nav em{margin-left:auto;font-style:normal;font-weight:400;font-size:13.5px;color:var(--leise)}.nav .zieht{opacity:.75}
  :root:not(.klein) .roller{grid-area:1/2}
  .oben :is(.start,.start+i),.oben:not(:has(.kam,.pfad)){display:none}
- :root:not(.klein) .fuss{grid-area:2/1/auto/3;padding:6px 28px 12px}:root:not(.klein) .fuss:before{left:232px;height:26px}
- :root:not(.klein) .tasten{grid-area:2/1/auto/3;justify-content:center;gap:10px}:root:not(.klein) .tippt .fuss{display:none}
- :root:not(.klein) .unt{display:none}:root:not(.klein) .strahl{margin-top:0}:root:not(.klein) .zuheute{display:none}
- :root:not(.klein) .inhalt{padding-top:56px;max-width:660px}
+ :root:not(.klein) .fuss{position:relative;left:auto;right:auto;grid-area:2/2;padding:6px 28px 12px}:root:not(.klein) .fuss:before{top:-26px;bottom:100%;background:linear-gradient(oklch(from var(--grund) l c h/0),var(--grund))}
+ :root:not(.klein) .tasten{grid-area:2/2;justify-content:center;gap:10px}:root:not(.klein) .tippt .fuss{display:none}
+ :root:not(.klein) .unt{display:none}:root:not(.klein) .strahl{margin:0;animation:none}:root:not(.klein) .zuheute{display:none}
+ :root:not(.klein) .roller{scroll-padding-bottom:0}:root:not(.klein) .inhalt{padding-top:56px;padding-bottom:44px;max-width:660px}
  :root:not(.klein) .rechts{top:4px;bottom:auto}
  :root:not(.klein) .blattseite{container-type:inline-size}:root:not(.klein).zeitlos .kopf:has(.oben :is(.kam,.pfad)) .rechts{top:-3px}
  :root:not(.klein,.zeitlos) h1{font-size:clamp(44px,calc((100cqw - 44px)/6.9),64px);margin-left:-3px;padding-right:44px}:root.zeitlos:not(.klein) h1{font-size:46px}
@@ -259,6 +263,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
  :root:not(.klein) .frueher{padding-top:8px}
 }
 @media (hover:hover) and (pointer:fine){
+ .nav button{min-height:30px;font-size:14px;border-radius:8px}
  .nav button:hover{color:var(--tinte)}
  .k:after{inset:-9px -7px -9px -3px}
  .griff{z-index:1;display:grid;place-items:center;position:absolute;left:calc(var(--e) - 27px);top:8px;width:24px;height:26px;border-radius:7px;color:var(--leise);opacity:0;cursor:grab;transition:opacity .12s}.z.titel .griff{top:24px}.zeitlos .z.titel .griff{top:32px}.z.unter .griff{top:16px}.z.text .griff,.z.liste .griff{top:3px}.aufgabe+.text .griff,.aufgabe+.liste .griff,:where(.text,.liste)+.aufgabe .griff{top:15px}.z.seite .griff{top:6px}.nav .auf:hover{background:var(--tief)}.z.seite:hover textarea{color:var(--akzent)}.strich .griff{top:2px}.z:hover>.griff,.gemeint>.griff{opacity:.75}.griff:hover{background:var(--tief);opacity:1!important}.phantom .griff,.klein .griff{display:none}
@@ -275,13 +280,13 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 .klein{--rand:20px}@media (prefers-color-scheme:light){.klein:not(.zeitlos){--grund:oklch(.935 calc(.004 + .046*var(--c)) var(--h));--tief:oklch(.885 calc(.006 + .062*var(--c)) var(--h));--leise:oklch(.44 calc(.06*var(--c)) var(--h));--akzent:oklch(.47 calc(.05 + .1*var(--c)) var(--h))}}.klein body{font-size:15px;line-height:22px}
 .klein .kopf{padding:18px 20px 0;flex:none}.klein h1,.klein.zeitlos h1{font-size:28px;letter-spacing:-.03em;margin-left:-1px;padding-right:70px}.klein .tagname{font-size:14px;margin:3px 0 11px;min-height:22px}.klein .heim{font-size:13px;line-height:21px;padding:0 10px}.klein .rechts{right:11px;top:11px;bottom:auto}.klein .rund{width:34px;height:34px}.klein .seitenzeichen{display:none}
 .klein .unt{padding:0 20px 6px}.klein .sk{display:none}.klein .eing{min-height:40px;border-radius:20px;padding:0 5px 0 15px}.klein .eing .tx{padding:9px 0;max-height:84px}.klein .plus{width:30px;height:30px}.klein .plus svg{width:15px}.klein .marken{margin:-3px 0 7px -8px}.klein .notiz{width:30px;height:30px}.klein .notiz svg.zn{width:16px;height:16px}.klein .plus svg.zn{width:18px;height:18px}.klein .marke{font-size:13.5px;line-height:25px}
-.klein .inhalt{padding-top:2px;padding-bottom:26px}
+.klein .roller{scroll-padding-bottom:0}.klein .inhalt{padding-top:2px;padding-bottom:26px}
 .klein .z{padding-top:6px;padding-bottom:6px;min-height:34px}.klein .z.e1{--e:29px}.klein .z.e2{--e:58px}.klein .k{width:18px;height:18px;margin-right:11px}.klein .z.text,.klein .z.liste{line-height:22px;padding-top:2px;padding-bottom:2px;min-height:0}.klein .aufgabe+.text,.klein .aufgabe+.liste{padding-top:6px}.klein .z.titel,.klein .z.unter{min-height:0}.klein .z.titel{padding:14px 0 3px;line-height:22px;font-size:inherit}.klein .z.unter{padding:9px 0 1px;line-height:22px}.klein .z.seite{min-height:30px;padding-top:4px;padding-bottom:4px}.klein .seite>.k svg.zn{width:17px;height:17px}.klein .oben{margin:-4px 0 4px;font-size:13.5px;line-height:20px;padding-right:80px}.klein .oben button{padding:2px 0}.klein .wann{font-size:13.5px}.klein .wann button{line-height:22px}.klein .liste .tx:before{top:8.500px}
 .klein :is(.offen,.liegen) li small{max-width:calc(100% - 176px)}.klein :is(.offen,.liegen) li>span{margin-top:-20px;gap:0;align-items:center}.klein :is(.offen,.liegen) li>span .still{padding:2px 7px;margin:0}
 .klein .offenzeile{font-size:14px;padding:3px 0 5px}.klein li{font-size:14.5px;line-height:20px;padding:6px 0}.klein .still{font-size:13.5px}
 .klein .frueher{padding-top:12px}.klein .jahr{margin:0}.klein .zahl{font-size:16px;line-height:22px}.klein .jahr p{font-size:14px;line-height:20px}.klein .jahr p.aufgabe:before{top:5.500px}
 .klein .oben :is(.start,.start+i),.klein .oben:not(:has(.kam,.pfad)){display:none}
-.klein .fuss{padding-bottom:10px}.klein .strahl{margin-top:0}.klein .hinweis{font-size:14px;line-height:20px;padding:8px 16px;max-width:calc(100% - 24px)}.klein .hinweis.bleibt{padding-right:4px}.klein .blatt{max-height:calc(100% - 24px)}.klein .reihe{min-height:38px;padding-top:6px;padding-bottom:6px;font-size:15px}.klein .menue button{min-height:32px}
+.klein .fuss{position:relative;left:auto;right:auto;flex:none;padding-bottom:10px}.klein .fuss:before{top:-34px;bottom:100%;background:linear-gradient(oklch(from var(--grund) l c h/0),var(--grund))}.klein .strahl{margin:0;animation:none}.klein .hinweis{font-size:14px;line-height:20px;padding:8px 16px;max-width:calc(100% - 24px)}.klein .hinweis.bleibt{padding-right:4px}.klein .blatt{max-height:calc(100% - 24px)}.klein .reihe{min-height:38px;padding-top:6px;padding-bottom:6px;font-size:15px}.klein .menue button{min-height:32px}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media (prefers-contrast:more){:root{--leise:var(--tinte)}}
@@ -290,9 +295,9 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 
 /* ---------- Telefon quer: wenig Höhe, darum Eingabe und Jahresband nebeneinander ---------- */
 @media (max-height:479px) and (max-width:999px) and (min-width:480px){
- :root:not(.klein) .inhalt{max-width:720px;width:100%;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:28px}:root:not(.klein).zeitlos{--ob:calc(env(safe-area-inset-top) + 14px)}
+ :root:not(.klein) .inhalt{max-width:720px;width:100%;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:calc(var(--fuss,70px) + 18px)}:root:not(.klein).zeitlos{--ob:calc(env(safe-area-inset-top) + 14px)}
  :root:not(.klein) h1{font-size:34px}:root:not(.klein) .tagname{margin:4px 0 8px}
- :root:not(.klein) .fuss{display:flex;align-items:center;gap:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}:root:not(.klein) .fuss .unt{flex:1 1 52%;min-width:0}:root:not(.klein) .fuss .strahl{flex:1 1 48%;min-width:0;width:0;margin:0 14px 0 0}:root:not(.klein) .fuss:before{height:18px}
- :root:not(.klein) .tippt .fuss,:root:not(.klein).zeitlos .fuss .strahl,:root:not(.klein) .tastatur .strahl{display:none}
+ :root:not(.klein) .fuss{display:flex;align-items:center;gap:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}:root:not(.klein) .fuss .unt{flex:1 1 52%;min-width:0}:root:not(.klein) .fuss .strahl{order:2;flex:1 1 48%;min-width:0;width:0;margin:0 14px 0 0}
+ :root:not(.klein) .tippt .fuss,:root:is(.zeitlos,.ohneband) .fuss .strahl,:root:not(.klein) .tastatur .strahl{display:none}
  :root:not(.klein) .tasten{height:44px;justify-content:center;gap:12px}
 }

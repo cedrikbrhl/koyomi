@@ -1,7 +1,7 @@
 // Koyomi, Editor: jede Zeile ein eigenes Textfeld. Zeichnet nur, was sich geändert hat, damit Cursor und Tastatur stehen bleiben.
 import { ahne, zeichen } from './zeichen.js';
 import { ordnung, TAGE, datumText, leseEingabe, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt, tagWort } from './kern.js';
-import { GROB, el, ohneFokus, schliesse, schwebendes, umschalt, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
+import { GROB, el, ohneFokus, schliesse, schwebendes, umschalt, unterkante, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
 
 const HAKEN = '<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>';
 const APFEL = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -89,7 +89,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
 
   /* ---------- Fokus ---------- */
   function zeigeFeld(ta) {
-    const r = ta.getBoundingClientRect(), a = roller.getBoundingClientRect(), eng = Math.min(1, a.height / 420), o = a.top + 70 * eng, u = a.bottom - (GROB.matches ? 70 : 90) * eng;
+    const r = ta.getBoundingClientRect(), a = roller.getBoundingClientRect(), eng = Math.min(1, a.height / 420), o = a.top + 70 * eng, u = unterkante(roller) - (GROB.matches ? 70 : 90) * eng;
     if (r.bottom > u) roller.scrollTop += r.bottom - u; else if (r.top < o) roller.scrollTop -= o - r.top;
   }
   /* iOS baut die Tastatur um, sobald ein anderes Feld den Fokus bekommt, und verschluckt dabei schnell Getipptes. Deshalb bleibt dort das Feld unter dem Cursor dasselbe und wird zur neuen Zeile. */

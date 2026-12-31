@@ -45,7 +45,7 @@ export async function chrome({ breite = 390, hoehe = 844, finger = breite < 700,
   await s('Runtime.enable'); await s('Page.enable'); await s('Log.enable'); await s('Emulation.setDeviceMetricsOverride', { width: breite, height: hoehe, deviceScaleFactor: dichte, mobile: finger }); if (finger) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dunkel ? 'dark' : 'light' }] });
   let start = heute ? `{const D=Date,d=new D('${heute}T09:41:00')-D.now();globalThis.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+d)}static now(){return D.now()+d}}};` : '';
-  start += `if(location.protocol==='http:'&&!localStorage.da){localStorage.da=1;${daten ? `localStorage.setItem('tagein-notiz-beispiel',${JSON.stringify(JSON.stringify(daten))})` : ''}}`;
+  start += `if(location.protocol==='http:'&&!localStorage.da){localStorage.da=1;localStorage.setItem('tagein-tastatur','${JSON.stringify({ [breite]: 0, [hoehe]: 0 })}'); /* hier geht nie eine Bildschirmtastatur auf */${daten ? `localStorage.setItem('tagein-notiz-beispiel',${JSON.stringify(JSON.stringify(daten))})` : ''}}`;
   await s('Page.addScriptToEvaluateOnNewDocument', { source: start });
   const g = { s, js, meldungen, url, beiEreignis: (name, fn) => ereignisse.set(name, fn),
     async lade(u = url) { await s('Page.navigate', { url: u }); await g.bis(`document.documentElement.classList.contains('bereit')`); await js('document.fonts.ready.then(()=>1)'); await warte(350); },
