@@ -27,17 +27,16 @@ const seite = () => (istTag(ort) || ort === SPAETER ? null : lager.seite(ort));
 const name = (o) => (istTag(o) ? naehe(o, jetzt) : o === SPAETER ? 'Später' : lager.seite(o)?.titel || 'Ohne Titel');
 const bild = (s) => s.zeichen || ahne(s.titel);
 let baumDa = null; const baum = () => (baumDa ??= seitenbaum(lager.zeilen(), lager.seiten()));
-/* Welche Zweige der Seitenliste aufgeklappt sind, merkt sich jedes Gerät für sich. Was nur der Weg zur offenen Seite geöffnet hat, geht beim Weitergehen wieder zu. */
+/* Welche Zweige der Seitenliste aufgeklappt sind, merkt sich jedes Gerät für sich. Offen bleibt offen, bis man selbst zuklappt, auch was der Weg zu einer Seite geöffnet hat. */
 const aufgeklappt = new Set(sicher(() => JSON.parse(localStorage.getItem('tagein-zweige')) || [], []));
-let nurWeg = [];
-const klappe = (id, auf = !aufgeklappt.has(id)) => { if (auf) aufgeklappt.add(id); else aufgeklappt.delete(id); sicher(() => localStorage.setItem('tagein-zweige', JSON.stringify([...aufgeklappt].filter((x) => !nurWeg.includes(x))))); };
-function klappeWeg(pfad) { const zu = nurWeg.filter((p) => !pfad.includes(p)); nurWeg = [...nurWeg.filter((p) => pfad.includes(p)), ...pfad.filter((p) => !aufgeklappt.has(p))]; zu.forEach((p) => klappe(p, false)); pfad.forEach((p) => klappe(p, true)); }
+const klappe = (id, auf = !aufgeklappt.has(id)) => { if (auf) aufgeklappt.add(id); else aufgeklappt.delete(id); sicher(() => localStorage.setItem('tagein-zweige', JSON.stringify([...aufgeklappt]))); };
+const klappeWeg = (pfad) => pfad.forEach((p) => klappe(p, true));
 /** Die Seiten als Liste mit Tiefe, nur Aufgeklapptes. Eine Seite kann unter mehreren anderen stehen. */
 function zweige() {
   const b = baum(), l = [], lauf = (id, tiefe, davor) => { const kinder = b.kinder(id).filter((k) => !davor.includes(k)), auf = kinder.length > 0 && aufgeklappt.has(id); l.push({ s: lager.seite(id), tiefe, kinder: kinder.length, auf }); if (auf && tiefe < 6) kinder.forEach((k) => lauf(k, tiefe + 1, [...davor, id])); };
   b.wurzeln.forEach((id) => lauf(id, 0, [])); return l;
 }
-const zweigKnopf = (x, danach) => el('button.auf', { tabindex: '-1', 'aria-expanded': String(x.auf), 'aria-label': `${x.auf ? 'Zuklappen' : 'Aufklappen'}: ${x.s.titel || 'Ohne Titel'}`, html: zeichen('rechts'), onclick: (e) => { e.stopPropagation(); nurWeg = nurWeg.filter((p) => p !== x.s.id); klappe(x.s.id); danach(); } });
+const zweigKnopf = (x, danach) => el('button.auf', { tabindex: '-1', 'aria-expanded': String(x.auf), 'aria-label': `${x.auf ? 'Zuklappen' : 'Aufklappen'}: ${x.s.titel || 'Ohne Titel'}`, html: zeichen('rechts'), onclick: (e) => { e.stopPropagation(); klappe(x.s.id); danach(); } });
 const zurueckTat = { name: 'Rückgängig' };
 /** „Rückgängig“ in einem Hinweis gehört zu dem Schritt, von dem er spricht, auch wenn danach schon weitergeschrieben wurde. */
 function hinweis(text, tat = null, dauer) {
@@ -56,14 +55,17 @@ const zuHeute = el('button.zuheute', { onclick: () => { if (!zuHeute.gezogen) ze
 const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), strahl = el('div.strahl', {}, canvas, zuHeute), fuss = el('footer.fuss', {}, strahl, unt);
 app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // Das iPhone färbt den Streifen hinter der Uhr nach dem, was oben fest steht. Ohne .himmel behält es die Farbe der vorigen Seite.
 if (KLEIN) { app.prepend(kopf, unt); }
-const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => { merkeWeg(); zeigeBand(true); } });
-/* Am Telefon steht das Band nur an anderen Tagen. Wer es gerade zieht oder mit Tasten bedient, behält es auch auf heute, bis er loslässt. */
-let bandGeht = null;
-function zeigeBand(weich) {
-  const an = KLEIN || BREIT.matches || (istTag(ort) && (ort !== jetzt || band.zieht || canvas.matches(':focus-visible'))), ohne = wurzel.classList.contains('ohneband');
-  if (an && bandGeht) { bandGeht.cancel(); bandGeht = null; } if (an !== ohne || bandGeht) return;
-  if (an || !weich || RUHIG.matches) { wurzel.classList.toggle('ohneband', !an); return; }
-  bandGeht = strahl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 200, fill: 'forwards' }); bandGeht.onfinish = () => { wurzel.classList.add('ohneband'); bandGeht.cancel(); bandGeht = null; };
+const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => { merkeWeg(); zeigeBand(true, 200); } });
+/* Am Telefon steht das Band nur an anderen Tagen und nicht beim Schreiben. Wer es gerade zieht oder mit Tasten bedient, behält es auch auf heute, bis er loslässt.
+   Es geht weich auf und zu: Höhe und Deckkraft laufen gemeinsam, das Eingabefeld darunter bleibt stehen. */
+let bandWeg = false, bandLauf = null;
+function zeigeBand(weich, warte = 0) {
+  const an = istTag(ort) && (KLEIN || (!app.classList.contains('tastatur') && (BREIT.matches || ort !== jetzt || band.zieht || canvas.matches(':focus-visible')))); if (an === !bandWeg) return;
+  const lauf = bandLauf, von = lauf || !bandWeg ? [strahl.offsetHeight, +getComputedStyle(strahl).opacity, parseFloat(getComputedStyle(strahl).marginBottom)] : [0, 0, 0]; bandWeg = !an; bandLauf = null; lauf?.cancel(); wurzel.classList.remove('ohneband');
+  if (!weich || RUHIG.matches || KLEIN || BREIT.matches || !strahl.animate) { wurzel.classList.toggle('ohneband', !an); return; }
+  const quer = getComputedStyle(fuss).display === 'flex', nach = an ? [strahl.offsetHeight, 1, parseFloat(getComputedStyle(strahl).marginBottom)] : [0, 0, 0], f = ([h, o, m]) => (quer ? { opacity: o } : { height: `${h}px`, opacity: o, marginBottom: `${m}px`, overflow: 'clip' });
+  const a = bandLauf = strahl.animate([f(von), f(nach)], { duration: 300, delay: warte, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' });
+  a.onfinish = () => { if (bandLauf !== a) return; bandLauf = null; wurzel.classList.toggle('ohneband', !an); a.cancel(); };
 }
 canvas.addEventListener('blur', () => zeigeBand(true));
 /* Der Fuß schwebt am Telefon über dem Blatt. So viel Platz lässt das Blatt unten frei; beim Schreiben ist er weg, dann bleibt das letzte Maß. */
@@ -85,7 +87,7 @@ function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = fa
   const tag = istTag(ort);
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
-  zeigeBand(vomBand); faerbeRand(); zeichne(); ordne(); zeichneRest();
+  zeigeBand(anders && !still); faerbeRand(); zeichne(); ordne(); zeichneRest();
   if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (!vomBand && !still) merkeWeg(); }
 }
 /** Zu einem Ort und dort zur Zeile, die gemeint war. */
@@ -318,7 +320,7 @@ function hinten(zu) { for (const e of app.children) if (!e.matches('.schleier, .
 function oeffneBlatt(sicht = 'suche') {
   if (blatt) { blatt.sicht = sicht; blatt.zeichne(); return; } schliesse('weg'); document.querySelector('.hinweis')?.remove();
   const feld = el('input', { type: 'text', placeholder: GROB.matches ? 'Suchen' : 'Suchen oder aufschreiben', 'aria-label': 'Suchen', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }), suchzeile = el('label.suchfeld', {}, el('i', { html: zeichen('suche') }), feld), koerper = el('div.koerper');
-  const b = el('div.blatt', { tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Seiten und Suche' }, el('div.zug'), suchzeile, koerper), schleier = el('div.schleier', { onpointerdown: (e) => { if (e.target === schleier) { e.preventDefault(); schliesseBlatt(); } } }, b); let an = 0, reihen = [];
+  const b = el('div.blatt', { tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Seiten und Suche' }, el('div.zug'), suchzeile, koerper), schleier = el('div.schleier', { onpointerdown: (e) => { daneben = e.target === schleier; if (daneben) e.preventDefault(); }, onclick: (e) => { if (daneben && e.target === schleier) schliesseBlatt(); } }, b); let daneben = false, an = 0, reihen = [];
   const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: '-1', onpointermove: () => { if (!GROB.matches && an !== i) markiere(i); } }, el('i', { html: zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null); reihen.push(e); return e; };
   const markiere = (i) => { an = i; reihen.forEach((r, n) => r.classList.toggle('an', n === i && !GROB.matches)); if (!GROB.matches) reihen[i]?.scrollIntoView({ block: 'nearest' }); };
   const geh = (o, id) => () => { schliesseBlatt(); geheZeile(o, id); };
@@ -416,10 +418,17 @@ function gleite(h, rolle0 = roller.scrollTop, von = app.getBoundingClientRect().
   let t0 = 0; const bild = (t) => { if (gleitet !== g) return; t0 ||= t; const x = (t - t0) * .024, k = 1 - (1 + x) * Math.exp(-x); if (k > .995) fertig(); else { lege(k); requestAnimationFrame(bild); } };
   lege(0); requestAnimationFrame(bild);
 }
+/** Durchsichtig, bis die Tastatur gemeldet ist, höchstens eine halbe Sekunde. Die Uhr läuft erst ab dem zweiten gezeichneten Bild: Beim erneuten Öffnen zeichnet iOS erst nach fast 100 ms. */
+let zeigFeld = () => {};
+function verbirg(f) {
+  zeigFeld(); f.classList.add('kommt'); let uhr = 0; const weg = () => { clearTimeout(uhr); vv.removeEventListener('resize', bald); f.classList.remove('kommt'); }, bald = () => { clearTimeout(uhr); uhr = setTimeout(weg, 60); }; zeigFeld = weg;
+  const offen = app.classList.contains('tastatur'); if (!offen) vv.addEventListener('resize', bald);
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (zeigFeld === weg && !uhr) uhr = setTimeout(weg, offen ? 60 : 500); }));
+}
 const FELD = 'textarea,input:not([type=checkbox],[type=radio],[type=file],[type=date],[type=range])';
 document.addEventListener('focus', (e) => {
   const f = e.target; if (!vv || !GROB.matches || !f.matches?.(FELD) || f.readOnly) return;
-  const tx = f.closest('.tx,.titel'); if (tx) tx.dataset.p = f.value ? '' : f.placeholder; f.classList.add('kommt'); setTimeout(() => f.classList.remove('kommt'), 60);
+  const tx = f.closest('.tx,.titel'); if (tx) tx.dataset.p = f.value ? '' : f.placeholder; verbirg(f);
   const h = rest(), von = app.getBoundingClientRect().height, rolle = roller.scrollTop; if (!h || kommt || app.classList.contains('tastatur')) return; // h = 0: Hier kam zuletzt keine, eine echte Tastatur ist verbunden
   kommt = h; clearTimeout(uhrTaste); uhrTaste = setTimeout(() => { if (!kommt) return; kommt = 0; if (document.activeElement === f) merkeRest(0); passeAn(); }, 1200);
   requestAnimationFrame(() => { if (document.activeElement !== f || !kommt) return; app.style.height = `${h}px`; zeigeAktives(); gleite(h, rolle, von); });
@@ -432,13 +441,13 @@ function zeigeAktives() {
 function passeAn() {
   const schreibt = vv && GROB.matches && !!document.activeElement?.matches?.('textarea,input'); if (!schreibt) volle.set(innerWidth, Math.max(volle.get(innerWidth) || 0, innerHeight));
   const da = schreibt && Math.max(volle.get(innerWidth) || 0, innerHeight) - vv.height > 40; if (da) { kommt = 0; merkeRest(Math.round(vv.height)); } else if (!schreibt) kommt = 0;
-  const hoch = da || !!kommt, h = kommt || (da ? Math.round(vv.height) : 0); app.classList.toggle('tastatur', hoch);
+  const hoch = da || !!kommt, h = kommt || (da ? Math.round(vv.height) : 0); app.classList.toggle('tastatur', hoch); zeigeBand(true);
   app.style.transform = hoch && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
   if (kommt && !gleitet) return; // das Gleiten beginnt gleich, siehe oben
   if (h !== ziel) gleite(h); if (hoch && !gleitet) requestAnimationFrame(zeigeAktives);
 }
 passeAn(); vv?.addEventListener('resize', passeAn); vv?.addEventListener('scroll', passeAn);
-document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { kommt = 0; app.style.transform = ''; app.classList.remove('tastatur', 'tippt', 'schreibt'); if (ziel) gleite(0); scrollTo(0, 0); } }, 80));
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { kommt = 0; app.style.transform = ''; app.classList.remove('tastatur', 'tippt', 'schreibt'); zeigeBand(true); if (ziel) gleite(0); scrollTo(0, 0); } }, 80));
 
 /* Seitlich wischen: ein Tag weiter oder zurück. Das Band läuft mit. */
 let wisch = null;
