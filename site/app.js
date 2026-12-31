@@ -388,7 +388,7 @@ addEventListener('keydown', (e) => {
   if (t === document.body || t === roller) { if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && istTag(ort)) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1)); } else if (e.key === 'Enter' || (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== ' ')) { if (KLEIN) eingabe.fokus(); else editor.fokusEnde(); if (e.key === 'Enter') e.preventDefault(); } }
 });
 let gedruecktIn = null, schriebGerade = false; addEventListener('pointerdown', (e) => { gedruecktIn = e.target; schriebGerade = !!document.activeElement?.matches?.('textarea, input'); }, true); // vor dem Klick merken: Beim Klick hat schon der Hintergrund den Fokus
-roller.addEventListener('click', (e) => { if (gedruecktIn?.tagName === 'TEXTAREA') return; if (e.target === roller || e.target === inhalt || e.target.matches('.blattseite, .zeilen')) { if (GROB.matches && schriebGerade) document.activeElement?.blur?.(); else editor.fokusEnde(); } });
+roller.addEventListener('click', (e) => { if (gedruecktIn?.tagName === 'TEXTAREA') return; if (e.target === roller || e.target === inhalt || e.target.matches('.blattseite, .zeilen')) { if (schriebGerade) document.activeElement?.blur?.(); /* der erste Klick ins Freie schreibt weiter, der nächste hört auf */ else editor.fokusEnde(); } });
 function beiFokus(id) { if (!id) setTimeout(ordne, 300); /* erst, wenn der Tipp vorbei ist, sonst träfe er eine andere Zeile */ const an = !!id && GROB.matches; if (app.classList.contains('tippt') === an) return; app.classList.toggle('tippt', an); passeAn(); }
 
 /* Tastatur auf dem iPhone: Die App füllt genau den sichtbaren Rest. */

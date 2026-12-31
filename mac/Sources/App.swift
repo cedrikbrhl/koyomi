@@ -40,8 +40,13 @@ enum Stille { static var zaehlt = false, toene = 0
 final class Griffleiste: NSView {
     override var mouseDownCanMoveWindow: Bool { true }
     override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
-    override func resize(withOldSuperviewSize alt: NSSize) { lege() }
-    override func viewDidMoveToSuperview() { lege() }
+    /// Eine WKWebView sagt ihren Unteransichten nicht Bescheid, wenn sie größer wird. Darum hört der Streifen selbst zu.
+    private var horcht: NSObjectProtocol?
+    override func viewDidMoveToSuperview() {
+        if let h = horcht { NotificationCenter.default.removeObserver(h); horcht = nil }
+        guard let s = superview else { return }; s.postsFrameChangedNotifications = true; lege()
+        horcht = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: s, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.lege() } }
+    }
     /// Schmal rückt der Inhalt höher, siehe „max-width:699px“ in app.css.
     private func lege() { guard let s = superview else { return }; let h: CGFloat = s.bounds.width < 700 ? 34 : 46; frame = NSRect(x: 0, y: s.isFlipped ? 0 : s.bounds.height - h, width: s.bounds.width, height: h) }
     override func hitTest(_ p: NSPoint) -> NSView? { window?.styleMask.contains(.fullScreen) == true ? nil : super.hitTest(p) }
@@ -350,6 +355,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             await warte(0.1); sage("\(Hauptfenster.griffe == 1 ? "ok" : "FEHLER") Fenster anfassen: \(Int(ab)) Punkte unter dem Rand, bei \(Int(x * 100)) % der Breite, trifft \(f.contentView?.superview?.hitTest(NSPoint(x: f.frame.width * x, y: f.frame.height - ab)).map { String(describing: type(of: $0)) } ?? "nichts")")
         }
     }
+    /// Der Greifstreifen muss mitwachsen, wenn das Fenster breiter oder schmaler gezogen wird.
+    static func breiterUndSchmaler(_ d: AppDelegate, _ sage: (String) -> Void, _ warte: (Double) async -> Void) async {
+        guard let f = d.probeFenster else { return }; let vorher = f.frame
+        for b in [vorher.width + 260, 520, vorher.width] {
+            f.setFrame(NSRect(x: vorher.minX, y: vorher.minY, width: b, height: vorher.height), display: true); await warte(0.2)
+            let trifft = [0.03, 0.5, 0.97].map { x in f.contentView?.superview?.hitTest(NSPoint(x: f.frame.width * x, y: f.frame.height - 33)) is Griffleiste }
+            let hoch = f.contentView?.subviews.first { $0 is Griffleiste }?.frame.height ?? 0
+            sage("\(trifft.allSatisfy { $0 } && hoch == (b < 700 ? 34 : 46) ? "ok" : "FEHLER") Greifstreifen bei Breite \(Int(f.frame.width)): links, Mitte, rechts \(trifft), \(Int(hoch)) Punkte hoch")
+        }
+    }
+    /// Mehrmals hintereinander mit zwei Fingern wischen, mit dem Nachlauf, den das Trackpad schickt.
+    static func schwuenge(_ d: AppDelegate, _ g: WKWebView?, _ sage: (String) -> Void, _ warte: (Double) async -> Void, _ js: (WKWebView?, String) async -> String) async {
+        guard let g, let f = d.probeFenster else { return }
+        func rolle(_ dx: Int, _ phase: Int64, _ nachlauf: Int64) {
+            guard let c = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: Int32(dx), wheel3: 0) else { return }
+            c.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1); c.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase); c.setIntegerValueField(.scrollWheelEventMomentumPhase, value: nachlauf)
+            let p = NSPoint(x: ort.x, y: ort.y); c.location = CGPoint(x: p.x, y: (NSScreen.screens.first?.frame.height ?? 0) - p.y)
+            if let e = NSEvent(cgEvent: c) { g.scrollWheel(with: e) }
+        }
+        var ort = NSPoint.zero; let monat = "document.querySelector('.kalender .monat')?.textContent"
+        for (name, pause) in [("mit Pause", 1.5), ("zügig", 0.0)] {
+            _ = await js(g, "tagein.heute(),document.querySelector('.kalender')||document.querySelector('.datum').click()"); await warte(0.4)
+            let m = (await js(g, "(()=>{const r=document.querySelector('.kalender .gitter').getBoundingClientRect();return Math.round(r.x+r.width/2)+','+Math.round(r.y+r.height/2)})()")).split(separator: ",").compactMap { Double($0) }
+            guard m.count == 2 else { sage("FEHLER Kalender geht nicht auf"); return }; ort = NSPoint(x: m[0], y: f.frame.height - m[1])
+            var gesehen = [await js(g, monat)]
+            for _ in 0..<4 {
+                rolle(0, 1, 0); for x in [4, 9, 16, 24, 30, 26, 20] { rolle(-x, 2, 0); await warte(0.012) }; rolle(0, 4, 0)
+                var x = 18.0; var erster = true; let bis = pause > 0 ? 60 : 14; for _ in 0..<bis where x >= 1 { rolle(-Int(x), 0, erster ? 1 : 2); erster = false; x *= 0.94; await warte(0.016) }; rolle(0, 0, 3)
+                await warte(pause > 0 ? pause : 0.03); gesehen.append(await js(g, monat))
+            }
+            sage("\(Set(gesehen).count == 5 ? "ok" : "FEHLER") viermal wischen, \(name): \(gesehen.joined(separator: " → "))"); _ = await js(g, "document.querySelector('.kalender')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await warte(0.3)
+        }
+    }
     static func starte(_ d: AppDelegate, ordner: String) {
         Task { @MainActor in
             func sage(_ s: String) { print(s); fflush(stdout) }
@@ -359,7 +397,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             await warte(2.5); let (g, k) = d.probeSichten; sage(d.probeStand)
             sage("groß: " + (await js(g, "document.title + ' | ' + document.querySelectorAll('.zeilen .z').length + ' Zeilen | ' + document.documentElement.className + ' | ' + document.fonts.check('650 20px \"Tagein Display\"') + ' | sicher ' + isSecureContext")))
             await bild(g, "mac-gross")
-            await tastenUndRand(d, g, sage, warte, js)
+            await tastenUndRand(d, g, sage, warte, js); await breiterUndSchmaler(d, sage, warte); await schwuenge(d, g, sage, warte, js)
             d.probeZeigeKlein(); sage("sofort: " + d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); await warte(0.8); sage(d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); sage("klein: " + (await js(k, "'Cursor im Feld ' + document.activeElement.matches('textarea') + ' | ' + document.querySelectorAll('.zeilen .z').length + ' | Fokus ' + document.hasFocus()")))
             _ = await js(k, "(()=>{const t=document.querySelector('.eing textarea');t.value='Aus der Menüleiste';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.plus').click()})()"); await warte(0.6)
             sage("kommt im großen Fenster an: " + (await js(g, "[...document.querySelectorAll('.zeilen textarea')].some(t=>t.value==='Aus der Menüleiste')"))); sage(d.probeStand); await bild(k, "mac-klein")

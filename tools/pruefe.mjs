@@ -401,6 +401,16 @@ lauf('Kleines Fenster: erst schauen, Lostippen schreibt', { ...D, breite: 340, h
   const feld = `document.activeElement.matches('.eing textarea')`; gl('kein Cursor beim Öffnen', await c.js(feld), false); await c.js(`tagein.auf()`); gl('auch beim Wiederöffnen nicht', await c.js(feld), false);
   await c.s('Input.dispatchKeyEvent', { type: 'keyDown', key: 'M', code: 'KeyM', text: 'M', windowsVirtualKeyCode: 77 }); await c.tippe('ilch'); gl('Lostippen landet im Feld', await c.js(`document.querySelector('.eing textarea').value`), 'Milch'); await c.js(`tagein.zu();tagein.auf()`); gl('Text bleibt, Cursor nicht', await c.js(`[document.querySelector('.eing textarea').value,${feld}]`), ['Milch', false]);
 });
+for (const [wie, b] of [['Mac', { breite: 1100, hoehe: 720 }], ['kleines Fenster', { breite: 340, hoehe: 480, url: `${U}?klein` }]]) lauf(`Rausklicken beendet das Schreiben: ${wie}`, { ...D, ...b, finger: false }, async (c) => {
+  const schreibt = () => c.js(`document.activeElement.matches('textarea')`), frei = await c.js(`(()=>{const r=document.querySelector('.roller').getBoundingClientRect();return{x:r.left+r.width/2,y:r.bottom-6}})()`); await c.js(`document.querySelector('.roller').scrollTop=1e5;document.activeElement.blur()`); await warte(80);
+  await c.klick(frei); await warte(100); gl('freie Fläche: weiterschreiben', await schreibt(), true); await c.klick(frei); await warte(100); gl('noch ein Klick: fertig', await schreibt(), false); await c.klick(frei); await warte(100); gl('und wieder hinein', await schreibt(), true);
+  await c.tippe('Bleibt stehen'); await c.klick(frei); await warte(150); gl('mit Text ebenso', await schreibt(), false); ok('Text ist gesichert', (await c.zeilen()).some((z) => z.endsWith('Bleibt stehen')));
+});
+lauf('Datumsauswahl: Trackpad mit Nachlauf', { ...D, finger: false, breite: 1100, hoehe: 780 }, async (c) => {
+  await c.klick('.datum'); await warte(300); const g = await c.ort('.kalender .gitter'), titel = () => c.js(`document.querySelector('.kalender .monat')?.textContent`);
+  const schwung = (r, lang) => c.js(`(async()=>{let x=22;const f=[4,9,16,24,30,26,20];for(let i=0;i<${lang ? 90 : 14};i++)f.push(Math.max(1,Math.round(x*=.95)));for(const d of f){document.querySelector('.kalender .gitter').dispatchEvent(new WheelEvent('wheel',{deltaX:${r}*d,bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,14))}})()`);
+  for (const m of ['Januar', 'Februar', 'März', 'April']) { await schwung(1); gl('zügig weiter', await titel(), `${m} 2027`); } await schwung(-1); gl('Richtung gewechselt', await titel(), 'März 2027'); await schwung(1, true); gl('langer Nachlauf blättert nur einmal', await titel(), 'April 2027');
+});
 lauf('Pfeiltasten gehören der App', { ...D, finger: false, breite: 1100, hoehe: 720 }, async (c) => {
   await c.js(`document.activeElement.blur();window.abgefangen=[];addEventListener('keydown',(e)=>abgefangen.push(e.key+e.defaultPrevented))`); await c.tippe('{ArrowLeft}{ArrowRight}{ArrowRight}'); await warte(80); gl('abgefangen, sonst piept der Mac', await c.js(`abgefangen`), ['ArrowLefttrue', 'ArrowRighttrue', 'ArrowRighttrue']); gl('Tag gewechselt', await c.js(`location.hash`), '#2026-12-31');
 });
