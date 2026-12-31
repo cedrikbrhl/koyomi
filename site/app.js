@@ -59,7 +59,7 @@ const tasten = editor.leiste(); app.append(tasten);
 let gehoert = false, rettUhr = 0; const retteBald = (ms) => { if (gehoert) { clearTimeout(rettUhr); rettUhr = setTimeout(rette, ms); } }; // auch später noch: Ein anderes Gerät kann jederzeit auf eine gelöschte Seite schreiben
 const rette = () => { const n = taten.rette(); if (n) hinweis(`${n === 1 ? 'Eine Zeile lag' : `${n} Zeilen lagen`} auf einer gelöschten Seite. Jetzt unter Später.`, { name: 'Ansehen', tut: () => zeige(SPAETER) }, 12000); };
 const nachHoeren = () => { lager.raeumeAuf(); gehoert = true; retteBald(15000); };
-const konto = macheKonto({ lager, beiGehoert: nachHoeren, beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
+const konto = macheKonto({ lager, beiGehoert: nachHoeren, beiAbgemeldet: () => hinweis('Der Abgleich ist aus. Melde dich neu an.', { name: 'Anmelden', tut: () => oeffneBlatt('einstellungen') }, 8000), beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
 
 /* ---------- Wo bin ich ---------- */
 const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf jeder Seite war, und woher man kam

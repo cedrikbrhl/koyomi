@@ -2,17 +2,35 @@
 // Ablage: notizen/{Konto}/dinge/{Kennung} = { d: Zeile oder Seite, server: Zeit des Servers }. Die Server-Zeit ist die Marke, ab der ein Gerät nachhört.
 import { ueberholt } from './lager.js';
 import { initializeApp } from './firebase/firebase-app.js';
-import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from './firebase/firebase-auth.js';
+import { EmailAuthProvider, TotpMultiFactorGenerator, browserLocalPersistence, connectAuthEmulator, getMultiFactorResolver, indexedDBLocalPersistence, initializeAuth, multiFactor, onAuthStateChanged, reauthenticateWithCredential, reload, sendEmailVerification, signInWithEmailAndPassword, signOut } from './firebase/firebase-auth.js';
 import { Timestamp, collection, connectFirestoreEmulator, doc, initializeFirestore, onSnapshot, orderBy, query, runTransaction, serverTimestamp, where } from './firebase/firebase-firestore.js';
 
 const RUECKSICHT = 60; // Sekunden: Was knapp vor der Marke noch unterwegs war, kommt noch einmal mit
 export function oeffneVerbindung({ emulator, ...config }) {
   const app = initializeApp(config), auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] }), db = initializeFirestore(app, { ignoreUndefinedProperties: true });
   if (emulator) { connectAuthEmulator(auth, `http://${emulator}:9099`, { disableWarnings: true }); connectFirestoreEmulator(db, emulator, 8080); }
-  let horcht = null;
+  auth.languageCode = 'de'; let horcht = null;
+  const APP = TotpMultiFactorGenerator.FACTOR_ID, faktor = () => auth.currentUser && multiFactor(auth.currentUser).enrolledFactors.find((f) => f.factorId === APP);
+  /** Verlangt das Konto einen Code, kommt statt null zurück, wie es damit weitergeht. */
+  const mitCode = (versuch) => versuch.then(() => null, (e) => {
+    if (e.code !== 'auth/multi-factor-auth-required') throw e;
+    const r = getMultiFactorResolver(auth, e), f = r.hints.find((h) => h.factorId === APP); if (!f) throw e;
+    return { weiter: (code) => r.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(f.uid, code)) };
+  });
   return {
-    beiAnmeldung(fn) { horcht?.(); let zuletzt; horcht = onAuthStateChanged(auth, (n) => { if (n?.uid === zuletzt) return; zuletzt = n?.uid; fn(n ? { uid: n.uid } : null); }); },
-    anmelden: (mail, wort) => signInWithEmailAndPassword(auth, mail, wort),
+    beiAnmeldung(fn) { horcht?.(); let zuletzt = false; /* auch die erste Meldung „niemand“ zählt */ horcht = onAuthStateChanged(auth, (n) => { if (n?.uid === zuletzt) return; zuletzt = n?.uid; fn(n ? { uid: n.uid } : null); }); },
+    anmelden: (mail, wort) => mitCode(signInWithEmailAndPassword(auth, mail, wort)),
+    /* Anmeldung mit Code */
+    codeAn: () => !!faktor(),
+    async mailBestaetigt() { await reload(auth.currentUser); return auth.currentUser.emailVerified; },
+    schickeMail: () => sendEmailVerification(auth.currentUser),
+    pruefe: (wort) => mitCode(reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, wort))),
+    async neuerCode() {
+      const n = auth.currentUser, g = await TotpMultiFactorGenerator.generateSecret(await multiFactor(n).getSession());
+      return { schluessel: g.secretKey, link: `otpauth://totp/${encodeURIComponent('Koyomi')}:${encodeURIComponent(n.email)}?secret=${g.secretKey}&issuer=Koyomi&algorithm=${g.hashingAlgorithm}&digits=${g.codeLength}&period=${g.codeIntervalSeconds}`, fertig: (code) => multiFactor(n).enroll(TotpMultiFactorGenerator.assertionForEnrollment(g, code), 'Code') };
+    },
+    /** Firebase meldet dabei alle Geräte ab; ausgeschaltet ist es dann trotzdem. */
+    async codeAus() { try { await multiFactor(auth.currentUser).unenroll(faktor()); } catch (e) { if (e.code !== 'auth/user-token-expired') throw e; } },
     abmelden: () => signOut(auth),
     tor(uid) {
       const alle = collection(db, 'notizen', uid, 'dinge');

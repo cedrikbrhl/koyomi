@@ -314,7 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         draussen(a.request.url); decisionHandler(.cancel)
     }
     func webView(_ s: WKWebView, createWebViewWith k: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { draussen(a.request.url); return nil }
-    private func draussen(_ url: URL?) { if let url, ["http", "https", "mailto", "tel"].contains(url.scheme ?? "") { schliesseKlein(); NSWorkspace.shared.open(url) } }
+    private func draussen(_ url: URL?) { if let url, ["http", "https", "mailto", "tel", "otpauth"].contains(url.scheme ?? "") { schliesseKlein(); NSWorkspace.shared.open(url) } }
     func webView(_ s: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void) {
         schliesseKlein(); NSApp.activate(); let o = NSOpenPanel(); o.allowedContentTypes = [.json]; completionHandler(o.runModal() == .OK ? o.urls : nil)
     }
