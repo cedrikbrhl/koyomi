@@ -147,9 +147,8 @@ export function hinweis(text, tat = null, dauer = 6000) {
 
 /* ---------- Ziehen in einer Liste ---------- */
 /** Verschiebt ein Element senkrecht in seiner Liste. `ab(nachElement|null)` bekommt das Element, hinter dem es landen soll.
- *  `hier(y)` sagt, ob man dort ablegen kann, `leer()` nennt für eine leere Liste das Element, vor dem der Strich steht.
  *  `rand` macht die Seitenränder zu Nachbartagen: `schritt(tag|null, ±1)` nennt den nächsten, `wort` und `genau` benennen ihn, `zeig(tag|null)` meldet, was gerade gilt, `ab(tag)` legt ab. Wer am Rand bleibt, zählt weiter. */
-export function ziehe({ e, element, mit = [element], liste, roller, ab, rand = null, leer = null, hier = null }) {
+export function ziehe({ e, element, mit = [element], liste, roller, ab, rand = null }) {
   const block = new Set(mit), app = document.querySelector('.app'), strich = el('div.ablage'), x0 = e.clientX, y0 = e.clientY, s0 = roller.scrollTop; let x = x0, y = y0, ziel, lauf = 0, seite = 0, tag = null, uhr = 0;
   mit.forEach((q) => q.classList.add('zieht')); app.append(strich); app.classList.add('amZiehen');
   const andere = () => liste().filter((q) => !block.has(q));
@@ -164,7 +163,7 @@ export function ziehe({ e, element, mit = [element], liste, roller, ab, rand = n
   }
   function lege() {
     const a = app.getBoundingClientRect(), l = andere(); let nach = null; for (const q of l) { const r = q.getBoundingClientRect(); if (y > r.top + r.height / 2) nach = q; }
-    ziel = nach; const r = (nach || l[0] || leer?.() || element).getBoundingClientRect(); strich.hidden = !!tag || (!l.length && !leer) || (!!hier && !hier(y)); strich.style.cssText = `left:${r.left - a.left}px;width:${r.width}px;top:${(nach ? r.bottom : r.top) - a.top - 1}px`;
+    ziel = nach; const r = (nach || l[0] || element).getBoundingClientRect(); strich.hidden = !!tag || !l.length; strich.style.cssText = `left:${r.left - a.left}px;width:${r.width}px;top:${(nach ? r.bottom : r.top) - a.top - 1}px`;
     const um = y - y0 + roller.scrollTop - s0; mit.forEach((q) => { q.style.transform = `translate(${rand ? (x - x0) * .3 : 0}px,${um}px)`; q.classList.toggle('geht-weg', !!tag); });
     if (!rand) return; const [li, re] = raender(), h = Math.max(70, Math.min(a.height - 70, y - a.top));
     griffe.forEach((g, i) => { if (!g) return; g.style.top = `${h}px`; g.style[i ? 'right' : 'left'] = `${i ? a.right - re : li - a.left}px`; g.classList.toggle('an', !!tag && seite === (i ? 1 : -1)); });
@@ -172,7 +171,7 @@ export function ziehe({ e, element, mit = [element], liste, roller, ab, rand = n
   }
   const roll = () => { const r = roller.getBoundingClientRect(), v = seite ? 0 : y < r.top + 50 ? y - r.top - 50 : y > r.bottom - 60 ? y - r.bottom + 60 : 0; if (v) { roller.scrollTop += v * .25; lege(); } lauf = requestAnimationFrame(roll); };
   const zug = (q) => { q.preventDefault(); const p = q.touches?.[0] || q; x = p.clientX; y = p.clientY; amRand(); lege(); };
-  const ende = (gilt) => { cancelAnimationFrame(lauf); clearTimeout(uhr); const t = tag; for (const [n, f] of hoerer) removeEventListener(n, f, true); mit.forEach((q) => { q.classList.remove('zieht', 'geht-weg'); q.style.transform = ''; }); for (const q of [strich, blase, ...griffe]) q?.remove(); app.classList.remove('amZiehen'); if (tag) rand.zeig(null); if (!gilt) return; if (t) rand.ab(t); else if (!seite && Math.abs(y - y0) > 4 && (!hier || hier(y))) ab(ziel); };
+  const ende = (gilt) => { cancelAnimationFrame(lauf); clearTimeout(uhr); const t = tag; for (const [n, f] of hoerer) removeEventListener(n, f, true); mit.forEach((q) => { q.classList.remove('zieht', 'geht-weg'); q.style.transform = ''; }); for (const q of [strich, blase, ...griffe]) q?.remove(); app.classList.remove('amZiehen'); if (tag) rand.zeig(null); if (!gilt) return; if (t) rand.ab(t); else if (!seite && Math.abs(y - y0) > 4) ab(ziel); };
   const hoerer = [['pointermove', zug], ['touchmove', zug], ['pointerup', () => ende(true)], ['pointercancel', () => { if (!GROB.matches) ende(false); }], ['touchend', () => ende(true)], ['touchcancel', () => ende(false)], ['keydown', (q) => { if (q.key === 'Escape') { q.preventDefault(); q.stopPropagation(); ende(false); } }]];
   for (const [n, f] of hoerer) addEventListener(n, f, { capture: true, passive: false }); lege(); roll();
 }

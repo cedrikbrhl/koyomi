@@ -51,11 +51,6 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     aufTag(ids, tag, text) {
       lager.tue((t) => { if (text) t.zeile(ids, { text }); for (const id of [ids].flat()) { const z = lager.zeile(id); if (!z) continue; if (aufSeite(z)) t.zeile(id, { tag, art: 'aufgabe' }); else if (z.ort !== tag) bringe(t, id, tag); else t.zeile(id, { ruht: undefined }); } });
     },
-    /** Holt eine Zeile auf einen Tag und legt sie dort hinter `nachId` ab (null: ganz oben), alles in einem Schritt. */
-    holeHin(id, tag, nachId) {
-      const z = lager.zeile(id); if (!lebt(z)) return; if (aufSeite(z)) { this.aufTag(id, tag); return; } const ids = anhang(id).map((x) => x.id);
-      lager.tue((t) => { bringe(t, id, tag); let nach = nachId; ids.forEach((x, i) => { t.zeile(x, { rang: t.platz(tag, nach, ids.slice(i)) }); nach = x; }); });
-    },
     /** Liegengebliebenes auf einen Tag holen. Was jedes Jahr kommt, behält sein Datum: Es ist für dieses Mal erledigt, und eine Abschrift liegt auf dem neuen Tag. */
     holeNach(ids, tag) {
       const alle = [ids].flat().map((id) => lager.zeile(id)).filter(Boolean), jaehrlich = alle.filter((z) => z.jaehrlich && istTag(z.ort)), rest = alle.filter((z) => !jaehrlich.includes(z));

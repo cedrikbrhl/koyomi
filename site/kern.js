@@ -149,16 +149,6 @@ const sagtEtwas = (z) => z.art === 'seite' || (z.art !== 'strich' && z.text.trim
 /** Tage mit Inhalt, einmal durchgezählt. */
 export function volleTage(alle) { const s = new Set(); for (const z of alle) if (zeigbar(z) && sagtEtwas(z)) { if (istTag(z.ort)) s.add(z.ort); if (z.tag) s.add(z.tag); for (const t of z.war || []) s.add(t); } return s; }
 
-/** Was in den nächsten zwei Wochen ansteht. Notizen nur eine Woche voraus. */
-export function demnaechst(alle, ab = heute()) {
-  const l = [];
-  for (let i = 1; i <= 14; i++) {
-    const tag = plus(ab, i), { eigene, wieder, vonSeiten } = tagesblatt(alle, tag), nah = i <= 7;
-    for (const z of [...wieder, ...vonSeiten, ...eigene]) if (sagtEtwas(z) && !z.einzug && !istFertig(z, tag) && (nah || z.art === 'aufgabe' || z.jaehrlich || (z.tag && istTag(z.tag)))) l.push({ tag, z });
-  }
-  return l;
-}
-
 /** Derselbe Tag früherer Jahre, das neueste zuerst. */
 export function rueckblick(alle, tag) {
   const jahre = new Map();

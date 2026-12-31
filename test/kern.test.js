@@ -101,11 +101,7 @@ test('Geburtstage von früher bleiben gespeichert, zeigen sich aber nirgends', (
   const g = z('1994-01-02', 'Mara hat Geburtstag', { art: 'text', jaehrlich: true, ziel: 'm', geboren: 1994 }), eigen = z('2025-01-02', 'Mara hat Geburtstag', { art: 'text', jaehrlich: true }), l = [g];
   assert.equal(K.istGeburtstag(g), true); assert.equal(K.istGeburtstag(eigen), false);
   for (const t of ['1994-01-02', '2027-01-02']) { const b = K.tagesblatt(l, t); assert.deepEqual([b.eigene.length, b.wieder.length], [0, 0]); }
-  assert.equal(K.demnaechst(l, AB).length, 0); assert.equal(K.volleTage(l).size, 0); assert.equal(K.erwaehnt(l, 'm').length, 0); assert.equal(K.suche(l, [], 'Geburtstag', AB).zeilen.length, 0); assert.equal(K.tagesblatt([eigen], '2027-01-02').wieder.length, 1);
-});
-test('Demnächst: Aufgaben und Termine zwei Wochen voraus, Notizen eine', () => {
-  const l = K.demnaechst([z(AB, 'heute'), z('2027-01-02', 'nah'), z('2027-01-02', 'darunter', { einzug: 1 }), z('2027-01-10', 'fern'), z('2027-01-10', 'ferne Notiz', { art: 'text' }), z('1990-01-10', 'Mara hat Geburtstag', { art: 'text', jaehrlich: true }), z('s', 'von der Seite', { tag: '2027-01-12' }), z('2027-01-03', 'schon getan', { fertig: AB })], AB);
-  assert.deepEqual(l.map((x) => [x.tag, x.z.text]), [['2027-01-02', 'nah'], ['2027-01-10', 'Mara hat Geburtstag'], ['2027-01-10', 'fern'], ['2027-01-12', 'von der Seite']]);
+  assert.equal(K.volleTage(l).size, 0); assert.equal(K.erwaehnt(l, 'm').length, 0); assert.equal(K.suche(l, [], 'Geburtstag', AB).zeilen.length, 0); assert.equal(K.tagesblatt([eigen], '2027-01-02').wieder.length, 1);
 });
 test('Vorlagen stehen weder im Seitenbaum noch in der Suche', () => {
   const s = [{ id: 'a', titel: 'Reise', rang: 1, am: 1 }, { id: 'v', titel: 'Reise', rang: 2, am: 1, vorlage: 'seite' }];

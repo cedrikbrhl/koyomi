@@ -1,5 +1,5 @@
 // Koyomi, Oberfläche: Tagesblatt, Seiten, Später, Eingabefeld, Suche und Einstellungen. Setzt die Teile zusammen.
-import { SPAETER, abstand, faellig, tagWort, alsText, allesAlsText, datumText, demnaechst, baumListe, erwaehnt, farbe, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
+import { SPAETER, abstand, faellig, tagWort, alsText, allesAlsText, datumText, baumListe, erwaehnt, farbe, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
 import { idbPlatte, oeffneLager } from './lager.js';
 import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
@@ -207,7 +207,7 @@ function aktionen(bei, rechts = true) {
 }
 const mehrMenue = (bei) => zeigeMenue({ bei, rechts: true, titel: 'Mehr', eintraege: aktionen(bei) });
 
-/** Die letzten Tage beim Namen, so wie unter „demnächst“. */
+/** Die letzten Tage beim Namen. */
 const seitWann = (t) => { const n = abstand(t, jetzt); return n > 1 && n < 7 ? TAGE[wochentag(t)] : naehe(t, jetzt); };
 /* Offenes von vorher: eine leise Zeile, erst auf Wunsch eine Liste. */
 function aufgabenListe(l, knoepfe) {
@@ -218,8 +218,8 @@ const wegKnopf = (z) => knopf('korb', `Löschen: ${z.text}`, () => { taten.loesc
 const tagKnoepfe = (z) => [el('button.still', { onclick: aufTagMit(z, jetzt) }, 'Heute'), el('button.still', { onclick: aufTagMit(z, plus(jetzt, 1)) }, 'Morgen'), z.jaehrlich ? null : knopf('mehr', `Anderer Tag: ${z.text}`, (e) => editor.wann(z.id, e.currentTarget), 'x'), z.jaehrlich ? null : wegKnopf(z)];
 /** Was länger als zwei Wochen offen ist und nicht von Hand nach „Später“ kam. Es steht dort, und die Zahl sagt es. */
 const aeltere = () => liegenGeblieben(lager.zeilen(), jetzt).filter((z) => !z.ruht).length;
-/* Was zu anderen Tagen gehört, steht in einer Zeile unter dem Datum: offen von vorher, verschoben, demnächst. Aufgeklappt ist höchstens eines davon. */
-const klappzeile = (was, text) => el('button.offenzeile', { 'aria-expanded': String(klapp === was), 'data-was': was, onclick: () => { klapp = klapp === was ? '' : was; baldAlle = false; zeichneOffen(); zeichneWeiter(); wurzel.querySelector(`.offenzeile[data-was="${was}"]`)?.focus({ preventScroll: true }); } }, text, el('i', { html: zeichen('runter') }));
+/* Was zu anderen Tagen gehört, steht in einer Zeile unter dem Datum: offen von vorher und verschoben. Aufgeklappt ist höchstens eines davon. Was noch kommt, steht nur an seinem Tag. */
+const klappzeile = (was, text) => el('button.offenzeile', { 'aria-expanded': String(klapp === was), 'data-was': was, onclick: () => { klapp = klapp === was ? '' : was; zeichneOffen(); zeichneWeiter(); wurzel.querySelector(`.offenzeile[data-was="${was}"]`)?.focus({ preventScroll: true }); } }, text, el('i', { html: zeichen('runter') }));
 function zeichneOffen() {
   const l = ort === jetzt ? offenVonVorher(lager.zeilen(), jetzt) : []; offen.hidden = !l.length; if (!l.length) { offen.replaceChildren(); if (klapp === 'offen') klapp = ''; return; }
   const offenAuf = klapp === 'offen';
@@ -228,38 +228,10 @@ function zeichneOffen() {
 }
 /* Weitergeschobenes liegt jetzt woanders. Auf seinem alten Tag bleibt nur eine leise Zeile, die auf Wunsch sagt, was und wohin. */
 function zeichneWeiter() {
-  // Heute steht Verschobenes schon bei den nächsten Tagen, zweimal dasselbe verwirrt nur.
-  const kommt = ort === jetzt ? gebuendelt(demnaechst(lager.zeilen(), jetzt)) : [], schon = new Set(kommt.map((x) => x.z.id)), l = istTag(ort) ? tagesblatt(lager.zeilen(), ort).weiter.filter((z) => !schon.has(z.id)) : [];
-  weiter.hidden = !l.length && !kommt.length; if (!l.length && klapp === 'weiter') klapp = '';
-  const max = KLEIN ? 3 : 6, zeig = baldAlle || kommt.length === max + 1 ? kommt : kommt.slice(0, max);
+  const l = istTag(ort) ? tagesblatt(lager.zeilen(), ort).weiter : []; weiter.hidden = !l.length; if (!l.length && klapp === 'weiter') klapp = '';
   weiter.replaceChildren(
-    ...(kommt.length ? [klappzeile('bald', `${kommt.length} demnächst`)] : []),
-    ...(kommt.length && klapp === 'bald' ? [el('ul.bald', {}, ...zeig.map(({ tag, bis, z }) => { const was = z.art === 'aufgabe', wann = bis ? `${TAGE[wochentag(tag)].slice(0, 2)} – ${TAGE[wochentag(bis)].slice(0, 2)}` : naehe(tag, jetzt).replace(/ \d{4}$/, ''), text = z.art === 'seite' ? name(z.ziel) : z.text;
-      return el(`li${was ? '.aufgabe' : ''}`, was && !z.jaehrlich ? { onpointerdown: (e) => greife(e, z.id) } : {}, el('button', { onclick: () => geheZeile(tag, z.id), 'aria-label': `${was ? 'Aufgabe' : 'Notiz'}: ${text}, ${wann}` }, el('span', {}, text), el('small', {}, wann))); }),
-      kommt.length > zeig.length ? el('li', {}, el('button.mehrzeile', { onclick: () => { baldAlle = true; zeichneWeiter(); } }, `${kommt.length - zeig.length} weitere`)) : null)] : []),
     ...(l.length ? [klappzeile('weiter', `${l.length} verschoben`)] : []),
     ...(klapp === 'weiter' ? [el('ul', {}, ...l.map((z) => el('li', {}, el('button', { onclick: () => geheZeile(z.ort, z.id), 'aria-label': `${z.text}, liegt jetzt auf ${name(z.ort)}` }, el('span', {}, z.text), el('small', {}, name(z.ort)), el('i', { html: zeichen('rechts') })))))] : []));
-}
-let baldAlle = false;
-/** Eine Aufgabe aus „Demnächst“ greifen und in den heutigen Tag legen. Sie landet immer bei den Aufgaben, dort, wo der Strich ist. */
-function greife(e, id) {
-  if (e.button) return; const li = e.currentTarget, maus = e.pointerType === 'mouse', x0 = e.clientX, y0 = e.clientY; let gehalten = maus, uhr = 0;
-  const reihe = () => { const l = [...zeilen.children]; return l.slice(0, Math.max(0, l.findIndex((q) => q.matches('.phantom')))).filter((q) => !q.matches('.fremd')); };
-  const aus = () => { clearTimeout(uhr); li.classList.remove('gemeint'); removeEventListener('pointermove', zug); removeEventListener('pointerup', aus); removeEventListener('pointercancel', aus); removeEventListener('touchmove', halt); };
-  const halt = (x) => { if (gehalten) x.preventDefault(); };
-  const zug = (x) => {
-    const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (!gehalten) { if (weit > 8) aus(); return; } if (weit < 5) return; aus();
-    const kein = (c) => { c.stopPropagation(); c.preventDefault(); }, los = () => { for (const w of ['pointerup', 'touchend']) removeEventListener(w, los, true); setTimeout(() => removeEventListener('click', kein, true), 60); }; addEventListener('click', kein, true); for (const w of ['pointerup', 'touchend']) addEventListener(w, los, true); // Loslassen ist kein Antippen
-    ziehe({ e: x, element: li, liste: reihe, roller, leer: () => zeilen.querySelector('.phantom'), hier: (y) => y > zeilen.getBoundingClientRect().top - 6, ab: (n) => { taten.holeHin(id, jetzt, n?.dataset.id ?? null); hinweis(`Auf ${tagWort(jetzt, jetzt)} verschoben`, zurueckTat); } });
-  };
-  if (!maus) uhr = setTimeout(() => { gehalten = true; li.classList.add('gemeint'); }, 380);
-  addEventListener('pointermove', zug); addEventListener('pointerup', aus); addEventListener('pointercancel', aus); addEventListener('touchmove', halt, { passive: false });
-}
-/** Dieselbe Notiz an Tagen hintereinander ist ein Eintrag: „Sa – So“. Aufgaben bleiben einzeln, jede hat ihren Haken. */
-function gebuendelt(l) {
-  const aus = [];
-  for (const x of l) { const v = x.z.art === 'text' && !x.z.jaehrlich && abstand(jetzt, x.tag) < 7 && aus.find((y) => y.z.art === 'text' && !y.z.jaehrlich && glatt(y.z.text) === glatt(x.z.text) && plus(y.bis || y.tag, 1) === x.tag); if (v) v.bis = x.tag; else aus.push({ ...x }); }
-  return aus;
 }
 function zeichneLiegen() {
   const l = ort === SPAETER ? liegenGeblieben(lager.zeilen(), jetzt) : []; liegen.hidden = !l.length;

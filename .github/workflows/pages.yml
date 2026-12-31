@@ -24,9 +24,7 @@ jobs:
           node-version: 22
       - run: npm test
       # Ohne neue Fassung im Service Worker sehen die Geräte keine Aktualisierung.
-      - run: |
-          sed -i "s/__FASSUNG__/${GITHUB_SHA::12}/" site/sw.js
-          ! grep -q __FASSUNG__ site/sw.js
+      - run: node tools/fassung.mjs "${GITHUB_SHA::12}"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
