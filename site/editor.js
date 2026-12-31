@@ -48,11 +48,12 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     const teile = []; let da = 0; for (const [a, b, id] of stellen.sort((x, y) => x[0] - y[0] || y[1] - x[1])) if (a >= da) { teile.push(text.slice(da, a), el('u', { 'data-ziel': id }, text.slice(a, b))); da = b; }
     o.verweis.replaceChildren(...teile, `${text.slice(da)}\u200b`);
   }
-  /** Welche Seite steht unter dem Finger? Nur in Zeilen, in denen man gerade nicht schreibt. */
-  function verweisBei(e, x, y, luft = 0) {
+  /** Welcher Seitenname steht unter dem Finger? Nur in Zeilen, in denen man gerade nicht schreibt. */
+  function nameBei(e, x, y, luft = 0) {
     if (e.target.tagName !== 'TEXTAREA' || document.activeElement === e.target) return null; const o = els.get(idVon(e)); if (!o?.vw) return null;
-    for (const u of o.verweis.children) for (const r of u.getClientRects()) if (x >= r.left - luft && x <= r.right + luft && y >= r.top - luft && y <= r.bottom + luft) return u.dataset.ziel; return null;
+    for (const u of o.verweis.children) for (const r of u.getClientRects()) if (x >= r.left - luft && x <= r.right + luft && y >= r.top - luft && y <= r.bottom + luft) return u; return null;
   }
+  const verweisBei = (...a) => nameBei(...a)?.dataset.ziel ?? null;
   /** Endet eine Aufgabe auf „morgen“ oder „am 12. März“, bietet die Zeile den Tag an. Sie zieht nie von selbst um. */
   function angebot(d, fremd) {
     if (fremd || leerzeile(d.id) || d.art !== 'aufgabe' || d.fertig || d.tag || d.jaehrlich) return null;
@@ -229,7 +230,12 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     const leer = !z(id).text.trim(), s = taten.alsSeite(id); if (leer) neuDarin(s.id); else { hinweis(`„${s.titel.slice(0, 40)}“ ist jetzt eine Seite`, { name: 'Öffnen', tut: () => geheZu(s.id) }); if (nachbar(id, 1) && !GROB.matches) fokussiere(nachbar(id, 1), 0); }
   }
   const arten = (id, mitFokus) => [['aufgabe', 'Aufgabe', '[]', 'aufgabe'], ['text', 'Notiz', '', 'text'], ['titel', 'Überschrift', '#', 'titel'], ['unter', 'Zwischenüberschrift', '##', 'unter'], ['liste', 'Liste', '-', 'liste'], ['strich', 'Trennlinie', '---', 'strich']].map(([art, name, kurz, bild]) => ({ name, bild, kurz: GROB.matches ? '' : kurz, art, an: !mitFokus && z(id)?.art === art, tut: () => { echt(id); if (art === 'strich' && z(id).text) { const r = taten.teile(id, z(id).text.length); taten.art(r.id, 'strich'); id = r.id; } else rueckt(() => taten.art(id, art)); if (art === 'strich' && nachbar(id, 1) === phantom?.id) fokussiere(phantom.id); else if (mitFokus) fokussiere(id, nachPos); } }));
-  const mitSeite = (id, mitFokus, bei) => [mitFokus && { name: 'Seite verlinken', bild: 'at', kurz: GROB.matches ? '' : '@', tut: () => { const ta = feld(id), p = ta.selectionStart; ta.focus({ preventScroll: true }); ta.setSelectionRange(nachPos ?? p, nachPos ?? p); setzeZeichen(id, ta, '@'); } }, !mitFokus && z(id)?.art !== 'seite' && { name: 'Mit Seite verlinken …', bild: 'at', tut: () => verlinke(id, bei) }, { name: (mitFokus ? feld(id).value.replace(/(^|\s)\/[\p{L} ]{0,18}$/u, '') : z(id)?.text || '').trim() ? 'In eine Seite verwandeln' : 'Neue Seite', bild: 'blatt', tut: () => { echt(id); eigeneSeite(id); } }, ...(z(id)?.art === 'seite' ? [] : ziele(z(id)).map((x) => ({ name: `Link zu „${(lager.seite(x)?.titel || 'Ohne Titel').slice(0, 24)}“ entfernen`, bild: 'weg', tut: () => taten.loese(id, x) })))].filter(Boolean);
+  const mitSeite = (id, mitFokus, bei) => [mitFokus && { name: 'Seite verlinken', bild: 'at', kurz: GROB.matches ? '' : '@', tut: () => { const ta = feld(id), p = ta.selectionStart; ta.focus({ preventScroll: true }); ta.setSelectionRange(nachPos ?? p, nachPos ?? p); setzeZeichen(id, ta, '@'); } }, !mitFokus && z(id)?.art !== 'seite' && { name: 'Mit Seite verlinken …', bild: 'at', tut: () => verlinke(id, bei) }, { name: (mitFokus ? feld(id).value.replace(/(^|\s)\/[\p{L} ]{0,18}$/u, '') : z(id)?.text || '').trim() ? 'In eine Seite verwandeln' : 'Neue Seite', bild: 'blatt', tut: () => { echt(id); eigeneSeite(id); } }, ...(z(id)?.art === 'seite' ? [] : ziele(z(id)).map((x) => ({ name: `Link zu „${(lager.seite(x)?.titel || 'Ohne Titel').slice(0, 24)}“ entfernen`, bild: 'weg', tut: () => loeseLink(id, x) })))].filter(Boolean);
+  const loeseLink = (id, x) => { taten.loese(id, x); hinweis('Link entfernt', { name: 'Rückgängig', tut: rueckgaengig }); }, zuZiel = (id, x) => geheZu(x, z(id)?.ort === x && x !== ort ? { id } : undefined);
+  /** Lange auf einen verlinkten Namen oder sein Zeichen gedrückt. Der Name selbst bleibt beim Entfernen stehen. */
+  function linkMenue(id, bei) {
+    const x = bei.dataset.ziel; zeigeMenue({ bei, titel: 'Link', eintraege: [{ name: `„${(lager.seite(x)?.titel || 'Ohne Titel').slice(0, 24)}“ öffnen`, bild: 'offen', tut: () => zuZiel(id, x) }, { name: 'Link entfernen', bild: 'weg', tut: () => loeseLink(id, x) }, null, { name: 'Mehr zur Zeile …', bild: 'mehr', tut: () => zeilenMenue(id, bei) }] });
+  }
   const einsetzen = (id, v) => { echt(id); const r = taten.setzeEin(id, v.id); if (r.seite) neuDarin(r.seite); else fokussiere(r.id, r.pos); };
   const mitVorlage = (id, bei, einzeln) => (einzeln ? taten.vorlagen().map((v) => ({ name: v.titel, bild: v.zeichen || ahne(v.titel), kurz: 'Vorlage', tut: () => einsetzen(id, v) })) : [{ name: 'Vorlage …', bild: 'blatt', tut: () => zeigeMenue({ bei: bei(), titel: 'Vorlage', eintraege: taten.vorlagen().map((v) => ({ name: v.titel, bild: v.zeichen || ahne(v.titel), kurz: v.fuer === 'seite' ? 'Seite' : '', tut: () => einsetzen(id, v) })) }) }]);
   const wege = (id, bei) => [
@@ -354,12 +360,12 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   /* ---------- Zeigen und Tippen mit Finger oder Maus ---------- */
   function hake(id) { const d = lager.zeile(id); if (!d) return; const an = taten.hake(id, tag()); if (an && navigator.vibrate) navigator.vibrate(8); return an; }
   wurzel.addEventListener('click', (e) => {
-    const id = idVon(e); if (!id) return; if (gemeint) { const s = gemeint; gemeint = null; if (e.target.tagName === 'TEXTAREA') { geheZu(s); return; } }
+    const id = idVon(e); if (!id) return; if (geradeGezogen && (gemeint || e.target.closest('.ziel'))) { gemeint = null; geradeGezogen = false; return; } if (gemeint) { const s = gemeint; gemeint = null; if (e.target.tagName === 'TEXTAREA') { geheZu(s); return; } }
     if (e.target.closest('.k')) { if (leerzeile(id)) fokussiere(id); else if (geradeGezogen) return; else if (z(id).art === 'seite') oeffne(id); else hake(id); return; }
     if (e.target.closest('.tilge')) { tilge(id); return; }
     if (z(id)?.art === 'seite' && e.target.closest('.tx')) { oeffne(id); return; }
     const was = e.target.closest('[data-was]')?.dataset.was, d = lager.zeile(id);
-    if (was === 'ziel') { const o = e.target.closest('[data-ziel]').dataset.ziel; geheZu(o, d?.ort === o && o !== ort ? { id } : undefined); } else if (was === 'link') window.open(link(d.text), '_blank', 'noopener'); else if (was === 'seite') geheZu(d.ort, { id }); else if (was === 'angebot') nimmAn(id); else if (was === 'tag') wann(id, e.target.closest('[data-was]')); else if (was === 'von') geheZu(d.von); else if (was === 'jaehrlich') zeilenMenue(id, e.target.closest('[data-was]'));
+    if (was === 'ziel') { if (schwebendes()) schliesse('daneben'); else zuZiel(id, e.target.closest('[data-ziel]').dataset.ziel); } else if (was === 'link') window.open(link(d.text), '_blank', 'noopener'); else if (was === 'seite') geheZu(d.ort, { id }); else if (was === 'angebot') nimmAn(id); else if (was === 'tag') wann(id, e.target.closest('[data-was]')); else if (was === 'von') geheZu(d.von); else if (was === 'jaehrlich') zeilenMenue(id, e.target.closest('[data-was]'));
   });
   wurzel.addEventListener('mousedown', (e) => { if (e.target.closest('.angebot,.tilge') || (e.target.closest('.k') && document.activeElement?.tagName === 'TEXTAREA')) e.preventDefault(); }); // sonst verlöre die Zeile den Fokus: Das Angebot wäre weg, und auf dem iPhone ginge die Tastatur zu
   /* Ein unterstrichener Seitenname im Text öffnet die Seite, solange man in der Zeile nicht schreibt. */
@@ -370,23 +376,23 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   wurzel.addEventListener('mousemove', (e) => { if (e.target.tagName === 'TEXTAREA' && !e.target.readOnly) e.target.style.cursor = verweisBei(e, e.clientX, e.clientY) ? 'pointer' : ''; });
   let geradeGezogen = false;
   wurzel.addEventListener('pointerdown', (e) => {
-    const id = idVon(e), griff = e.target.closest('.griff'), k = e.target.closest('.k'), maus = e.pointerType === 'mouse', flaeche = !maus && !e.target.closest('.wann button') && document.activeElement !== feld(id); geradeGezogen = false; // Am Handy zählt die ganze Zeile: gedrückt halten, dann ziehen. In der Zeile, in der man schreibt, markiert der Finger wie gewohnt Text.
+    const id = idVon(e), griff = e.target.closest('.griff'), k = e.target.closest('.k'), maus = e.pointerType === 'mouse', name = e.target.closest('.ziel') || nameBei(e, e.clientX, e.clientY, maus ? 0 : 5), flaeche = !maus && !e.target.closest('.wann button') && document.activeElement !== feld(id); geradeGezogen = false; // Am Handy zählt die ganze Zeile: gedrückt halten, dann ziehen. In der Zeile, in der man schreibt, markiert der Finger wie gewohnt Text.
     if (k && document.activeElement?.tagName === 'TEXTAREA') e.preventDefault(); // Abhaken lässt Cursor und Tastatur, wo sie sind
-    if (!id || leerzeile(id) || e.button || !(griff || k || flaeche)) return;
+    if (!id || leerzeile(id) || e.button || !(griff || k || flaeche || name)) return;
     if (griff) e.preventDefault();
     const o = els.get(id), fremd = o.e.classList.contains('fremd'), x0 = e.clientX, y0 = e.clientY; let los = false, uhr = 0;
     const beginne = (x) => { los = true; geradeGezogen = true; ende(); ziehe({ e: x, element: o.e, mit: taten.anhang(id).map((q) => els.get(q.id)?.e).filter(Boolean), liste: () => (fremd ? [] : [...wurzel.children].filter((q) => !q.matches('.fremd,.phantom'))), roller, quer: fremd, gilt: platzFuer(id), rand: randtage(id), ab: (n) => { if (!fremd) taten.setze(id, n?.dataset.id ?? null); } }); };
-    const zug = (x) => { const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (griff || (k && maus) ? weit > 4 : gehalten && weit > 6) beginne(x); else if (!griff && !gehalten && weit > 8) ende(); };
+    const zug = (x) => { const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (griff || (k && maus) ? weit > 4 : !maus && gehalten && weit > 6) beginne(x); else if (!griff && !gehalten && weit > 8) ende(); };
     let gehalten = false; const halt = (x) => { if (gehalten) x.preventDefault(); }, los1 = (x) => { if (gehalten && x.cancelable) x.preventDefault(); for (const w of [window, e.target]) { w.removeEventListener('touchend', los1, true); w.removeEventListener('touchcancel', los1, true); } if (gehalten) setTimeout(() => { o.ta.readOnly = fest(z(id)); }, 350); }; // sonst ginge nach dem Halten die Tastatur auf
     if (!maus) for (const w of [window, e.target]) { w.addEventListener('touchend', los1, { capture: true, passive: false }); w.addEventListener('touchcancel', los1, true); } // auch an der Zeile selbst: Zieht sie beim Loslassen auf einen anderen Tag, kommt das Ende nur noch bei ihr an, und der nächste Tipp ginge verloren
-    if (!griff && !maus) uhr = setTimeout(() => { gehalten = true; geradeGezogen = true; if (document.activeElement !== o.ta) o.ta.readOnly = true; o.e.classList.add('gemeint'); }, 380); // schreibgeschützt markiert iOS beim Halten keinen Text
-    const hoch = () => { ende(); if (!los && (griff || gehalten)) zeilenMenue(id, griff || k || o.k.offsetParent && o.k || o.tx); };
+    if (!griff && (!maus || name)) uhr = setTimeout(() => { gehalten = true; geradeGezogen = true; if (!maus && document.activeElement !== o.ta) o.ta.readOnly = true; o.e.classList.add('gemeint'); }, 380); // schreibgeschützt markiert iOS beim Halten keinen Text
+    const hoch = () => { ende(); if (!los && (griff || gehalten)) if (name?.isConnected) linkMenue(id, name); else zeilenMenue(id, griff || k || o.k.offsetParent && o.k || o.tx); };
     const ende = () => { clearTimeout(uhr); o.e.classList.remove('gemeint'); removeEventListener('pointermove', zug); removeEventListener('pointerup', hoch); removeEventListener('pointercancel', ende); removeEventListener('touchmove', halt); };
     addEventListener('pointermove', zug); addEventListener('pointerup', hoch); addEventListener('pointercancel', ende); addEventListener('touchmove', halt, { passive: false });
   });
   /* Rechtsklick in eine Zeile, in der man nicht schreibt: Das Feld bekäme sonst schon beim Drücken den Fokus, und statt des Zeilenmenüs käme das des Browsers. */
   wurzel.addEventListener('mousedown', (e) => { if ((e.button === 2 || (e.button === 0 && e.ctrlKey && APFEL)) && e.target.tagName === 'TEXTAREA' && document.activeElement !== e.target) e.preventDefault(); });
-  wurzel.addEventListener('contextmenu', (e) => { const id = idVon(e); if (!id || GROB.matches && e.target.tagName === 'TEXTAREA') return; if (e.target.tagName === 'TEXTAREA' && document.activeElement === e.target) return; e.preventDefault(); if (!GROB.matches) zeilenMenue(id, { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }); });
+  wurzel.addEventListener('contextmenu', (e) => { const id = idVon(e); if (!id || GROB.matches && e.target.tagName === 'TEXTAREA') return; if (e.target.tagName === 'TEXTAREA' && document.activeElement === e.target) return; e.preventDefault(); const name = e.target.closest('.ziel') || nameBei(e, e.clientX, e.clientY); if (!GROB.matches) if (name) linkMenue(id, name); else zeilenMenue(id, { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }); });
   wurzel.addEventListener('focusin', (e) => { const id = idVon(e); if (id && e.target.tagName === 'TEXTAREA') { els.get(id).e.classList.add('aktiv'); beiFokus(id); } });
   wurzel.addEventListener('focusout', (e) => { const id = idVon(e); els.get(id)?.e.classList.remove('aktiv'); if (id && !leerzeile(id) && !menue) { taten.festige(id); raeume(id); } setTimeout(() => { if (!wurzel.contains(document.activeElement)) beiFokus(null); }); });
 
