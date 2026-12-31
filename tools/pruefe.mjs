@@ -480,6 +480,9 @@ for (const [wie, b] of [['Mac', { breite: 1100, hoehe: 800, finger: false }], ['
     a = await punkt('.bald li', 'Zahnarzt'); await c.klick(a); await warte(300); gl('Antippen führt weiter zum Tag', await c.js(`document.querySelector('h1').textContent`), '4. Januar');
   });
 }
+lauf('Lange Aufgaben bleiben in „Demnächst“ kurz', { heute: '2026-12-30', breite: 390, hoehe: 844, finger: true, daten: eigeneDaten([['2026-12-31', 'aufgabe', 'Beim Schreiner anrufen und fragen, ob der Tisch bis Ende Januar fertig wird, was die Lieferung kostet und ob er die alte Platte wieder mitnimmt'], ['2026-12-31', 'aufgabe', 'Altpapier']]) }, async (c) => {
+  await c.klick('.weiter .offenzeile'); await warte(150); const h = await c.js(`[...document.querySelectorAll('.bald li')].map(e=>e.offsetHeight)`); ok('höchstens zwei Zeilen', h[0] <= h[1] + 28 && h[0] > h[1], h); ok('Tag steht neben der ersten Zeile', await c.js(`(()=>{const l=document.querySelector('.bald li'),r=(s)=>l.querySelector(s).getBoundingClientRect();return Math.abs(r('small').top-r('span').top)<8})()`));
+});
 lauf('Aus „Demnächst“ in einen leeren Tag', { heute: '2026-12-30', breite: 390, hoehe: 844, finger: true, daten: eigeneDaten([['2026-12-31', 'aufgabe', 'Altpapier']]) }, async (c) => {
   await c.klick('.weiter .offenzeile'); await warte(150); const a = await c.ort('.bald li'), n = await c.ort('.phantom.aufgabe'); await c.ziehe(a, n, 12, 450); await warte(250); gl('liegt auf heute', await c.zeilen(), ['oAltpapier']); gl('die Zeile oben ist weg', await c.js(`document.querySelector('.tage').offsetHeight`), 0);
 });
