@@ -64,7 +64,7 @@ function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = fa
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
   faerbeRand(); zeichne(); zeichneRest();
-  if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !RUHIG.matches) inhalt.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); if (!vomBand && !still) merkeWeg(); }
+  if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (!vomBand && !still) merkeWeg(); }
 }
 function merkeWeg() { const h = ort === jetzt ? '#heute' : `#${ort}`; if (location.hash !== h) { history.pushState({ von: gemerkt }, '', h); gemerkt = ort; } }
 addEventListener('popstate', () => zeige(ausHash(), { zurueck: true }));
@@ -241,13 +241,16 @@ function neueSeite() { schliesseBlatt(); const s = taten.neueSeite(''); zeige(s.
 /* ---------- Eingabefeld ---------- */
 function macheEingabe() {
   const ta = el('textarea', { rows: 1, placeholder: 'Aufschreiben …', 'aria-label': 'Aufschreiben', enterkeyhint: 'send', autocapitalize: 'sentences' }), tx = el('div.tx', {}, ta), marken = el('span.marken'), plusKnopf = el('button.plus', { 'aria-label': 'Hinzufügen', html: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg>' });
-  const kasten = el('div.eing', {}, tx, marken, plusKnopf); const LAGE = `tagein-entwurf${KLEIN ? '-klein' : ''}`; let ziel = null, zu = [], ohneTag = false, menue = null, gelesen = { text: '', tag: null }, abbruch = -1;
-  sicher(() => { const e = JSON.parse(localStorage.getItem(LAGE)); if (e?.t) { ta.value = e.t; ziel = e.ziel && lebt(lager.seite(e.ziel)) ? e.ziel : null; zu = (e.zu || []).filter((x) => lebt(lager.seite(x))); } });
+  /* Aufgabe oder Notiz: Die Wahl steht da, sobald man schreibt, und bleibt, bis das Feld leer verlassen wird. */
+  let art = 'aufgabe'; const arten = [['aufgabe', 'Aufgabe'], ['text', 'Notiz']].map(([a, n]) => ohneFokus(el('button', { 'data-art': a, onclick: () => { nimmArt(a); lies(); if (document.activeElement !== ta) ta.focus({ preventScroll: true }); } }, el('i', { html: zeichen(a) }), n)));
+  const nimmArt = (a) => { art = a; for (const b of arten) b.setAttribute('aria-pressed', String(b.dataset.art === a)); }; nimmArt(art);
+  const kasten = el('div.eing', {}, tx, el('div.dazu', {}, el('div.wahl', { role: 'group', 'aria-label': 'Was es wird' }, ...arten), marken), plusKnopf); const LAGE = `tagein-entwurf${KLEIN ? '-klein' : ''}`; let ziel = null, zu = [], ohneTag = false, menue = null, gelesen = { text: '', tag: null }, abbruch = -1;
+  sicher(() => { const e = JSON.parse(localStorage.getItem(LAGE)); if (e?.t) { ta.value = e.t; if (e.art === 'text') nimmArt('text'); ziel = e.ziel && lebt(lager.seite(e.ziel)) ? e.ziel : null; zu = (e.zu || []).filter((x) => lebt(lager.seite(x))); } });
   ohneFokus(plusKnopf);
   function lies() {
     const t = ta.value; tx.dataset.t = t; if (!t) ohneTag = false; kasten.classList.toggle('hat', !!t.trim());
-    sicher(() => (t.trim() ? localStorage.setItem(LAGE, JSON.stringify({ t, ziel, zu })) : localStorage.removeItem(LAGE))); // halb Geschriebenes übersteht einen Neustart
-    gelesen = ohneTag || t.includes('\n') ? { text: t.trim(), tag: null } : leseEingabe(t, jetzt);
+    sicher(() => (t.trim() ? localStorage.setItem(LAGE, JSON.stringify({ t, ziel, zu, art })) : localStorage.removeItem(LAGE))); // halb Geschriebenes übersteht einen Neustart
+    gelesen = art === 'text' || ohneTag || t.includes('\n') ? { text: t.trim(), tag: null } : leseEingabe(t, jetzt);
     marken.replaceChildren(...[ziel && [`Auf „${lager.seite(ziel)?.titel || 'Seite'}“`, () => { ziel = null; }], gelesen.tag && [naehe(gelesen.tag, jetzt), () => { ohneTag = true; }], ...zu.map((x) => lager.seite(x)).filter((s) => lebt(s) && s.titel && glatt(t).includes(glatt(s.titel))).map((s) => [s.titel, () => { zu = zu.filter((x) => x !== s.id); }])].filter(Boolean).map(([n, weg]) => ohneFokus(el('button.marke', { 'aria-label': `${n} entfernen`, onclick: () => { weg(); lies(); } }, n, el('i', { html: zeichen('weg') })))));
     const nennt = genannteSeite(t, lager.seiten(), [...zu, ziel, ort]); if (nennt) marken.append(ohneFokus(el('button.marke.verbinde', { 'aria-label': `Mit „${nennt.titel}“ verknüpfen`, onclick: () => { zu = [...zu, nennt.id]; lies(); } }, el('i', { html: zeichen('at') }), nennt.titel)));
     const m = t.slice(0, ta.selectionStart).match(/(?:^|\s)@([^@\n]{0,34})$/), frage = m ? glatt(m[1].trim()) : '', i = m ? ta.selectionStart - m[1].length - 1 : -1, l = m && abbruch !== i ? seiten().filter((s) => s.titel && glatt(s.titel).includes(frage)).sort((a, b) => glatt(b.titel).startsWith(frage) - glatt(a.titel).startsWith(frage)) : []; if (!m) abbruch = -1;
@@ -259,7 +262,7 @@ function macheEingabe() {
   }
   function ab() {
     const roh = ta.value; if (!roh.trim()) { ta.focus({ preventScroll: true }); return; }
-    const wo = ziel || ort, viele = roh.split('\n').filter((x) => x.trim()), neue = (viele.length > 1 ? viele.map((text) => ({ text, tag: null })) : [gelesen]).map((x) => taten.lege({ text: x.text, tag: x.tag, ort: wo, zu: zu.filter((s) => lebt(lager.seite(s)) && glatt(x.text).includes(glatt(lager.seite(s).titel))) })).filter(Boolean);
+    const wo = ziel || ort, viele = roh.split('\n').filter((x) => x.trim()), neue = (viele.length > 1 ? viele.map((text) => ({ text, tag: null })) : [gelesen]).map((x) => taten.lege({ text: x.text, art, tag: x.tag, ort: wo, zu: zu.filter((s) => lebt(lager.seite(s)) && glatt(x.text).includes(glatt(lager.seite(s).titel))) })).filter(Boolean);
     ta.value = ''; ziel = null; zu = []; ohneTag = false; lies(); const z = neue.at(-1); if (!z) return;
     const da = z.ort === ort || z.tag === ort;
     if (da) { const e = zeilen.querySelector(`[data-id="${z.id}"]`); e?.classList.add('neu'); setTimeout(() => e?.classList.remove('neu'), 600); e?.scrollIntoView({ block: 'nearest', behavior: RUHIG.matches ? 'auto' : 'smooth' }); }
@@ -268,7 +271,7 @@ function macheEingabe() {
   ta.addEventListener('input', lies); plusKnopf.addEventListener('click', ab);
   ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); if (menue?.gewaehlt) menue.waehle(); else { if (menue) { menue = null; schliesse('leer'); } ab(); } } });
   ta.addEventListener('keydown', (e) => { if (e.isComposing || menue?.taste(e)) return; if (e.key === 'Escape') { if (KLEIN && !ta.value) return; e.stopPropagation(); if (ta.value) { ta.value = ''; ziel = null; zu = []; lies(); } else ta.blur(); } if (e.key === 'ArrowDown' && KLEIN) { const x = zeilen.firstElementChild; if (x) { e.preventDefault(); editor.fokussiere(x.dataset.id, 0); } } });
-  ta.addEventListener('focus', () => { app.classList.add('schreibt'); passeAn(); }); ta.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ta) { app.classList.remove('schreibt'); passeAn(); } }, 60));
+  ta.addEventListener('focus', () => { app.classList.add('schreibt'); passeAn(); }); ta.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ta) { app.classList.remove('schreibt'); if (!ta.value.trim() && !kasten.contains(document.activeElement) && document.hasFocus()) nimmArt('aufgabe'); passeAn(); } }, 60));
   if (ta.value) queueMicrotask(lies);
   return { kasten, fokus: () => ta.focus({ preventScroll: true }), platz: () => { const n = istTag(ort) && ort !== jetzt ? naehe(ort, jetzt) : ''; ta.placeholder = n ? `Für ${/^(Gestern|Morgen)$/.test(n) ? n.toLowerCase() : /^\d/.test(n) ? `den ${n}` : n} …` : istTag(ort) || KLEIN ? 'Aufschreiben …' : `Auf „${name(ort).slice(0, 15).trim()}${name(ort).length > 15 ? '…' : ''}“`; } };
 }

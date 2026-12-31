@@ -253,6 +253,19 @@ lauf('Der Weg oben stimmt immer', M, async (c) => {
   await c.js(`tagein.zeige('s3')`); await warte(250); await menue(c, 'Andere Seite verlinken'); await warte(100); await eintrag(c, 'Gelesen'); await warte(100); await c.js(`tagein.heute()`); await warte(250); await c.js(`tagein.zeige('s5')`); await warte(250); gl('doppelt: der genauere Weg', [await hier(), await auch()], ['Heute › Zuhause › Geschenkideen', []]);
   await c.klick('.oben .pfad'); await warte(250); gl('jede Stufe führt hin', [await titel(c), await hier()], ['Zuhause', 'Heute']); await c.js(`tagein.zeige('2026-12-20')`); await warte(250); await c.js(`tagein.zeige('h2')`); await warte(250); gl('von einem Tag: eigener Knopf zurück', await hier(), '‹ 20. Dez. › Home › Freunde'); await c.klick('.kam'); await warte(300); ok('führt zum Tag', (await titel(c)).includes('20. Dezember'));
 });
+lauf('Aufgabe oder Notiz beim Aufschreiben', M, async (c) => {
+  const wahl = () => c.js(`[...document.querySelectorAll('.wahl button')].filter(e=>e.offsetParent).map(e=>(e.getAttribute('aria-pressed')==='true'?'*':'')+e.innerText.trim())`), letzte = async () => (await c.zeilen()).filter((x) => /Probe/.test(x));
+  gl('erst beim Schreiben', await wahl(), []); await c.klick('.eing textarea'); await warte(100); gl('Aufgabe ist vorgewählt', await wahl(), ['*Aufgabe', 'Notiz']);
+  await c.tippe('Probe eins{Enter}'); await warte(100); await c.klick('.wahl [data-art=text]'); await warte(80); gl('Notiz gewählt', await wahl(), ['Aufgabe', '*Notiz']); ok('Tastatur bleibt', await c.js(`document.activeElement.matches('.eing textarea')`));
+  await c.tippe('Probe zwei morgen'); await warte(80); gl('Notiz bleibt auf dem Blatt', await c.js(`document.querySelectorAll('.marke').length`), 0); await c.tippe('{Enter}'); await warte(100); await c.tippe('Probe drei{Enter}'); await warte(100); const l = await letzte(); ok('Aufgabe mit Kreis, Notizen ohne', l.length === 3 && l.includes('oProbe eins') && !l.some((x) => /^o.*(zwei|drei)/.test(x)), l);
+  await c.tippe('Probe vier'); await warte(80); await c.lade(); await warte(100); gl('Entwurf merkt sich die Wahl', await wahl(), ['Aufgabe', '*Notiz']); await c.klick('.eing textarea'); await c.klick('.wahl [data-art=aufgabe]'); await c.tippe(' morgen'); await warte(80); gl('als Aufgabe zählt der Tag', await c.js(`document.querySelector('.marke')?.innerText.trim()`), 'Morgen');
+  await c.tippe('{Enter}'); await c.klick('.wahl [data-art=text]'); await c.js(`document.activeElement.blur()`); await warte(200); await c.klick('.eing textarea'); await warte(80); gl('danach wieder Aufgabe', await wahl(), ['*Aufgabe', 'Notiz']);
+});
+lauf('Beim Wischen springt nichts', { ...M, finger: true }, async (c) => {
+  const t = (type, x) => c.s('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 300 }] }); await c.js(`tagein.zeige('2027-01-08')`); await warte(400);
+  await c.js(`(()=>{window.__m=new Set();const f=()=>{__m.add(document.querySelector('h1').getBoundingClientRect().top.toFixed(1));window.__r=requestAnimationFrame(f)};f()})()`);
+  await t('touchStart', 300); for (let i = 1; i <= 6; i++) { await t('touchMove', 300 - i * 20); await warte(16); } await t('touchEnd'); await warte(500); gl('nächster Tag', await c.js('location.hash'), '#2027-01-09'); gl('Titel bleibt auf seiner Höhe', await c.js(`cancelAnimationFrame(__r),__m.size`), 1);
+});
 lauf('Kein Nachtragen', { heute: '2026-12-30', daten: null }, async (c) => {
   ok('nichts nachzutragen', !(await c.js(`document.body.innerText`)).includes('nachtragen')); ok('der leere Tag bleibt still', !/wieder da|anderen Gerät/.test(await c.js(`document.body.innerText`)));
 });

@@ -19,7 +19,8 @@ export function hilfe({ finger, mac }) {
       ['Später', `Der Ort für alles ohne Tag. ${w('Er steht oben, wenn du links unten auf die drei Striche tippst.', 'Er steht in der Seitenleiste und unter „Suchen“.')}`],
     ] },
     { name: 'Notizen und Seiten', bild: 'blatt', punkte: [
-      ['Text statt Aufgabe', w('Der erste Knopf über der Tastatur wechselt zwischen Aufgabe und Text. Überschriften und Listen liegen hinter den drei Punkten.', 'Tippe „/“ und wähle Text, Überschrift oder Liste.')],
+      ['Notiz statt Aufgabe', 'Tippst du ins Feld „Aufschreiben“, wählst du darunter „Aufgabe“ oder „Notiz“. Eine Notiz hat keinen Kreis und bleibt auf dem Blatt, das gerade offen ist.'],
+      ['Später ändern', w('Der erste Knopf über der Tastatur wechselt zwischen Aufgabe und Text. Überschriften und Listen liegen hinter den drei Punkten.', 'Tippe „/“ und wähle Text, Überschrift oder Liste.')],
       ['Seiten', `Für alles, was nicht an einem Tag hängt, etwa Reisen, Menschen oder Ideen. ${w('Alle Seiten und „Neue Seite“ findest du über die drei Striche links unten.', 'Alle Seiten und „Neue Seite“ stehen in der Seitenleiste und unter „Suchen“.')}`],
       ['Verknüpfen', 'Schreibst du den Namen einer Seite, schlägt Koyomi die Verknüpfung vor. Tippe darauf, oder schreib gleich „@“ und den Namen. Auf der Seite steht dann auch, an welchen Tagen du über sie geschrieben hast.'],
       ['Ordnen', 'Eine Seite kann unter einer anderen liegen, etwa „Reisen › Lissabon“. Das machst du über die drei Punkte oben rechts mit „Einordnen unter“. Der Weg dorthin steht oben über dem Titel, jedes Stück davon lässt sich antippen. Soll sie zusätzlich woanders stehen, öffne jene Seite und nimm dort „Andere Seite verlinken“.'],

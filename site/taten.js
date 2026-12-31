@@ -160,8 +160,8 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       }, { fokus: fokus(id, von), buendel: z.text ? null : `t:${id}`, dazu });
     },
     /** Aus dem Eingabefeld. An einem Tag stellt sich eine Aufgabe zu den Aufgaben, sonst kommt sie ans Ende. */
-    lege({ text, ort, tag, zu = [] }) {
-      const [x] = leseText(text, 'aufgabe'); if (!x || !(x.text || x.art === 'strich')) return null;
+    lege({ text, ort, tag, zu = [], art = 'aufgabe' }) {
+      const [x] = leseText(text, art); if (!x || !(x.text || x.art === 'strich')) return null;
       const seite = ort && !istTag(ort) && ort !== SPAETER, wohin = seite ? ort : tag || ort;
       return lager.tue((t) => {
         const l = lager.von(wohin), letzte = istTag(wohin) && x.art === 'aufgabe' ? l.findLast((z) => z.art === 'aufgabe') : null;
