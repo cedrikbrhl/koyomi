@@ -1,6 +1,6 @@
 // Koyomi, Editor: jede Zeile ein eigenes Textfeld. Zeichnet nur, was sich geändert hat, damit Cursor und Tastatur stehen bleiben.
 import { ahne, zeichen } from './zeichen.js';
-import { TAGE, datumText, genannteSeite, leseEingabe, leseGeburtstag, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt } from './kern.js';
+import { TAGE, datumText, leseEingabe, leseGeburtstag, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt } from './kern.js';
 import { GROB, el, ohneFokus, schliesse, schwebendes, umschalt, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
 
 const HAKEN = '<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>';
@@ -38,8 +38,8 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (d.art !== 'seite') for (const s of zu) if (s.id !== ort) w.push(['ziel', glatt(d.text).includes(glatt(s.titel)) ? '' : s.titel || 'Ohne Titel', s.zeichen || ahne(s.titel), s.id, s.titel || 'Ohne Titel']);
     if (url) w.push(['link', '', 'offen']);
     if (geburtstag(d)) w.push(['geburtstag', 'Jedes Jahr', 'heute']);
-    const an = angebot(d, fremd), nennt = !an && genannt(d); if (an) w.push(['angebot', naehe(an.tag, heute()), 'rechts']); if (nennt) w.push(['verbinde', nennt.titel.trim(), 'at']);
-    const wie = JSON.stringify([w, url]); if (o.wie !== wie) { o.wie = wie; o.wann.replaceChildren(...w.map(([was, text, bild, zielId, zielName]) => el(`button.${was}`, { 'data-was': was, 'data-ziel': zielId || null, tabindex: '-1', 'aria-label': was === 'link' ? 'Link öffnen' : was === 'verbinde' ? `Mit „${text}“ verknüpfen` : was === 'ziel' ? `Seite ${zielName} öffnen` : text }, was === 'verbinde' ? el('span', {}, text) : text, bild ? el('i', { html: zeichen(bild) }) : null))); }
+    const an = angebot(d, fremd); if (an) w.push(['angebot', naehe(an.tag, heute()), 'rechts']);
+    const wie = JSON.stringify([w, url]); if (o.wie !== wie) { o.wie = wie; o.wann.replaceChildren(...w.map(([was, text, bild, zielId, zielName]) => el(`button.${was}`, { 'data-was': was, 'data-ziel': zielId || null, tabindex: '-1', 'aria-label': was === 'link' ? 'Link öffnen' : was === 'ziel' ? `Seite ${zielName} öffnen` : text }, text, bild ? el('i', { html: zeichen(bild) }) : null))); }
   }
   /** Namen verlinkter Seiten sind im Text unterstrichen. Eine Lage hinter dem Textfeld zeichnet den Strich, denn im Feld selbst geht das nicht. */
   function unterstreiche(o, text, l) {
@@ -57,16 +57,6 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   function angebot(d, fremd) {
     if (fremd || d === phantom || d.art !== 'aufgabe' || d.fertig || d.tag || d.jaehrlich) return null;
     const g = leseEingabe(d.text, heute()); return g.tag && g.tag !== ort ? g : null;
-  }
-  /** Steht der Name einer Seite in der Zeile, bietet sie die Verknüpfung an. Auch das passiert nie von selbst. */
-  function genannt(d) {
-    if (d === phantom || !['aufgabe', 'text', 'liste'].includes(d.art) || istFertig(d, tag()) || lager.seite(ort)?.vorlage) return null;
-    return genannteSeite(d.text, lager.seiten(), [...ziele(d), d.ort, ort]);
-  }
-  /** Heißen mehrere Seiten gleich, fragt das Menü nach. */
-  function verbinde(id, bei) {
-    const s = genannt(z(id)); if (!s) return; if (seiten().filter((x) => glatt(x.titel.trim()) === glatt(s.titel.trim())).length > 1) { verlinke(id, bei); return; }
-    taten.merkeSeite(id, s.id); hinweis(`Mit „${s.titel}“ verknüpft`, { name: 'Rückgängig', tut: rueckgaengig });
   }
   /** „Geburtstag: 14. März 1994“ auf der Seite eines Menschen: auf Wunsch jedes Jahr am Tag selbst. */
   function geburtstag(d) {
@@ -296,9 +286,9 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (e.target.closest('.tilge')) { tilge(id); return; }
     if (z(id)?.art === 'seite' && e.target.closest('.tx')) { oeffne(id); return; }
     const was = e.target.closest('[data-was]')?.dataset.was, d = lager.zeile(id);
-    if (was === 'ziel') geheZu(e.target.closest('[data-ziel]').dataset.ziel); else if (was === 'geburtstag') { taten.geburtstag(ort, geburtstag(d)); hinweis('Steht jetzt jedes Jahr an diesem Tag', { name: 'Rückgängig', tut: rueckgaengig }); } else if (was === 'link') window.open(link(d.text), '_blank', 'noopener'); else if (was === 'seite') geheZu(d.ort, { id }); else if (was === 'angebot') nimmAn(id); else if (was === 'verbinde') verbinde(id, e.target.closest('[data-was]')); else if (was === 'tag') wann(id, e.target.closest('[data-was]')); else if (was === 'von') geheZu(d.von); else if (was === 'jaehrlich') zeilenMenue(id, e.target.closest('[data-was]'));
+    if (was === 'ziel') geheZu(e.target.closest('[data-ziel]').dataset.ziel); else if (was === 'geburtstag') { taten.geburtstag(ort, geburtstag(d)); hinweis('Steht jetzt jedes Jahr an diesem Tag', { name: 'Rückgängig', tut: rueckgaengig }); } else if (was === 'link') window.open(link(d.text), '_blank', 'noopener'); else if (was === 'seite') geheZu(d.ort, { id }); else if (was === 'angebot') nimmAn(id); else if (was === 'tag') wann(id, e.target.closest('[data-was]')); else if (was === 'von') geheZu(d.von); else if (was === 'jaehrlich') zeilenMenue(id, e.target.closest('[data-was]'));
   });
-  wurzel.addEventListener('mousedown', (e) => { if (e.target.closest('.angebot,.verbinde,.tilge') || (e.target.closest('.k') && document.activeElement?.tagName === 'TEXTAREA')) e.preventDefault(); }); // sonst verlöre die Zeile den Fokus: Das Angebot wäre weg, und auf dem iPhone ginge die Tastatur zu
+  wurzel.addEventListener('mousedown', (e) => { if (e.target.closest('.angebot,.tilge') || (e.target.closest('.k') && document.activeElement?.tagName === 'TEXTAREA')) e.preventDefault(); }); // sonst verlöre die Zeile den Fokus: Das Angebot wäre weg, und auf dem iPhone ginge die Tastatur zu
   /* Ein unterstrichener Seitenname im Text öffnet die Seite, solange man in der Zeile nicht schreibt. */
   let gemeint = null, tipp = null;
   wurzel.addEventListener('mousedown', (e) => { gemeint = !e.button && !e.shiftKey ? verweisBei(e, e.clientX, e.clientY) : null; if (gemeint) e.preventDefault(); });

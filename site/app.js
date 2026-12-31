@@ -1,5 +1,5 @@
 // Koyomi, Oberfläche: Tagesblatt, Seiten, Später, Eingabefeld, Suche und Einstellungen. Setzt die Teile zusammen.
-import { SPAETER, abstand, alsText, allesAlsText, datumText, demnaechst, baumListe, erwaehnt, farbe, genannteSeite, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenText, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
+import { SPAETER, abstand, alsText, allesAlsText, datumText, demnaechst, baumListe, erwaehnt, farbe, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenText, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
 import { idbPlatte, oeffneLager } from './lager.js';
 import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
@@ -253,7 +253,6 @@ function macheEingabe() {
     sicher(() => (t.trim() ? localStorage.setItem(LAGE, JSON.stringify({ t, ziel, zu })) : localStorage.removeItem(LAGE))); // halb Geschriebenes übersteht einen Neustart
     gelesen = ohneTag || t.includes('\n') ? { text: t.trim(), tag: null } : leseEingabe(t, jetzt);
     marken.replaceChildren(...[ziel && [`Auf „${lager.seite(ziel)?.titel || 'Seite'}“`, () => { ziel = null; }], gelesen.tag && [naehe(gelesen.tag, jetzt), () => { ohneTag = true; }], ...zu.map((x) => lager.seite(x)).filter((s) => lebt(s) && s.titel && glatt(t).includes(glatt(s.titel))).map((s) => [s.titel, () => { zu = zu.filter((x) => x !== s.id); }])].filter(Boolean).map(([n, weg]) => ohneFokus(el('button.marke', { 'aria-label': `${n} entfernen`, onclick: () => { weg(); lies(); } }, n, el('i', { html: zeichen('weg') })))));
-    const nennt = genannteSeite(t, lager.seiten(), [...zu, ziel, ort]); if (nennt) marken.append(ohneFokus(el('button.marke.verbinde', { 'aria-label': `Mit „${nennt.titel}“ verknüpfen`, onclick: () => { zu = [...zu, nennt.id]; lies(); } }, el('i', { html: zeichen('at') }), nennt.titel)));
     const m = t.slice(0, ta.selectionStart).match(/(?:^|\s)@([^@\n]{0,34})$/), frage = m ? glatt(m[1].trim()) : '', i = m ? ta.selectionStart - m[1].length - 1 : -1, l = m && abbruch !== i ? seiten().filter((s) => s.titel && glatt(s.titel).includes(frage)).sort((a, b) => glatt(b.titel).startsWith(frage) - glatt(a.titel).startsWith(frage)) : []; if (!m) abbruch = -1;
     const roh = m?.[1].trim(), neu = roh && abbruch !== i && !l.some((s) => glatt(s.titel) === frage) && roh.split(/\s+/).length < 6;
     const leer = m && !roh && abbruch !== i && !l.length; if (!l.length && !neu && !leer) { if (menue) { menue = null; schliesse('leer'); } return; }

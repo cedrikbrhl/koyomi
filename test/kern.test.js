@@ -104,13 +104,6 @@ test('Jährliches vom 29. Februar steht in anderen Jahren am 28.', () => {
   assert.equal(K.tagesblatt(l, '2027-02-28').wieder.length, 1); assert.equal(K.tagesblatt(l, '2028-02-28').wieder.length, 0); assert.equal(K.tagesblatt(l, '2028-02-29').wieder.length, 1);
 });
 
-test('Seitennamen im Text', () => {
-  const l = [{ id: 'a', titel: 'Kauyo' }, { id: 'b', titel: 'Haus' }, { id: 'c', titel: 'Haus am See' }, { id: 'd', titel: 'Müller' }, { id: 'e', titel: 'Alt', geloescht: 1 }, { id: 'f', titel: 'Tag', vorlage: true }, { id: 'g', titel: 'Ab' }], n = (t, ohne) => K.genannteSeite(t, l, ohne)?.id ?? null;
-  assert.equal(n('Rückmeldung bei kauyo'), 'a'); assert.equal(n('Kauyo, neue Idee'), 'a'); assert.equal(n('Kauyos Idee'), null); assert.equal(n('Hausarzt'), null);
-  assert.equal(n('Zum Haus am See'), 'c'); assert.equal(n('Zum Haus am See', ['c']), 'b'); assert.equal(n('Hausschlüssel fürs Haus'), 'b'); assert.equal(n('müller anrufen'), 'd');
-  assert.equal(n('Alt und Tag und Ab'), null); assert.equal(n(''), null); assert.equal(n('Kauyo', ['a']), null);
-});
-
 test('Weg zur Seite: der kürzeste, der genauere gleich darunter, oder der, über den man kam', () => {
   const s = ['projekte', 'apps', 'kauyo', 'home', 'a', 'b'].map((id, i) => ({ id, titel: id, rang: i, am: 1 })); let r = 0; const v = (ort, ziel) => ({ id: `v${++r}`, ort, ziel, art: 'seite', text: '', einzug: 0, rang: r });
   const b = K.seitenbaum([v('projekte', 'apps'), v('projekte', 'kauyo'), v('apps', 'kauyo'), v('home', 'kauyo'), v('a', 'b'), v('b', 'a')], s);

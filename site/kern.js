@@ -206,16 +206,6 @@ export function erwaehnt(alle, id) {
   });
 }
 
-/** Steht der Name einer Seite als ganzes Wort im Text? Der längste gewinnt. `ohne`: Seiten, die nicht gemeint sein können. */
-const namen = new WeakMap();
-export function genannteSeite(text, seiten, ohne = []) {
-  if (!text.trim()) return null; let l = namen.get(seiten);
-  if (!l) namen.set(seiten, l = seiten.filter((s) => lebt(s) && !s.vorlage && (s.titel || '').trim().length > 2).map((s) => [glatt(s.titel.trim()), s]).sort((a, b) => b[0].length - a[0].length));
-  const t = glatt(text), wort = /[\p{L}\d]/u;
-  for (const [n, s] of l) for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) if (!wort.test(t[i - 1] || ' ') && !wort.test(t[i + n.length] || ' ')) { if (!ohne.includes(s.id)) return s; break; }
-  return null;
-}
-
 /* ---------- Datumssprache ---------- */
 const WOCHENTAGE = { mo: 1, montag: 1, di: 2, dienstag: 2, mi: 3, mittwoch: 3, do: 4, donnerstag: 4, fr: 5, freitag: 5, sa: 6, samstag: 6, sonnabend: 6, so: 0, sonntag: 0 };
 const ZAHLWORT = { einem: 1, einer: 1, ein: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };

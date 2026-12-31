@@ -23,7 +23,7 @@ export function hilfe({ finger, mac }) {
       ['Notiz statt Aufgabe', 'Schreibst du ins Feld „Aufschreiben“, stehen rechts zwei Knöpfe. Der Haken schickt den Text als Aufgabe ab, der Zettel als Notiz. Die Eingabetaste macht eine Aufgabe. Eine Notiz hat keinen Kreis und bleibt auf dem Blatt, das gerade offen ist.'],
       ['Später ändern', w('Der erste Knopf über der Tastatur wechselt zwischen Aufgabe und Text. Überschriften und Listen liegen hinter den drei Punkten.', 'Tippe „/“ und wähle Text, Überschrift oder Liste.')],
       ['Seiten', `Für alles, was nicht an einem Tag hängt, etwa Reisen, Menschen oder Ideen. ${w('Alle Seiten und „Neue Seite“ findest du über die drei Striche links unten.', 'Alle Seiten und „Neue Seite“ stehen in der Seitenleiste und unter „Suchen“.')}`],
-      ['Verknüpfen', 'Schreibst du den Namen einer Seite, schlägt Koyomi die Verknüpfung vor. Tippe darauf, oder schreib gleich „@“ und den Namen. Auf der Seite steht dann auch, an welchen Tagen du über sie geschrieben hast.'],
+      ['Verknüpfen', 'Schreib „@“ und den Namen einer Seite, dann wähle sie aus. Auf der Seite steht dann auch, an welchen Tagen du über sie geschrieben hast.'],
       ['Ordnen', 'Eine Seite kann unter einer anderen liegen, etwa „Reisen › Lissabon“. Das machst du über die drei Punkte oben rechts mit „Einordnen unter“. Der Weg dorthin steht oben über dem Titel, jedes Stück davon lässt sich antippen. Soll sie zusätzlich woanders stehen, öffne jene Seite und nimm dort „Andere Seite verlinken“.'],
       ['Menschen', 'Auf Seiten unter „Menschen“ oder „Freunde“ trägst du mit „+ Treffen“ ein Treffen am heutigen Tag ein.'],
     ] },
