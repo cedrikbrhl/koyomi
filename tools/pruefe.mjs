@@ -598,5 +598,16 @@ for (const [wie, b] of [['Handy', BT], ['Mac', { ...D, finger: false }]]) lauf(`
 lauf('Bewegung: Mitteilungen lösen sich ab', BT, async (c) => {
   await c.js(`import('./teile.js').then(m=>{window.h=m.hinweis;h('Eins');return 1})`); await warte(400); const v = await verlauf(c, `+getComputedStyle(document.querySelector('.hinweis')).opacity`, `h('Zwei')`, 200); ok('ohne zu blinken', Math.min(...v) > .95, v); gl('neuer Text', await c.js(`document.querySelector('.hinweis span').textContent`), 'Zwei');
 });
+for (const dunkel of [false, true]) lauf(`Felder: Glas bleibt lesbar${dunkel ? ', dunkel' : ''}`, { ...BT, dunkel }, async (c) => {
+  const dichte = () => c.js(`(()=>{const k=document.createElement('canvas').getContext('2d');k.fillStyle=getComputedStyle(document.querySelector('.eing')).backgroundColor;k.fillRect(0,0,1,1);return k.getImageData(0,0,1,1).data[3]})()`);
+  const glas = await dichte(); ok('durchscheinend', glas > 120 && glas < 220, glas); ok('und weich gezeichnet', (await c.js(`getComputedStyle(document.querySelector('.eing')).backdropFilter`)).includes('blur'));
+  gl('Feld und Menüknopf sind gleich hoch', await c.js(`document.querySelector('.eing').offsetHeight`), await c.js(`document.querySelector('.sk').offsetHeight`)); ok('und gut zu treffen', await c.js(`document.querySelector('.sk').offsetWidth>=44`));
+  await c.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dunkel ? 'dark' : 'light' }, { name: 'prefers-reduced-transparency', value: 'reduce' }] }); await warte(100); gl('mit „Transparenz reduzieren“ deckend', await dichte(), 255);
+});
+lauf('Felder: Beim Öffnen der Tastatur wandert das Abbild mit', { ...BT, hoehe: 844 }, async (c) => {
+  const folge = (s) => c.js(`new Promise(ok=>{const f=document.querySelector('${s}'),v=[];let n=0;f.focus();const b=()=>{const a=document.querySelector('.abbild');if(a)v.push(Math.abs(f.getBoundingClientRect().top-a.getBoundingClientRect().top)+Math.abs(f.getBoundingClientRect().left-a.getBoundingClientRect().left));n++<25?requestAnimationFrame(b):ok([v.length>5,Math.max(...v)<1])};requestAnimationFrame(b)})`);
+  await c.js(`localStorage.setItem('tagein-tastatur','{"390":440}')`); await c.klick('.sk'); await warte(500); gl('Suche', await folge('.suchfeld input'), [true, true]);
+  await c.js(`document.activeElement.blur()`); await warte(1500); await c.js(`localStorage.setItem('tagein-tastatur','{"390":440}')`); await c.js(`tagein.einstellungen()`); await warte(500); gl('E-Mail', await folge('.kasten input'), [true, true]);
+});
 await Promise.all((teil ? [1, 2] : [1, 2, 3, 4]).map(async () => { for (let f; (f = schlange.shift());) await f(); }));
 console.log(fehler ? `\n${fehler} Fehler` : '\nAlles gut'); process.exit(fehler ? 1 : 0);
