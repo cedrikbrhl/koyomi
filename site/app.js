@@ -5,7 +5,7 @@ import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
 import { befehl, macheEditor } from './editor.js';
 import { hilfe } from './hilfe.js';
-import { BLEIBT, GROB, RUHIG, el, hinweis as zeigeHinweis, knopf, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
+import { BLEIBT, GROB, RUHIG, el, gleitend, gleiteHoehe, hinweis as zeigeHinweis, knopf, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
 import { SEITENZEICHEN, ahne, zeichen } from './zeichen.js';
 import { macheKonto } from './konto.js';
 import { wacheFassung } from './fassung.js';
@@ -67,6 +67,8 @@ function zeigeBand(weich, warte = 0) {
   a.onfinish = () => { if (bandLauf !== a) return; bandLauf = null; wurzel.classList.toggle('ohneband', !an); a.cancel(); };
 }
 canvas.addEventListener('blur', () => zeigeBand(true));
+if (MAC) addEventListener('contextmenu', (e) => { if (!e.target.closest('textarea,input') && getSelection().isCollapsed) e.preventDefault(); }); // sonst böte das Fenster „Neu laden“ an
+canvas.addEventListener('pointerdown', () => zeigeBand(true)); /* gerade am Verschwinden und doch gegriffen: Es bleibt */ for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => zeigeBand(true, 200));
 /* Der Fuß schwebt am Telefon über dem Blatt. So viel Platz lässt das Blatt unten frei; beim Schreiben ist er weg, dann bleibt das letzte Maß. */
 new ResizeObserver(() => { if (fuss.offsetHeight) roller.style.setProperty('--fuss', `${fuss.offsetHeight}px`); }).observe(fuss);
 const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => jetzt, voll, hinweis, geheZu: (o, x) => geheZeile(o, x?.id), neuDarin: (id) => { zeige(id); fokusTitel(); }, beiFokus, rueckgaengig, nachOben: () => { if (!seite()) return false; fokusTitel(); return true; }, zeigeTag: (t) => { if (istTag(ort)) band.setze(t || ort); } });
@@ -79,7 +81,7 @@ const konto = macheKonto({ lager, beiGehoert: nachHoeren, beiAbgemeldet: () => h
 
 /* ---------- Wo bin ich ---------- */
 const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf jeder Seite war, und woher man kam
-function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false } = {}) {
+function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false, rasch = false } = {}) {
   if (!istTag(neu) && neu !== SPAETER && !lebt(lager.seite(neu))) neu = jetzt;
   const anders = neu !== ort; schliesse('weg');
   if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); if (klapp !== 'bald') klapp = ''; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
@@ -87,11 +89,13 @@ function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = fa
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still || (bandWeg && !bandLauf) }); } // unsichtbar rutscht es nicht erst hin
   zeigeBand(anders && !still); faerbeRand(); zeichne(); ordne(); zeichneRest();
-  if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (!vomBand && !still) merkeWeg(); }
+  if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !rasch && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (rasch) { clearTimeout(raschUhr); raschUhr = setTimeout(() => merkeWeg(true), 150); } else if (!vomBand && !still) merkeWeg(); }
 }
 /** Zu einem Ort und dort zur Zeile, die gemeint war. */
 function geheZeile(o, id) { zeige(o); const e = id && zeilen.querySelector(`[data-id="${id}"]`); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('neu'); setTimeout(() => e.classList.remove('neu'), 900); } }
-function merkeWeg() { const h = ort === jetzt ? '#heute' : `#${ort}`; if (location.hash !== h) { history.pushState({ von: gemerkt }, '', h); gemerkt = ort; } }
+/** `rasch`: Die Pfeiltaste ist gehalten. Dann zählt nur, wo man ankommt, als ein einziger Schritt zurück. */
+let raschUhr = 0;
+function merkeWeg(rasch = false) { const h = ort === jetzt ? '#heute' : `#${ort}`; if (location.hash !== h) { if (rasch) history.replaceState(history.state, '', h); else history.pushState({ von: gemerkt }, '', h); gemerkt = ort; } }
 addEventListener('popstate', () => zeige(ausHash(), { zurueck: true }));
 const ausHash = () => { const roh = location.hash.slice(1), h = sicher(() => decodeURIComponent(roh), ''); return !h || h === 'heute' ? jetzt : h; };
 const nacht = matchMedia('(prefers-color-scheme: dark)');
@@ -106,7 +110,7 @@ function zeichne() {
 }
 /* Aufgaben des Tages rücken zusammen, aber nie, während man in den Zeilen schreibt, und nie, weil ein anderes Gerät gerade etwas ändert: Dort schreibt vielleicht noch jemand. */
 let ordnet = false;
-function ordne() { if (ordnet || !istTag(ort) || editor.aktiv || schwebendes() || app.classList.contains('amZiehen')) return; ordnet = true; try { taten.ordneTag(ort); } finally { ordnet = false; } }
+function ordne() { if (ordnet || !istTag(ort) || editor.aktiv || schwebendes() || app.classList.contains('amZiehen')) return; ordnet = true; try { gleitend(() => [...zeilen.children], () => taten.ordneTag(ort)); } finally { ordnet = false; } }
 /* Beim Tippen zählt nur die Zeile selbst. Leiste, Band und Rückblick ziehen in der nächsten Pause nach. */
 let restLauf = 0, restUhr = 0, getippt = -1e3; addEventListener('input', () => { getippt = performance.now(); }, true);
 const baldRest = () => {
@@ -129,7 +133,7 @@ const zeichneWeg = (id) => {
 };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
-  zeigeBand(true); zeichneKopf(); zeichneAuswahl(); zeichneOffen(); zeichneWeiter(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
+  zeigeBand(true); zeichneKopf(); zeichneAuswahl(); const tage = () => { zeichneOffen(); zeichneWeiter(); }; if (klapp) gleiteHoehe(offen.parentElement, tage); else tage(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
   const f = fortschritt(lager.zeilen(), jetzt); sageMac('stand', { offen: f.offen, anteil: f.gesamt ? f.fertig / f.gesamt : -1, zurueck: lager.kannZurueck() });
   document.title = MAC ? 'Koyomi' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Koyomi`;
 }
@@ -160,7 +164,7 @@ function zeichneKopf() {
     kopf.replaceChildren(rechts, el(`h1${ort === jetzt ? '' : '.anders'}`, {}, datum), el('p.tagname', {}, ...[untertitel()].flat(), ort !== jetzt ? heim() : null));
   } else if (!s) kopf.replaceChildren(rechts, zeichneWeg(SPAETER), el('h1', {}, 'Später'), KLEIN ? el('p.tagname', {}, heim()) : el('p.tagname.leer'));
   else {
-    const ta = el('textarea', { rows: 1, 'aria-label': 'Titel der Seite', placeholder: 'Titel', enterkeyhint: 'next', spellcheck: 'false' }), t = el('div.titel', { 'data-t': s.titel }, ta); ta.value = s.titel;
+    const ta = el('textarea', { rows: 1, 'aria-label': 'Titel der Seite', placeholder: 'Titel', autocomplete: 'off', enterkeyhint: 'next', spellcheck: 'false' }), t = el('div.titel', { 'data-t': s.titel }, ta); ta.value = s.titel;
     ta.addEventListener('input', () => { if (ta.value.includes('\n')) ta.value = ta.value.replace(/\n/g, ' '); t.dataset.t = ta.value; lager.tue((x) => x.seite(ort, { titel: ta.value }), { buendel: `titel:${ort}` }); });
     let hiess = s.titel; zieheNamenNach = () => { const n = lager.seite(s.id); if (lebt(n) && n.titel !== hiess) taten.benenneNach(s.id, hiess, n.titel); hiess = n?.titel ?? ''; }; ta.addEventListener('focus', () => { hiess = lager.seite(s.id)?.titel ?? ''; }); ta.addEventListener('blur', zieheNamenNach); // der neue Name zieht auch in den Texten nach, die hierher verweisen
     ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); rueckgaengig(e.inputType === 'historyRedo'); return; } if (e.inputType === 'insertLineBreak') { e.preventDefault(); const erste = zeilen.firstElementChild?.dataset.id; if (erste) editor.fokussiere(erste, 0); } });
@@ -223,16 +227,23 @@ const mehrMenue = (bei) => zeigeMenue({ bei, rechts: true, titel: 'Mehr', eintra
 /** Die letzten Tage beim Namen. */
 const seitWann = (t) => { const n = abstand(t, jetzt); return n > 1 && n < 7 ? TAGE[wochentag(t)] : naehe(t, jetzt); };
 /* Offenes von vorher: eine leise Zeile, erst auf Wunsch eine Liste. */
+/* Der Haken bleibt kurz stehen, bevor die Zeile geht. Wer gleich die nächste abhakt, trifft sie noch an ihrem Platz; erst danach gehen alle zusammen. */
+const gehakt = new Set(); let hakUhr = 0;
+function hakeBald(id, li) { const an = !gehakt.delete(id); if (an) gehakt.add(id); li.classList.toggle('fertig', an); clearTimeout(hakUhr); hakUhr = setTimeout(hakeJetzt, 520); }
+function hakeJetzt() { clearTimeout(hakUhr); const l = [...gehakt].map((id) => lager.zeile(id)).filter(lebt); gehakt.clear(); if (!l.length) return; taten.hakeAlle(l.map((z) => [z.id, faellig(z, jetzt)])); hinweis(l.length > 1 ? `${l.length} erledigt` : 'Erledigt', zurueckTat); }
+/* Nach „Heute“, „Morgen“ oder dem Papierkorb rückt die nächste Zeile nach. Ein zweiter Tipp gleich darauf meinte noch die alte. */
+let sperre = 0; for (const e of [offen, liegen]) e.addEventListener('click', (x) => { if (performance.now() < sperre) { x.stopPropagation(); x.preventDefault(); } }, true);
 function aufgabenListe(l, knoepfe) {
-  return el('ul', {}, ...l.map((z) => el(`li${istFertig(z, faellig(z, jetzt)) ? '.fertig' : ''}`, {}, el('button.k', { role: 'checkbox', 'aria-checked': 'false', 'aria-label': `Erledigt: ${z.text}`, html: '<svg viewBox="0 0 22 22"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>', onclick: (e) => { const li = e.currentTarget.parentNode; li.classList.add('fertig'); setTimeout(() => { taten.hake(z.id, faellig(z, jetzt)); hinweis('Erledigt', zurueckTat); }, RUHIG.matches ? 0 : 420); } }), el('button.t', { onclick: () => geheZeile(istTag(z.ort) ? faellig(z, jetzt) : z.ort, z.id) }, z.text, el('small', {}, `${istTag(z.ort) ? '' : `${name(z.ort)} · `}${seitWann(faellig(z, jetzt))}`)), el('span', {}, ...knoepfe(z)))));
+  return el('ul', {}, ...l.map((z) => el(`li${gehakt.has(z.id) || istFertig(z, faellig(z, jetzt)) ? '.fertig' : ''}`, {}, el('button.k', { role: 'checkbox', 'aria-checked': 'false', 'aria-label': `Erledigt: ${z.text}`, html: '<svg viewBox="0 0 22 22"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>', onclick: (e) => hakeBald(z.id, e.currentTarget.parentNode) }), el('button.t', { onclick: () => geheZeile(istTag(z.ort) ? faellig(z, jetzt) : z.ort, z.id) }, z.text, el('small', {}, `${istTag(z.ort) ? '' : `${name(z.ort)} · `}${seitWann(faellig(z, jetzt))}`)), el('span', {}, ...knoepfe(z)))));
 }
-const holeAuf = (ids, t) => { taten.holeNach(ids, t); hinweis(ids.length > 1 ? `${ids.length} Aufgaben auf ${tagWort(t, jetzt)} verschoben` : `Auf ${tagWort(t, jetzt)} verschoben`, zurueckTat); }, aufTagMit = (z, t) => () => holeAuf([z.id], t);
-const wegKnopf = (z) => knopf('korb', `Löschen: ${z.text}`, () => { taten.loesche(z.id); hinweis('Gelöscht', zurueckTat); }, 'x');
+const holeAuf = (ids, t) => { sperre = performance.now() + 350; taten.holeNach(ids, t); hinweis(ids.length > 1 ? `${ids.length} Aufgaben auf ${tagWort(t, jetzt)} verschoben` : `Auf ${tagWort(t, jetzt)} verschoben`, zurueckTat); }, aufTagMit = (z, t) => () => holeAuf([z.id], t);
+const wegKnopf = (z) => knopf('korb', `Löschen: ${z.text}`, () => { sperre = performance.now() + 350; taten.loesche(z.id); hinweis('Gelöscht', zurueckTat); }, 'x');
 const tagKnoepfe = (z) => [el('button.still', { onclick: aufTagMit(z, jetzt) }, 'Heute'), el('button.still', { onclick: aufTagMit(z, plus(jetzt, 1)) }, 'Morgen'), z.jaehrlich ? null : knopf('mehr', `Anderer Tag: ${z.text}`, (e) => editor.wann(z.id, e.currentTarget), 'x'), z.jaehrlich ? null : wegKnopf(z)];
 /** Was länger als zwei Wochen offen ist und nicht von Hand nach „Später“ kam. Es steht dort, und die Zahl sagt es. */
 const aeltere = () => liegenGeblieben(lager.zeilen(), jetzt).filter((z) => !z.ruht).length;
 /* Was zu anderen Tagen gehört, steht in einer Zeile unter dem Datum: offen von vorher und verschoben. Aufgeklappt ist höchstens eines davon. Was noch kommt, steht nur an seinem Tag. */
-const klappzeile = (was, text) => el('button.offenzeile', { 'aria-expanded': String(klapp === was), 'data-was': was, onclick: () => { klapp = klapp === was ? '' : was; zeichneOffen(); zeichneWeiter(); wurzel.querySelector(`.offenzeile[data-was="${was}"]`)?.focus({ preventScroll: true }); } }, text, el('i', { html: zeichen('runter') }));
+const klappzeile = (was, text) => el('button.offenzeile', { 'aria-expanded': String(klapp === was), 'data-was': was, onclick: () => { const auf = klapp !== was; gleiteHoehe(offen.parentElement, () => { klapp = auf ? was : ''; zeichneOffen(); zeichneWeiter(); }); const e = wurzel.querySelector(`.offenzeile[data-was="${was}"]`); e?.focus({ preventScroll: true });
+  if (e && !RUHIG.matches) { const o = { duration: 220, easing: 'ease-out' }; e.querySelector('svg').animate([{ transform: `rotate(${auf ? 0 : 180}deg)` }, { transform: `rotate(${auf ? 180 : 0}deg)` }], o); if (auf) e.parentElement.querySelector('ul')?.animate([{ opacity: 0 }, { opacity: 1 }], o); } } }, text, el('i', { html: zeichen('runter') }));
 function zeichneOffen() {
   const l = ort === jetzt ? offenVonVorher(lager.zeilen(), jetzt) : []; offen.hidden = !l.length; if (!l.length) { offen.replaceChildren(); if (klapp === 'offen') klapp = ''; return; }
   const offenAuf = klapp === 'offen';
@@ -264,10 +275,14 @@ function zeichneFrueher() {
   frueher.replaceChildren(...(KLEIN ? r.slice(0, 1) : r).map((x) => el('section.jahr', {}, el('button.zahl', { onclick: () => zeige(x.tag), title: GROB.matches ? null : 'Diesen Tag öffnen' }, x.titel), ...x.zeilen.slice(0, max).map((z) => absatz(z, x.tag)), x.zeilen.length > max ? el('button.still.leise', { onclick: () => zeige(x.tag) }, `${x.zeilen.length - max} weitere`) : null)),
     );
 }
+let navOrt = null;
 function zeichneNav() {
   if (KLEIN || !BREIT.matches) return;
   const k = (o, titel, zn, tut = () => zeige(o), zahl = 0) => el(`button${ort === o ? '.an' : ''}`, { onclick: tut, 'aria-current': ort === o ? 'page' : null, 'data-ort': o }, el('i', { html: zeichen(zn) }), el('span', {}, titel), zahl ? el('em', { 'aria-label': `${zahl} liegen geblieben` }, String(zahl)) : null);
+  const wer = (b) => (b.matches('.auf') ? `auf:${b.previousSibling.dataset.ort}` : b.dataset.ort || b.textContent), hatte = nav.contains(document.activeElement) && document.activeElement !== nav ? wer(document.activeElement) : null;
   nav.replaceChildren(k(jetzt, 'Heute', 'heute'), k('', 'Suchen', 'suche', () => oeffneBlatt()), k(SPAETER, 'Später', 'spaeter', undefined, aeltere()), el('div.seiten', {}, ...zweige().map((x) => { const b = k(x.s.id, x.s.titel || 'Ohne Titel', bild(x.s)); b.dataset.tiefe = x.tiefe; b.style.setProperty('--t', x.tiefe); return el('div.zweig', {}, b, x.kinder ? zweigKnopf(x, zeichneNav) : null); })), k('', 'Neue Seite', 'plus', neueSeite), el('div.unten', {}, k('', 'Einstellungen', 'regler', () => oeffneBlatt('einstellungen'))));
+  if (hatte) [...nav.querySelectorAll('button')].find((b) => wer(b) === hatte)?.focus({ preventScroll: true });
+  if (navOrt !== ort) { navOrt = ort; nav.querySelector('.an')?.scrollIntoView({ block: 'nearest' }); }
 }
 nav.addEventListener('pointerdown', (e) => { // Seiten lassen sich in der Leiste umsortieren
   const b = e.target.closest('.seiten button[data-tiefe="0"]'); if (!b || e.button || e.pointerType !== 'mouse') return; const y = e.clientY;
@@ -324,10 +339,12 @@ function oeffneBlatt(sicht = 'suche') {
   const markiere = (i) => { an = i; reihen.forEach((r, n) => r.classList.toggle('an', n === i && !GROB.matches)); if (!GROB.matches) reihen[i]?.scrollIntoView({ block: 'nearest' }); };
   const geh = (o, id) => () => { schliesseBlatt(); geheZeile(o, id); };
   const hebeHervor = (text, frage) => { const w = glatt(frage).split(/\s+/)[0], i = text.toLowerCase().indexOf(frage.trim().toLowerCase().split(/\s+/)[0]); if (i < 0 || !w) return text; const l = frage.trim().split(/\s+/)[0].length, von = Math.max(0, i - 40); return el('span', {}, von ? '…' : '', text.slice(von, i), el('mark', {}, text.slice(i, i + l)), text.slice(i + l)); };
+  /** Zugeklappt oder weitergetippt: Das Blatt wird nie kleiner, sonst wanderte alles unter dem Finger weg. */
+  const halte = (tut) => gleiteHoehe(b, () => { const h = b.offsetHeight; b.style.height = ''; tut(); if (b.offsetHeight < h) b.style.height = `${h}px`; });
   function zeichneSuche() {
     const q = feld.value; reihen = [];
     if (!q.trim()) {
-      koerper.replaceChildren(...[reihe('heute', 'Heute', '', geh(jetzt)), reihe('spaeter', 'Später', aeltere() || '', geh(SPAETER)), el('hr'), ...zweige().map((x) => { const e = reihe(bild(x.s), x.s.titel || 'Ohne Titel', '', geh(x.s.id)); e.style.setProperty('--t', x.tiefe); return x.kinder ? el('div.zweig', {}, e, zweigKnopf(x, () => { const h = koerper.scrollTop; zeichneSuche(); koerper.scrollTop = h; })) : e; }), reihe('plus', 'Neue Seite', '', neueSeite, '.leise'), el('hr'), reihe('regler', 'Einstellungen', '', () => { blatt.sicht = 'einstellungen'; blatt.zeichne(); }, '.leise')]);
+      koerper.replaceChildren(...[reihe('heute', 'Heute', '', geh(jetzt)), reihe('spaeter', 'Später', aeltere() || '', geh(SPAETER)), el('hr'), ...zweige().map((x) => { const e = reihe(bild(x.s), x.s.titel || 'Ohne Titel', '', geh(x.s.id)); e.style.setProperty('--t', x.tiefe); return x.kinder ? el('div.zweig', {}, e, zweigKnopf(x, () => { const h = koerper.scrollTop; halte(zeichneSuche); koerper.scrollTop = h; })) : e; }), reihe('plus', 'Neue Seite', '', neueSeite, '.leise'), el('hr'), reihe('regler', 'Einstellungen', '', () => { blatt.sicht = 'einstellungen'; blatt.zeichne(); }, '.leise')]);
     } else {
       const r = suche(lager.zeilen(), lager.seiten(), q, jetzt), g = leseEingabe(q, jetzt), kinder = [];
       if (r.tag) kinder.push(reihe('kalender', `${TAGE[wochentag(r.tag)]}, ${datumText(r.tag)}${jahrVon(r.tag) === jahrVon(jetzt) ? '' : ` ${jahrVon(r.tag)}`}`, 'Öffnen', geh(r.tag)));
@@ -360,15 +377,21 @@ function oeffneBlatt(sicht = 'suche') {
   /** Zugeklappte Abschnitte, immer nur einer offen. Die Tasten stehen dort, wo es eine Tastatur gibt. */
   function zeichneHilfe() {
     reihen = []; const mac = /Mac/.test(navigator.platform), c = mac ? '⌘' : 'Strg ', a = mac ? '⌥' : 'Alt ', s = mac ? '⇧' : 'Umschalt ';
-    const auf = (e) => { if (e.target.open) e.target.scrollIntoView({ block: 'nearest' }); }, teil = (name, zn, ...inhalt) => el('details.thema', { name: 'hilfe', ontoggle: auf }, el('summary', {}, el('i', { html: zeichen(zn) }), el('span', {}, name), el('i.pfeil', { html: zeichen('runter') })), ...inhalt);
+    /* Das offene Thema geht zu, das neue auf: beides in einem Zug. Die angetippte Zeile bleibt, wo sie ist, oder gleitet hoch, bis ihr Text zu sehen ist. */
+    const auf = (e) => { e.preventDefault(); const d = e.currentTarget.parentNode, an = !d.open, y = d.getBoundingClientRect().top; halte(() => {
+      for (const x of koerper.querySelectorAll('.thema[open]')) x.open = false; d.open = an; koerper.scrollTop += d.getBoundingClientRect().top - y; if (!an) return;
+      const k = koerper.getBoundingClientRect(), r = d.getBoundingClientRect(); if (r.bottom > k.bottom) koerper.scrollTop += Math.min(r.bottom - k.bottom + 14, r.top - k.top - 46); });
+      const um = y - d.getBoundingClientRect().top; if (Math.abs(um) > 1 && !RUHIG.matches) for (const x of koerper.children) x.animate([{ transform: `translateY(${um}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); }, teil = (name, zn, ...inhalt) => el('details.thema', { name: 'hilfe' }, el('summary', { onclick: auf }, el('i', { html: zeichen(zn) }), el('span', {}, name), el('i.pfeil', { html: zeichen('runter') })), ...inhalt);
     koerper.replaceChildren(zurueck('Hilfe', 'einstellungen'), ...hilfe({ finger: GROB.matches, mac: !!MAC, fon: !KLEIN && !BREIT.matches }).map((t) => teil(t.name, t.bild, el('dl', {}, ...t.punkte.flatMap(([f, a]) => [el('dt', {}, f), el('dd', {}, a)])))), GROB.matches ? '' : teil('Tasten', 'schraeg', el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)]))));
   }
-  blatt = { sicht, schleier, davor: document.activeElement, zeichne() { suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
-  feld.addEventListener('input', zeichneSuche);
-  schleier.addEventListener('keydown', (e) => { if (!blatt) return; if (e.key === 'Escape') { e.stopPropagation(); if (blatt.sicht !== 'suche' && blatt.sicht !== sicht) { const k = koerper.querySelector('header .rund'); if (k) k.click(); else schliesseBlatt(); } else if (feld.value && blatt.sicht === 'suche') { feld.value = ''; zeichneSuche(); } else schliesseBlatt(); } else if (e.isComposing || (blatt.sicht !== 'suche' && e.target.matches('input, button, summary'))) return; else if (!reihen.length) return; else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markiere((an + (e.key === 'ArrowDown' ? 1 : -1) + reihen.length) % reihen.length); } else if (e.key === 'Enter') { e.preventDefault(); reihen[an]?.click(); } });
-  const zug = b.firstChild; let y0 = null; b.addEventListener('touchstart', (e) => { y0 = zug.contains(e.target) || (koerper.scrollTop <= 0 && !e.target.closest('input')) ? e.touches[0].clientY : null; }, { passive: true });
-  b.addEventListener('touchmove', (e) => { if (y0 == null) return; const um = e.touches[0].clientY - y0; if (um < 0 && koerper.scrollHeight > koerper.clientHeight) { y0 = null; b.style.transform = ''; return; } if (um > 0) { e.preventDefault(); b.style.transform = `translateY(${um}px)`; b.style.transition = 'none'; } }, { passive: false });
-  b.addEventListener('touchend', (e) => { if (y0 == null) return; const um = e.changedTouches[0].clientY - y0; y0 = null; b.style.transition = ''; if (um > 90) { b.style.transform = 'translateY(100%)'; schliesseBlatt(); } else b.style.transform = ''; });
+  blatt = { sicht, schleier, davor: document.activeElement, zeichne() { if (this.war) gleiteHoehe(b, () => this.male()); else this.male(); }, male() { b.style.height = ''; suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
+  feld.addEventListener('input', () => { gleiteHoehe(b, () => { zeichneSuche(); b.style.height = '100%'; }); koerper.scrollTop = 0; }); /* beim ersten Buchstaben wächst es einmal ganz auf, danach steht es still, egal wie viele Treffer kommen */
+  schleier.addEventListener('keydown', (e) => { if (!blatt) return; if (e.key === 'Escape') { e.stopPropagation(); if (blatt.sicht !== 'suche' && blatt.sicht !== sicht) { const k = koerper.querySelector('header .rund'); if (k) k.click(); else schliesseBlatt(); } else if (feld.value && blatt.sicht === 'suche') { feld.value = ''; halte(zeichneSuche); } else schliesseBlatt(); } else if (e.isComposing || (blatt.sicht !== 'suche' && e.target.matches('input, button, summary'))) return; else if (!reihen.length) return; else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markiere((an + (e.key === 'ArrowDown' ? 1 : -1) + reihen.length) % reihen.length); } else if (e.key === 'Enter') { e.preventDefault(); reihen[an]?.click(); } });
+  const zug = b.firstChild; let y0 = null, um = 0, seit = 0;
+  const lasse = (gilt) => { if (y0 == null) return; y0 = null; b.style.transition = ''; if (gilt && (um > 90 || (um > 36 && Date.now() - seit < 240))) { b.style.transform = 'translateY(100%)'; schliesseBlatt(); } else b.style.transform = ''; };
+  b.addEventListener('touchstart', (e) => { lasse(false); if (e.touches.length > 1) return; um = 0; seit = Date.now(); y0 = zug.contains(e.target) || (koerper.scrollTop <= 0 && !e.target.closest('input')) ? e.touches[0].clientY : null; }, { passive: true });
+  b.addEventListener('touchmove', (e) => { if (y0 == null) return; um = e.touches[0].clientY - y0; if (um < 0 && koerper.scrollHeight > koerper.clientHeight) { lasse(false); return; } if (um > 0) { e.preventDefault(); b.style.transform = `translateY(${um}px)`; b.style.transition = 'none'; } }, { passive: false });
+  b.addEventListener('touchend', () => lasse(true)); b.addEventListener('touchcancel', () => lasse(false));
   app.append(schleier); hinten(true); blatt.zeichne(); if (sicht === 'suche' && !GROB.matches) feld.focus({ preventScroll: true });
 }
 async function gib(name, inhalt, typ) {
@@ -392,9 +415,9 @@ addEventListener('keydown', (e) => {
   if (befehl(e) && k === 'j') { e.preventDefault(); schliesseBlatt(); zeige(jetzt); return; }
   if (blatt || schwebendes()) return;
   if (MAC && befehl(e) && !e.shiftKey && !e.altKey && (e.key === '[' || e.key === ']')) { e.preventDefault(); if (e.key === '[') history.back(); else history.forward(); return; }
-  if (e.altKey && !befehl(e) && !e.ctrlKey && istTag(ort) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !t.value && !e.defaultPrevented) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1)); return; }
+  if (e.altKey && !befehl(e) && !e.ctrlKey && istTag(ort) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !t.value && !e.defaultPrevented) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1), { rasch: e.repeat }); return; }
   if (e.key === 'Escape' && KLEIN) { sageMac('zu'); return; }
-  if (t === document.body || t === roller) { if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && istTag(ort)) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1)); } else if (e.key === 'Enter' || (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== ' ')) { if (KLEIN) eingabe.fokus(); else editor.fokusWeiter(); if (e.key === 'Enter') e.preventDefault(); } }
+  const frei = t === document.body || t === roller; if (frei || t === canvas || nav.contains(t)) { if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && istTag(ort) && t !== canvas) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1), { rasch: e.repeat }); } else if (nav.contains(t) && e.key === 'Enter') return; else if (e.key === 'Enter' || (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== ' ')) { if (KLEIN) eingabe.fokus(); else editor.fokusWeiter(); if (e.key === 'Enter') e.preventDefault(); } }
 });
 let gedruecktIn = null, schriebGerade = false; addEventListener('pointerdown', (e) => { gedruecktIn = e.target; schriebGerade = !!document.activeElement?.matches?.('textarea, input'); }, true); // vor dem Klick merken: Beim Klick hat schon der Hintergrund den Fokus
 roller.addEventListener('click', (e) => { if (gedruecktIn?.tagName === 'TEXTAREA') return; if (e.target === roller || e.target === inhalt || e.target.matches('.blattseite, .zeilen')) { if (schriebGerade) document.activeElement?.blur?.(); /* der erste Klick ins Freie schreibt weiter, der nächste hört auf */ else editor.fokusEnde(); } });
@@ -413,14 +436,19 @@ function gleite(h, rolle0 = roller.scrollTop, von = app.getBoundingClientRect().
   const fertig = () => { gleitet = null; app.style.height = h ? `${h}px` : ''; if (rolle1 !== rolle0) roller.scrollTop = rolle1; passeAn(); };
   if (RUHIG.matches || !GROB.matches || Math.abs(nach - von) < 2) { gleitet = null; return; }
   const lege = (k) => { app.style.height = `${von + (nach - von) * k}px`; if (rolle1 !== rolle0) roller.scrollTop = rolle0 + (rolle1 - rolle0) * k; };
-  /* Dieselbe Feder wie die Tastatur. Beim Öffnen steht die App kurz still, bis die Tastatur losfährt; die Uhr läuft deshalb erst ab dem nächsten gezeichneten Bild. */
-  let t0 = 0; const bild = (t) => { if (gleitet !== g) return; t0 ||= t; const x = (t - t0) * .024, k = 1 - (1 + x) * Math.exp(-x); if (k > .995) fertig(); else { lege(k); requestAnimationFrame(bild); } };
+  /* Dieselbe Feder wie die Tastatur. Beim Öffnen steht die App kurz still, bis die Tastatur losfährt; die Uhr läuft deshalb erst ab dem nächsten gezeichneten Bild. Lässt iOS Bilder aus, macht sie keinen Satz, sondern dort weiter. */
+  let t0 = 0, um = 0; const bild = (t) => { if (gleitet !== g) return; um += Math.min(24, t - (t0 || t)); t0 = t; const x = um * .024, k = 1 - (1 + x) * Math.exp(-x); if (k > .995) fertig(); else { lege(k); requestAnimationFrame(bild); } };
   lege(0); requestAnimationFrame(bild);
 }
 /** Durchsichtig, bis die Tastatur gemeldet ist, höchstens eine halbe Sekunde. Die Uhr läuft erst ab dem zweiten gezeichneten Bild: Beim erneuten Öffnen zeichnet iOS erst nach fast 100 ms. */
 let zeigFeld = () => {};
 function verbirg(f) {
-  zeigFeld(); f.classList.add('kommt'); let uhr = 0; const weg = () => { clearTimeout(uhr); vv.removeEventListener('resize', bald); f.classList.remove('kommt'); }, bald = () => { clearTimeout(uhr); uhr = setTimeout(weg, 60); }; zeigFeld = weg;
+  zeigFeld(); let bild = null;
+  if (!f.closest('.tx,.titel')) { // ein Feld für sich: Solange steht ein Abbild an seiner Stelle, sonst verschwände es samt Rahmen
+    bild = f.cloneNode(); bild.value = f.value; for (const a of ['id', 'name', 'autocomplete', 'required', 'autofocus']) bild.removeAttribute(a); bild.inert = true; bild.setAttribute('aria-hidden', 'true'); bild.classList.add('abbild');
+    bild.style.cssText = `position:absolute;margin:0;left:${f.offsetLeft}px;top:${f.offsetTop}px;width:${f.offsetWidth}px;height:${f.offsetHeight}px;pointer-events:none`; f.after(bild);
+  }
+  f.classList.add('kommt'); let uhr = 0; const weg = () => { clearTimeout(uhr); vv.removeEventListener('resize', bald); f.classList.remove('kommt'); bild?.remove(); }, bald = () => { clearTimeout(uhr); uhr = setTimeout(weg, 60); }; zeigFeld = weg;
   const offen = app.classList.contains('tastatur'); if (!offen) vv.addEventListener('resize', bald);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (zeigFeld === weg && !uhr) uhr = setTimeout(weg, offen ? 60 : 500); }));
 }
@@ -439,26 +467,30 @@ function zeigeAktives() {
 }
 function passeAn() {
   const schreibt = vv && GROB.matches && !!document.activeElement?.matches?.('textarea,input'); if (!schreibt) volle.set(innerWidth, Math.max(volle.get(innerWidth) || 0, innerHeight));
-  const da = schreibt && Math.max(volle.get(innerWidth) || 0, innerHeight) - vv.height > 40; if (da) { kommt = 0; merkeRest(Math.round(vv.height)); } else if (!schreibt) kommt = 0;
+  const da = schreibt && Math.max(volle.get(innerWidth) || 0, innerHeight) - vv.height > 40; if (da) { kommt = 0; if (vv.height > 120) merkeRest(Math.round(vv.height)); /* beim Drehen meldet iOS kurz Unsinn */ } else if (!schreibt) kommt = 0;
   const hoch = da || !!kommt, h = kommt || (da ? Math.round(vv.height) : 0); app.classList.toggle('tastatur', hoch); zeigeBand(true);
   app.style.transform = hoch && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
   if (kommt && !gleitet) return; // das Gleiten beginnt gleich, siehe oben
   if (h !== ziel) gleite(h); if (hoch && !gleitet) requestAnimationFrame(zeigeAktives);
 }
 passeAn(); vv?.addEventListener('resize', passeAn); vv?.addEventListener('scroll', passeAn);
-document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { kommt = 0; app.style.transform = ''; app.classList.remove('tastatur', 'tippt', 'schreibt'); zeigeBand(true); if (ziel) gleite(0); scrollTo(0, 0); } }, 80));
+/* Nach einem Tipp kurz warten: Der Fokus geht vielleicht nur ins nächste Feld. Schließt das iPhone die Tastatur selbst, gleich mit ihr mitgehen. */
+let tippAm = 0; addEventListener('pointerdown', () => { tippAm = performance.now(); }, true);
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { kommt = 0; app.style.transform = ''; app.classList.remove('tastatur', 'tippt', 'schreibt'); zeigeBand(true); if (ziel) gleite(0); scrollTo(0, 0); } }, performance.now() - tippAm < 500 ? 80 : 0));
 
 /* Seitlich wischen: ein Tag weiter oder zurück. Das Band läuft mit. */
 let wisch = null;
-roller.addEventListener('touchstart', (e) => { wisch = istTag(ort) && e.touches.length === 1 && e.touches[0].clientX > 26 && !app.classList.contains('tippt') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, an: false } : null; }, { passive: true });
-roller.addEventListener('touchmove', (e) => { if (!wisch || app.classList.contains('amZiehen')) return; const dx = e.touches[0].clientX - wisch.x, dy = e.touches[0].clientY - wisch.y; if (!wisch.an) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { wisch = null; return; } if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.4) return; wisch.an = true; } e.preventDefault(); wisch.dx = dx; const um = Math.max(-1, Math.min(1, -dx / 170)); band.neige(um); inhalt.style.transform = `translateX(${dx * .35}px)`; inhalt.style.opacity = 1 - Math.abs(um) * .7; }, { passive: false });
-const wischEnde = () => {
-  if (!wisch?.an) { wisch = null; return; } const dx = wisch.dx, o = +inhalt.style.opacity || 1, weiter = Math.abs(dx) > 55; wisch = null; inhalt.style.transform = ''; inhalt.style.opacity = '';
+const gleiteTag = (von, o) => { if (!RUHIG.matches) inhalt.animate([{ opacity: o, transform: `translateX(${von}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); }; // nur zur Seite, nie nach oben
+roller.addEventListener('touchstart', (e) => { wischEnde(false); wisch = istTag(ort) && e.touches.length === 1 && e.touches[0].clientX > 26 && !app.classList.contains('tippt') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, an: false, seit: Date.now() } : null; }, { passive: true });
+roller.addEventListener('touchmove', (e) => { if (!wisch || app.classList.contains('amZiehen')) return; const dx = e.touches[0].clientX - wisch.x, dy = e.touches[0].clientY - wisch.y; if (!wisch.an) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { wisch = null; return; } if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.4) return; wisch.an = true; /* läuft der vorige Wechsel noch, macht der Finger genau dort weiter */ const s = getComputedStyle(inhalt); wisch.ab = s.transform === 'none' ? 0 : new DOMMatrix(s.transform).m41; wisch.o = +s.opacity; inhalt.getAnimations().forEach((a) => a.cancel()); } e.preventDefault(); wisch.dx = dx; const um = Math.max(-1, Math.min(1, -dx / 170)); band.neige(um); inhalt.style.transform = `translateX(${wisch.ab + dx * .35}px)`; inhalt.style.opacity = (1 - Math.abs(um) * .7) * (wisch.o + (1 - wisch.o) * Math.min(1, Math.abs(dx) / 80)); }, { passive: false });
+/** Weit genug oder kurz und schnell: der nächste Tag. Ein zweiter Finger oder ein Abbruch durch das System zählt nicht. */
+function wischEnde(gilt) {
+  const w = wisch; wisch = null; if (!w?.an) return; const { dx, ab } = w, o = +inhalt.style.opacity || 1, weiter = gilt && (Math.abs(dx) > 55 || (Math.abs(dx) > 26 && Date.now() - w.seit < 240)); inhalt.style.transform = ''; inhalt.style.opacity = '';
   if (weiter) zeige(plus(ort, dx < 0 ? 1 : -1), { sanft: false }); else band.setze(ort);
-  if (!RUHIG.matches) inhalt.animate([{ opacity: weiter ? .3 : o, transform: `translateX(${weiter ? (dx < 0 ? 28 : -28) : dx * .35}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); // nur zur Seite, nie nach oben
-};
-roller.addEventListener('touchend', wischEnde); roller.addEventListener('touchcancel', wischEnde);
-seitlich(roller, { gilt: () => istTag(ort) && !blatt && !schwebendes() && !app.classList.contains('amZiehen'), tut: (um) => { zeige(plus(ort, um), { sanft: false }); if (!RUHIG.matches) inhalt.animate([{ opacity: .3, transform: `translateX(${um * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); } });
+  if (weiter) gleiteTag(dx < 0 ? 28 : -28, .3); else gleiteTag(ab + dx * .35, o);
+}
+roller.addEventListener('touchend', () => wischEnde(true)); roller.addEventListener('touchcancel', () => wischEnde(false));
+seitlich(roller, { gilt: () => istTag(ort) && !blatt && !schwebendes() && !app.classList.contains('amZiehen'), tut: (um) => { zeige(plus(ort, um), { sanft: false }); gleiteTag(um * 28, .3); } });
 
 /* ---------- Aktuell bleiben ---------- */
 /* Eine neue Fassung kommt von selbst, solange niemand etwas tut. Sonst fragt sie. Von Hand geht es in den Einstellungen und am Handy durch Herunterziehen. */
@@ -493,7 +525,7 @@ if (GROB.matches && !MAC) {
   const WEG = 120, rad = el('div.nachladen', { 'aria-hidden': 'true', html: zeichen('neu') }); app.append(rad); let zug = null;
   const stelle = (p) => { rad.style.opacity = Math.min(1, p * 1.4); rad.style.transform = `translate(-50%,${p * 58}px) rotate(${p * 300}deg)`; rad.classList.toggle('reif', p >= 1); };
   const lasse = () => { zug = null; rad.classList.remove('folgt', 'reif'); rad.style.opacity = ''; rad.style.transform = ''; };
-  roller.addEventListener('touchstart', (e) => { zug = !sucht && e.touches.length === 1 && roller.scrollTop <= 0 && !blatt && !schwebendes() && !schreibtGerade() ? { x: e.touches[0].clientX, y: e.touches[0].clientY, p: 0 } : null; }, { passive: true });
+  roller.addEventListener('touchstart', (e) => { if (zug) lasse(); zug = !sucht && e.touches.length === 1 && roller.scrollTop <= 0 && !blatt && !schwebendes() && !schreibtGerade() ? { x: e.touches[0].clientX, y: e.touches[0].clientY, p: 0 } : null; }, { passive: true });
   roller.addEventListener('touchmove', (e) => { if (!zug) return; const dx = e.touches[0].clientX - zug.x, dy = e.touches[0].clientY - zug.y;
     if (e.touches.length > 1 || app.classList.contains('amZiehen') || roller.scrollTop > 0 || (!zug.p && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) || dy < -6) { lasse(); return; }
     if (dy < 24 && !zug.p) return; zug.p = Math.max(.001, Math.min(1, (dy - 24) / (WEG - 24))); rad.classList.add('folgt'); stelle(zug.p); }, { passive: true });
@@ -506,9 +538,9 @@ function forme() { if (KLEIN) band.form('ring', 28, 34); else if (BREIT.matches)
 let warBreit = BREIT.matches; const pruefeBreite = () => { if (warBreit === BREIT.matches) return; warBreit = BREIT.matches; forme(); zeichneRest(); };
 BREIT.addEventListener('change', pruefeBreite); addEventListener('resize', pruefeBreite); // die App vom Home-Bildschirm meldet das Drehen nicht immer über die Abfrage
 let weg = 0;
-function pruefeTag() { const h = heute(); if (h === jetzt) return; const war = ort === jetzt; if (war && editor.aktiv && performance.now() - getippt < 12e4) return; /* um Mitternacht nicht aus dem Satz reißen */ jetzt = h; vollSet = null; staende.clear(); if (war) zeige(h); else { zeichne(); kopfWie = ''; zeichneRest(); } sichereTaeglich(); }
+function pruefeTag() { const h = heute(); if (h === jetzt) return; const war = ort === jetzt; if (war && schreibtGerade() && performance.now() - getippt < 12e4) return; /* um Mitternacht nicht aus dem Satz reißen */ jetzt = h; vollSet = null; staende.clear(); if (war) zeige(h); else { zeichne(); kopfWie = ''; zeichneRest(); } sichereTaeglich(); }
 setInterval(pruefeTag, 20000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { weg = Date.now(); zieheNamenNach(); if (GROB.matches && schreibtGerade()) document.activeElement.blur(); /* Kommt man über „◂“ zurück, läge das Feld sonst unter der Tastatur. Der Text ist gesichert. */ return; } pruefeTag(); retteBald(3000); if (weg && Date.now() - weg > 4 * 36e5) zeige(jetzt); band.neu(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { weg = Date.now(); hakeJetzt(); zieheNamenNach(); if (GROB.matches && schreibtGerade()) document.activeElement.blur(); /* Kommt man über „◂“ zurück, läge das Feld sonst unter der Tastatur. Der Text ist gesichert. */ return; } pruefeTag(); retteBald(3000); if (weg && Date.now() - weg > 4 * 36e5) zeige(jetzt); band.neu(); });
 addEventListener('focus', pruefeTag);
 function sichereTaeglich(auchKlein = false) { if (MAC && (!KLEIN || auchKlein) && lager.zeilen().length) sageMac('sicherung', { tag: jetzt, inhalt: JSON.stringify(lager.sicherung()) }); }
 

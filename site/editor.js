@@ -1,7 +1,7 @@
 // Koyomi, Editor: jede Zeile ein eigenes Textfeld. Zeichnet nur, was sich geändert hat, damit Cursor und Tastatur stehen bleiben.
 import { ahne, zeichen } from './zeichen.js';
 import { ordnung, TAGE, datumText, leseEingabe, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt, tagWort } from './kern.js';
-import { GROB, el, ohneFokus, schliesse, schwebendes, umschalt, unterkante, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
+import { GROB, el, gleitend, ohneFokus, schliesse, schwebendes, umschalt, unterkante, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
 
 const HAKEN = '<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>';
 const APFEL = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -87,6 +87,15 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     });
   }
 
+  /** Rücken durch `tut` Zeilen auf oder zu, gleiten sie. */
+  const rueckt = (tut) => gleitend(() => [...wurzel.children], tut);
+  /** Wo darf diese Zeile liegen? Aufgaben bei den Aufgaben, Notizen bei den Notizen. Woanders rutschte sie gleich wieder weg. */
+  function platzFuer(id) {
+    if (!istTag(ort)) return () => true; const block = taten.anhang(id), weg = new Set(block.map((d) => d.id)), rest = eigene.filter((d) => !weg.has(d.id));
+    const gilt = (e) => { const i = e ? rest.findIndex((d) => d.id === e.dataset.id) + 1 : 0; return !ordnung([...rest.slice(0, i), ...block, ...rest.slice(i)]).um.length; };
+    return ordnung(rest).um.length ? () => true : gilt;
+  }
+
   /* ---------- Fokus ---------- */
   function zeigeFeld(ta) {
     const r = ta.getBoundingClientRect(), a = roller.getBoundingClientRect(), eng = Math.min(1, a.height / 420), o = a.top + 70 * eng, u = unterkante(roller) - (GROB.matches ? 70 : 90) * eng;
@@ -139,7 +148,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
 
   /* ---------- Menüs ---------- */
   function legeAuf(ids, t) {
-    const erste = lager.zeile([ids].flat()[0]), jedes = erste?.jaehrlich && erste.ort !== t; taten.aufTag(ids, t);
+    const erste = lager.zeile([ids].flat()[0]), jedes = erste?.jaehrlich && erste.ort !== t; rueckt(() => taten.aufTag(ids, t));
     if (jedes) hinweis(`Kommt jetzt jedes Jahr am ${datumText(t)} wieder`, { name: 'Rückgängig', tut: rueckgaengig }); else if (t !== ort) hinweis(verschoben(t), { name: 'Rückgängig', tut: rueckgaengig });
   }
   /** An den Rand gezogen: rechts der nächste Tag, links der vorige. Von „Später“ und von Seiten aus geht es rechts mit heute los. */
@@ -178,7 +187,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   function eigeneSeite(id) {
     const leer = !z(id).text.trim(), s = taten.alsSeite(id); if (leer) neuDarin(s.id); else { hinweis(`„${s.titel.slice(0, 40)}“ ist jetzt eine Seite`, { name: 'Öffnen', tut: () => geheZu(s.id) }); if (nachbar(id, 1) && !GROB.matches) fokussiere(nachbar(id, 1), 0); }
   }
-  const arten = (id, mitFokus) => [['aufgabe', 'Aufgabe', '[]', 'aufgabe'], ['text', 'Notiz', '', 'text'], ['titel', 'Überschrift', '#', 'titel'], ['unter', 'Zwischenüberschrift', '##', 'unter'], ['liste', 'Liste', '-', 'liste'], ['strich', 'Trennlinie', '---', 'strich']].map(([art, name, kurz, bild]) => ({ name, bild, kurz: GROB.matches ? '' : kurz, art, an: !mitFokus && z(id)?.art === art, tut: () => { echt(id); if (art === 'strich' && z(id).text) { const r = taten.teile(id, z(id).text.length); taten.art(r.id, 'strich'); id = r.id; } else taten.art(id, art); if (art === 'strich' && nachbar(id, 1) === phantom?.id) fokussiere(phantom.id); else if (mitFokus) fokussiere(id, nachPos); } }));
+  const arten = (id, mitFokus) => [['aufgabe', 'Aufgabe', '[]', 'aufgabe'], ['text', 'Notiz', '', 'text'], ['titel', 'Überschrift', '#', 'titel'], ['unter', 'Zwischenüberschrift', '##', 'unter'], ['liste', 'Liste', '-', 'liste'], ['strich', 'Trennlinie', '---', 'strich']].map(([art, name, kurz, bild]) => ({ name, bild, kurz: GROB.matches ? '' : kurz, art, an: !mitFokus && z(id)?.art === art, tut: () => { echt(id); if (art === 'strich' && z(id).text) { const r = taten.teile(id, z(id).text.length); taten.art(r.id, 'strich'); id = r.id; } else rueckt(() => taten.art(id, art)); if (art === 'strich' && nachbar(id, 1) === phantom?.id) fokussiere(phantom.id); else if (mitFokus) fokussiere(id, nachPos); } }));
   const mitSeite = (id, mitFokus, bei) => [mitFokus && { name: 'Seite verlinken', bild: 'at', kurz: GROB.matches ? '' : '@', tut: () => { const ta = feld(id), p = ta.selectionStart; ta.focus({ preventScroll: true }); ta.setSelectionRange(nachPos ?? p, nachPos ?? p); setzeZeichen(id, ta, '@'); } }, !mitFokus && z(id)?.art !== 'seite' && { name: 'Mit Seite verlinken …', bild: 'at', tut: () => verlinke(id, bei) }, { name: (mitFokus ? feld(id).value.replace(/(^|\s)\/[\p{L} ]{0,18}$/u, '') : z(id)?.text || '').trim() ? 'In eine Seite verwandeln' : 'Neue Seite', bild: 'blatt', tut: () => { echt(id); eigeneSeite(id); } }, ...(z(id)?.art === 'seite' ? [] : ziele(z(id)).map((x, i, l) => ({ name: l.length > 1 ? `Link zu „${lager.seite(x)?.titel || 'Ohne Titel'}“ entfernen` : 'Link entfernen', bild: 'weg', tut: () => taten.loese(id, x) })))].filter(Boolean);
   const einsetzen = (id, v) => { echt(id); const r = taten.setzeEin(id, v.id); if (r.seite) neuDarin(r.seite); else fokussiere(r.id, r.pos); };
   const mitVorlage = (id, bei, einzeln) => (einzeln ? taten.vorlagen().map((v) => ({ name: v.titel, bild: v.zeichen || ahne(v.titel), kurz: 'Vorlage', tut: () => einsetzen(id, v) })) : [{ name: 'Vorlage …', bild: 'blatt', tut: () => zeigeMenue({ bei: bei(), titel: 'Vorlage', eintraege: taten.vorlagen().map((v) => ({ name: v.titel, bild: v.zeichen || ahne(v.titel), kurz: v.fuer === 'seite' ? 'Seite' : '', tut: () => einsetzen(id, v) })) }) }]);
@@ -187,14 +196,13 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     istTag(z(id)?.ort) && { name: 'Jedes Jahr', bild: 'neu', an: !!z(id)?.jaehrlich, tut: () => { echt(id); hinweis(taten.jaehrlich(id) ? `Kommt jetzt jedes Jahr am ${datumText(z(id).ort)} wieder` : 'Kommt nicht mehr jedes Jahr wieder', { name: 'Rückgängig', tut: rueckgaengig }); } },
     { name: 'In einem Jahr', bild: 'rechts', tut: () => { echt(id); const t = taten.inEinemJahr(id); hinweis(verschoben(t), { name: 'Rückgängig', tut: rueckgaengig }); } },
   ].filter(Boolean);
-  function loesche(id) { const davor = nachbar(id, -1), offenbar = document.activeElement === feld(id); if (offenbar && davor) fokussiere(davor); if (leerzeile(id)) return; taten.loesche(id); if (offenbar && !davor) fokussiere(folge()[0], 0); hinweis('Gelöscht', { name: 'Rückgängig', tut: rueckgaengig }); }
+  function loesche(id) { const davor = nachbar(id, -1), offenbar = document.activeElement === feld(id); if (offenbar && davor) fokussiere(davor); if (leerzeile(id)) return; rueckt(() => taten.loesche(id)); if (offenbar && !davor) fokussiere(folge()[0], 0); hinweis('Gelöscht', { name: 'Rückgängig', tut: rueckgaengig }); }
   /** Der Papierkorb an der Zeile und über der Tastatur: ein Tipp, dann ist Ruhe. Die Tastatur geht zu, damit ein zweiter Tipp nicht die nächste Zeile trifft. */
-  function tilge(id) { const d = lager.zeile(id); if (!d) return; if (document.activeElement === feld(id)) document.activeElement.blur(); if (lebt(lager.zeile(id))) taten.loesche(id); /* erst verlassen: Safari meldet es nicht, wenn die Zeile einfach verschwindet, und die Leiste bliebe stehen */ hinweis(d.art === 'seite' ? 'Entfernt. Die Seite selbst bleibt.' : 'Gelöscht', { name: 'Rückgängig', tut: rueckgaengig }); }
+  function tilge(id) { const d = lager.zeile(id); if (!d) return; if (document.activeElement === feld(id)) document.activeElement.blur(); if (lebt(lager.zeile(id))) rueckt(() => taten.loesche(id)); /* erst verlassen: Safari meldet es nicht, wenn die Zeile einfach verschwindet, und die Leiste bliebe stehen */ hinweis(d.art === 'seite' ? 'Entfernt. Die Seite selbst bleibt.' : 'Gelöscht', { name: 'Rückgängig', tut: rueckgaengig }); }
   function zeilenMenue(id, bei) {
     if (leerzeile(id)) return;
-    const o = els.get(id); o.e.classList.add('gemeint');
-    if (z(id).art === 'seite') { zeigeMenue({ bei, titel: 'Seite', auf: () => o.e.classList.add('gemeint'), zu: () => o.e.classList.remove('gemeint'), eintraege: [{ name: 'Öffnen', bild: 'offen', tut: () => oeffne(id) }, { name: 'Auf andere Seite legen …', bild: 'rechts', tut: () => wohin(id, bei) }, { name: 'In Notiz verwandeln', bild: 'text', tut: () => { taten.art(id, 'text'); taten.loese(id); } }, null, { name: 'Hier entfernen', bild: 'weg', tut: () => { taten.loesche(id); hinweis('Entfernt. Die Seite selbst bleibt.', { name: 'Rückgängig', tut: rueckgaengig }); } }] }); return; }
-    zeigeMenue({ bei, titel: 'Zeile', auf: () => o.e.classList.add('gemeint'), zu: () => o.e.classList.remove('gemeint'), eintraege: [...(z(id).art === 'strich' ? [] : [...arten(id).filter((a) => a.art !== 'strich').map((a) => ({ ...a, kachel: true, kurz: '' })), null]), ...wege(id, () => bei), null, ...(z(id).art === 'strich' ? [] : [...mitSeite(id, false, bei), null]), { name: 'Löschen', bild: 'korb', schlimm: true, tut: () => loesche(id) }] });
+    if (z(id).art === 'seite') { zeigeMenue({ bei, titel: 'Seite', eintraege: [{ name: 'Öffnen', bild: 'offen', tut: () => oeffne(id) }, { name: 'Auf andere Seite legen …', bild: 'rechts', tut: () => wohin(id, bei) }, { name: 'In Notiz verwandeln', bild: 'text', tut: () => { taten.art(id, 'text'); taten.loese(id); } }, null, { name: 'Hier entfernen', bild: 'weg', tut: () => { taten.loesche(id); hinweis('Entfernt. Die Seite selbst bleibt.', { name: 'Rückgängig', tut: rueckgaengig }); } }] }); return; }
+    zeigeMenue({ bei, titel: 'Zeile', eintraege: [...(z(id).art === 'strich' ? [] : [...arten(id).filter((a) => a.art !== 'strich').map((a) => ({ ...a, kachel: true, kurz: '' })), null]), ...wege(id, () => bei), null, ...(z(id).art === 'strich' ? [] : [...mitSeite(id, false, bei), null]), { name: 'Löschen', bild: 'korb', schlimm: true, tut: () => loesche(id) }] });
   }
 
   /** Der Knopf mit den drei Punkten über der Tastatur: alles, was sonst „/“ und der Kreis können. Der Text bleibt unberührt, die Tastatur offen. */
@@ -321,7 +329,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (!id || leerzeile(id) || e.button || !(griff || k || flaeche)) return;
     if (griff) e.preventDefault();
     const o = els.get(id), fremd = o.e.classList.contains('fremd'), x0 = e.clientX, y0 = e.clientY; let los = false, uhr = 0;
-    const beginne = (x) => { los = true; geradeGezogen = true; ende(); ziehe({ e: x, element: o.e, mit: taten.anhang(id).map((q) => els.get(q.id)?.e).filter(Boolean), liste: () => (fremd ? [] : [...wurzel.children].filter((q) => !q.matches('.fremd,.phantom'))), roller, rand: randtage(id), ab: (n) => { if (!fremd) taten.setze(id, n?.dataset.id ?? null); } }); };
+    const beginne = (x) => { los = true; geradeGezogen = true; ende(); ziehe({ e: x, element: o.e, mit: taten.anhang(id).map((q) => els.get(q.id)?.e).filter(Boolean), liste: () => (fremd ? [] : [...wurzel.children].filter((q) => !q.matches('.fremd,.phantom'))), roller, quer: fremd, gilt: platzFuer(id), rand: randtage(id), ab: (n) => { if (!fremd) taten.setze(id, n?.dataset.id ?? null); } }); };
     const zug = (x) => { const weit = Math.hypot(x.clientX - x0, x.clientY - y0); if (griff || (k && maus) ? weit > 4 : gehalten && weit > 6) beginne(x); else if (!griff && !gehalten && weit > 8) ende(); };
     let gehalten = false; const halt = (x) => { if (gehalten) x.preventDefault(); }, los1 = (x) => { if (gehalten && x.cancelable) x.preventDefault(); for (const w of [window, e.target]) { w.removeEventListener('touchend', los1, true); w.removeEventListener('touchcancel', los1, true); } if (gehalten) setTimeout(() => { o.ta.readOnly = fest(z(id)); }, 350); }; // sonst ginge nach dem Halten die Tastatur auf
     if (!maus) for (const w of [window, e.target]) { w.addEventListener('touchend', los1, { capture: true, passive: false }); w.addEventListener('touchcancel', los1, true); } // auch an der Zeile selbst: Zieht sie beim Loslassen auf einen anderen Tag, kommt das Ende nur noch bei ihr an, und der nächste Tipp ginge verloren
@@ -349,7 +357,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
       return ohneFokus(el('div.tasten', { role: 'toolbar', 'aria-label': 'Schreiben' },
         k('aufgabe', 'Aufgabe oder Notiz', (id, ta) => { const p = ta.selectionStart; if (oberes && leerzeile(id)) { fokussiere(id === oberes.id ? phantom.id : oberes.id); return; } if (id === phantom?.id) { phantom.art = phantom.art === 'aufgabe' ? 'text' : 'aufgabe'; zeichne(); } else taten.art(id, z(id).art === 'aufgabe' ? 'text' : 'aufgabe'); fokussiere(id, p); }),
         k('rein', 'Ein- oder ausrücken', (id, ta) => { const p = ta.selectionStart; if (!taten.ruecke(id, 1)) taten.ruecke(id, -2); fokussiere(id, p); }), // geht es nicht tiefer, geht es zurück an den Rand
-        k('kalender', 'Wann?', (id) => { if (z(id).text && z(id).art !== 'seite') wann(id, document.querySelector('.tasten'), undefined, true); }), k('at', 'Seite verlinken', (id, ta) => { if (menue) schliesse('esc'); else if (ebenZu) ebenZu = false; else if (!ta.readOnly) setzeZeichen(id, ta, '@'); }), k('mehr', 'Mehr', (id) => schreibMenue(id, document.querySelector('.tasten'))), k('korb', 'Löschen', (id) => { if (menue) schliesse('esc'); tilge(id); }),
+        k('kalender', 'Wann?', (id) => { if (!z(id).text) hinweis('Schreib zuerst etwas auf'); else if (z(id).art !== 'seite') wann(id, document.querySelector('.tasten'), undefined, true); }), k('at', 'Seite verlinken', (id, ta) => { if (menue) schliesse('esc'); else if (ebenZu) ebenZu = false; else if (!ta.readOnly) setzeZeichen(id, ta, '@'); }), k('mehr', 'Mehr', (id) => schreibMenue(id, document.querySelector('.tasten'))), k('korb', 'Löschen', (id) => { if (menue) schliesse('esc'); tilge(id); }),
         k('zurueck', 'Rückgängig', () => rueckgaengig()), ohneFokus(el('button.fertigKnopf', { onclick: () => document.activeElement.blur() }, 'Fertig'))));
     },
   };

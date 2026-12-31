@@ -47,6 +47,8 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       lager.tue((t) => t.zeile(id, { fertig: neu }));
       return !ist;
     },
+    /** Mehrere kurz nacheinander abgehakt: ein Schritt, „Rückgängig“ nimmt sie gemeinsam zurück. */
+    hakeAlle(l) { lager.tue((t) => { for (const [id, tag] of l) { const z = lager.zeile(id); if (z) t.zeile(id, { fertig: istFertig(z, tag) ? null : z.jaehrlich && tag ? tag : jetzt() }); } }); },
     /** Auf einen Tag legen. Auf einer Seite bleibt die Zeile stehen und zeigt sich zusätzlich an diesem Tag. */
     aufTag(ids, tag, text) {
       lager.tue((t) => { if (text) t.zeile(ids, { text }); for (const id of [ids].flat()) { const z = lager.zeile(id); if (!z) continue; if (aufSeite(z)) t.zeile(id, { tag, art: 'aufgabe' }); else if (z.ort !== tag) bringe(t, id, tag); else t.zeile(id, { ruht: undefined }); } });

@@ -85,13 +85,15 @@ export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos 
   /** Der Tag, dessen Scheibe groß genau unter dem Zeiger stünde. Die Lupe verschiebt alles, darum wird gesucht statt gerechnet. */
   const unterZeiger = (px, a, b) => { const alt = p; for (let i = 0; i < 14; i++) { p = (a + b) / 2; if (lage().x(p) < px) a = p; else b = p; } const n = Math.round(p); p = alt; return n; };
   const scheibe = (px) => { const { x, von, bis } = lage(); for (let n = von; n <= bis; n++) if (px < x(n + .5)) return n; return bis; };
+  /** Was man einzeln erkennt, trifft man direkt. Die schmalen Tage des Jahres dagegen rückt erst die Lupe zurecht: Danach steht der gewählte unter dem Zeiger. */
+  const treffer = (px) => { const n = scheibe(px); if (art !== 'jahr') return n; const { x, von, bis } = lage(); return x(n + .5) - x(n - .5) > 6 ? n : unterZeiger(px, von, bis); };
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button) return; canvas.setPointerCapture(e.pointerId);
-    const px = e.clientX - canvas.getBoundingClientRect().left; zieht = { x0: px, y0: e.clientY, x: px, zeit: e.timeStamp, v: 0, p0: p, steht: Math.round(ziel), da: scheibe(px), los: false };
+    if (e.button || zieht) return; canvas.setPointerCapture(e.pointerId);
+    const px = e.clientX - canvas.getBoundingClientRect().left; zieht = { id: e.pointerId, x0: px, y0: e.clientY, x: px, zeit: e.timeStamp, v: 0, p0: p, steht: Math.round(ziel), da: treffer(px), los: false };
     if (art === 'jahr') { const m = lage().x(p); zieht.griff = Math.abs(px - m) < breit / 2 ? px - m : 0; } zeit = 75; starte();
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!zieht) return; const px = e.clientX - canvas.getBoundingClientRect().left, dx = px - zieht.x0;
+    if (zieht?.id !== e.pointerId) return; const px = e.clientX - canvas.getBoundingClientRect().left, dx = px - zieht.x0;
     if (!zieht.los && Math.abs(e.clientY - zieht.y0) > 10 && Math.abs(e.clientY - zieht.y0) > Math.abs(dx)) { brichAb(); return; } // senkrecht gewischt, nicht getippt
     if (!zieht.los && Math.abs(dx) < 4) return; zieht.los = true;
     const dt = Math.max(1, e.timeStamp - zieht.zeit); zieht.v = zieht.v * .6 + (-(px - zieht.x) / 11 / dt) * .4; zieht.x = px; zieht.zeit = e.timeStamp;
@@ -101,13 +103,13 @@ export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos 
   });
   const brichAb = () => { if (!zieht) return; const z = zieht; zieht = null; if (z.los) { ziel = Math.round(art === 'jahr' ? ziel : p); melde(tagVon(ziel), 'zieht'); beiLos(tag, true); } else ziel = z.steht; starte(); };
   const los = (e) => {
-    if (!zieht) return; const z = zieht; zieht = null;
+    if (zieht?.id !== e.pointerId) return; const z = zieht; zieht = null;
     const n = !z.los ? z.da : art === 'ring' && e.timeStamp - z.zeit < 60 ? Math.round(p + z.v * 140) : Math.round(art === 'jahr' ? ziel : p);
     zeit = z.los && art === 'ring' && n !== Math.round(p) ? 140 : 75; /* Schwung läuft aus, statt nochmal schneller zu werden */ ziel = n; if (ruhig.matches) p = n; melde(tagVon(n), z.los ? 'zieht' : 'tipp'); beiLos(tag, z.los); starte();
   };
-  canvas.addEventListener('pointerup', los); canvas.addEventListener('pointercancel', brichAb);
-  canvas.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || art !== 'ring') return; e.preventDefault(); rad += e.deltaX; const n = Math.trunc(rad / 22); if (n) { rad -= n * 22; const t = plus(tag, n); ziel = nr(t); if (ruhig.matches) p = ziel; melde(t, 'zieht'); starte(); } }, { passive: false });
-  let rad = 0;
+  canvas.addEventListener('pointerup', los); canvas.addEventListener('pointercancel', (e) => { if (zieht?.id === e.pointerId) brichAb(); });
+  canvas.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || art !== 'ring') return; e.preventDefault(); rad += e.deltaX; const n = Math.trunc(rad / 22); if (n) { rad -= n * 22; const t = plus(tag, n); ziel = nr(t); if (ruhig.matches) p = ziel; melde(t, 'zieht'); starte(); clearTimeout(radUhr); radUhr = setTimeout(() => beiLos(tag, true), 200); } }, { passive: false });
+  let rad = 0, radUhr = 0;
   canvas.addEventListener('keydown', (e) => {
     if (e.altKey || e.metaKey || e.ctrlKey) return;
     const um = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1, PageUp: -30, PageDown: 30 }[e.key], t = um ? plus(tag, um) : e.key === 'Home' ? heute() : null;
