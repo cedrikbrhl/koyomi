@@ -20,6 +20,9 @@ body{background:var(--grund);color:var(--tinte);font:17px/26px "Tagein Text",sys
 @media (pointer:fine){:root.bereit{transition:--grund .3s var(--weich),--tief .3s var(--weich),--tinte .3s var(--weich),--leise .3s var(--weich),--akzent .3s var(--weich),--blatt .3s var(--weich)}}
 button,input,textarea{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;border-radius:0;text-align:left;outline:0}
 button{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas.band{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* Am Finger ist nur markierbar, worin man schreibt. Sonst nimmt iOS beim langen Druck das nächste Stück Seite, etwa das ganze Band. */
+@media (pointer:coarse){body,li .t{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea{user-select:text;-webkit-user-select:text}}
 :focus-visible:not(textarea,input){outline:2px solid var(--akzent);outline-offset:2px}
 ::selection{background:oklch(from var(--akzent) l c h/.22)}
 [hidden]{display:none!important}
@@ -114,7 +117,7 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .offenzeile{color:var(--akzent);font-weight:600;font-size:15px;line-height:24px;padding:5px 0 9px;display:flex;align-items:center;gap:3px}.offenzeile svg{transition:transform .25s var(--weich);width:16px;height:16px}[aria-expanded=true]>i svg{transform:rotate(180deg)}
 .offen ul,.liegen ul{list-style:none;padding:0}
 .offen ul{background:var(--tief);border-radius:16px;padding:6px 14px;margin-bottom:6px}
-li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:24px}li>.k{margin-top:1px}li .t{flex:1;min-width:0;overflow-wrap:anywhere;transition:color .3s;user-select:text}li.fertig .t{color:var(--leise);text-decoration:line-through 1.5px}li small{display:block;overflow-wrap:normal;font-size:13.5px;line-height:18px;color:var(--leise)}li>span{display:flex;flex:none;margin-left:8px}
+li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:24px}li>.k{margin-top:1px}li .t{flex:1;min-width:0;overflow-wrap:anywhere;transition:color .3s}li.fertig .t{color:var(--leise);text-decoration:line-through 1.5px}li small{display:block;overflow-wrap:normal;font-size:13.5px;line-height:18px;color:var(--leise)}li>span{display:flex;flex:none;margin-left:8px}
 .still{color:var(--akzent);font-weight:600;font-size:15px;line-height:24px;padding:5px 8px;margin:-5px 0;border-radius:9px}.still.leise{color:var(--leise);font-weight:500}
 .alle{margin:4px 0 14px -8px;display:flex;gap:8px}.offen .aelter{margin:-5px 0 8px -8px}@media (pointer:coarse){.alle .still,.offen .aelter{padding-block:10px;margin-block:0}.alle{margin-block:0 6px}}.offen li .x{margin-right:-8px}.offen li .x+.x{margin-left:2px}
 .x{width:34px;height:34px;display:grid;place-items:center;color:var(--leise);border-radius:50%;margin:-5px -8px -5px 0;flex:none}.x svg.zn{width:16px;height:16px}
@@ -177,7 +180,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .kacheln button:has(.bild+.n+.bild){background:oklch(from var(--tinte) l c h/.13)}.kacheln button:has(.bild+.n+.bild) .bild:first-child{color:var(--akzent)}.kacheln button .n+.bild{display:none}
 .menue.raster{width:auto;display:grid;grid-template-columns:repeat(5,46px)}.raster button{justify-content:center;padding:0;height:46px}.raster .n,.raster em{display:none}.raster .bild{color:var(--tinte)}.raster svg.zn{width:22px;height:22px}
 @media (pointer:coarse){.menue button{min-height:44px;font-size:16px}.menue button:active{background:var(--tief)}.menue{width:272px}}
-.kalender{width:308px;max-width:calc(100% - 20px);padding:12px}
+.kalender{touch-action:pan-y;width:308px;max-width:calc(100% - 20px);padding:12px}
 .kalender header{display:flex;align-items:center;justify-content:space-between;padding:0 0 4px 10px}.kalender header b{font:650 18px/24px "Tagein Display";letter-spacing:-.02em}.kalender header span{display:flex}.kalender .rund{color:var(--leise)}.monat{font:650 18px/24px "Tagein Display";letter-spacing:-.02em;display:flex;align-items:center;gap:5px;min-height:40px}.monat i{color:var(--leise)}.monat i svg.zn{width:15px;height:15px;transition:transform .2s}.monat[aria-expanded=true] i svg{transform:rotate(180deg)}.monate{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 0 4px}.monate button{height:52px;text-align:center;border-radius:12px;background:var(--tief)}.monate .an{background:var(--akzent);color:var(--aufakzent);font-weight:650}
 .wt,.gitter{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.wt{color:var(--leise);font-size:13px;line-height:24px}
 .gitter button{height:40px;text-align:center;position:relative;border-radius:10px;font-variant-numeric:tabular-nums}.gitter .fremd{opacity:.62}

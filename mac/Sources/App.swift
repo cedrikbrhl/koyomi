@@ -30,6 +30,31 @@ final class Ablage: NSObject, WKURLSchemeHandler {
 /// Das kleine Fenster nimmt Tasten an, ohne das Programm davor zu wecken: Man tippt etwas ein und ist sofort zurück.
 final class Leistenfenster: NSPanel {
     override var canBecomeKey: Bool { true }
+    override func noResponder(for was: Selector) { if !Stille.schluckt(was) { super.noResponder(for: was) } }
+}
+
+/// WebKit reicht jede Taste weiter, die die Seite nicht ausdrücklich abfängt, und macOS piept dann. Die Seite hat sie aber schon bekommen, also bleibt es still.
+enum Stille { static var zaehlt = false, toene = 0
+    static func schluckt(_ was: Selector) -> Bool { if was == #selector(NSResponder.keyDown(with:)) { return true }; if zaehlt { toene += 1 }; return zaehlt } }
+/// Der freie Streifen über dem Datum. macOS lässt das Fenster von sich aus nur an den obersten 32 Punkten greifen.
+final class Griffleiste: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    override func resize(withOldSuperviewSize alt: NSSize) { lege() }
+    override func viewDidMoveToSuperview() { lege() }
+    /// Schmal rückt der Inhalt höher, siehe „max-width:699px“ in app.css.
+    private func lege() { guard let s = superview else { return }; let h: CGFloat = s.bounds.width < 700 ? 34 : 46; frame = NSRect(x: 0, y: s.isFlipped ? 0 : s.bounds.height - h, width: s.bounds.width, height: h) }
+    override func hitTest(_ p: NSPoint) -> NSView? { window?.styleMask.contains(.fullScreen) == true ? nil : super.hitTest(p) }
+    override func mouseDown(with e: NSEvent) {
+        guard e.clickCount == 2 else { window?.performDrag(with: e); return }
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") { case "Minimize": window?.performMiniaturize(nil); case "None": break; default: window?.performZoom(nil) }
+    }
+}
+/// Das große Fenster. In der Selbstprüfung zählt es Griffe an den Rand, statt sich zu bewegen.
+final class Hauptfenster: NSWindow {
+    static var griffe = 0
+    override func noResponder(for was: Selector) { if !Stille.schluckt(was) { super.noResponder(for: was) } }
+    override func performDrag(with e: NSEvent) { if Stille.zaehlt { Self.griffe += 1 } else { super.performDrag(with: e) } }
 }
 
 @main
@@ -96,10 +121,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func zeigeGross(_ ort: String? = nil) {
         schliesseKlein()
         if gross == nil {
-            let f = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            let f = Hauptfenster(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             f.title = "Koyomi"; f.titleVisibility = .hidden; f.titlebarAppearsTransparent = true; f.isReleasedWhenClosed = false; f.delegate = self
             f.minSize = NSSize(width: 420, height: 480); f.tabbingMode = .disallowed; f.collectionBehavior = [.fullScreenPrimary]
-            let s = baueSicht(ort.map { "#\($0)" } ?? ""); f.contentView = s; f.center()
+            let s = baueSicht(ort.map { "#\($0)" } ?? ""); f.contentView = s; s.addSubview(Griffleiste()); f.center()
             if probe == nil { f.setFrameAutosaveName("Tagein") }
             faerbe(f, nach: s); gross = f; grossSicht = s
         } else if let ort { js(grossSicht, "zeige(\(zitat(ort)))") } else { js(grossSicht, "auf()") }
@@ -296,12 +321,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // MARK: Für die Selbstprüfung
     fileprivate func probeZeigeKlein() { oeffneKlein() }
     fileprivate func probeSchliesseKlein() { schliesseKlein() }
+    fileprivate var probeFenster: NSWindow? { gross }
     fileprivate var probeSichten: (WKWebView?, WKWebView?) { (grossSicht, kleinSicht) }
     fileprivate var probeStand: String { "offen \(offen), Anteil \(String(format: "%.2f", anteil)), Fenster \(gross?.isVisible == true), klein \(klein.isVisible), klein nimmt Tasten \(klein.isKeyWindow), Titel „\(leiste.button?.title ?? "")“" }
 }
 
 /// Selbstprüfung mit Beispieldaten und flüchtigem Speicher: TAGEIN_PROBE=<Ordner mit daten.js>. Rührt echte Notizen nie an.
 @MainActor enum Probe {
+    /// Echte Tasten- und Mausereignisse durch das Fenster: Welche Taste piept, und lässt es sich oben anfassen?
+    static func tastenUndRand(_ d: AppDelegate, _ g: WKWebView?, _ sage: (String) -> Void, _ warte: (Double) async -> Void, _ js: (WKWebView?, String) async -> String) async {
+        guard let f = d.probeFenster else { sage("FEHLER kein Fenster"); return }
+        Stille.zaehlt = true; defer { Stille.zaehlt = false }
+        let tasten: [(String, UInt16, String, NSEvent.ModifierFlags)] = [("links", 123, "\u{F702}", [.function, .numericPad]), ("rechts", 124, "\u{F703}", [.function, .numericPad]), ("hoch", 126, "\u{F700}", [.function, .numericPad]), ("runter", 125, "\u{F701}", [.function, .numericPad]),
+            ("⌥links", 123, "\u{F702}", [.function, .numericPad, .option]), ("⌥rechts", 124, "\u{F703}", [.function, .numericPad, .option]), ("Bild hoch", 116, "\u{F72C}", .function), ("Bild runter", 121, "\u{F72D}", .function), ("Pos1", 115, "\u{F729}", .function), ("Ende", 119, "\u{F72B}", .function), ("Leertaste", 49, " ", []), ("Escape", 53, "\u{1B}", [])]
+        for (wo, vorher) in [("Tag", "document.activeElement?.blur(),tagein.heute()"), ("Seite", "document.activeElement?.blur(),tagein.zeige('spaeter')"), ("Zeile", "tagein.heute(),document.querySelector('.zeilen textarea').focus()"), ("Band", "tagein.heute(),document.querySelector('canvas.band').focus()")] {
+            var laut: [String] = []
+            for (name, code, zeichen, dazu) in tasten {
+                _ = await js(g, vorher); await warte(0.06); Stille.toene = 0
+                for art in [NSEvent.EventType.keyDown, .keyUp] { if let e = NSEvent.keyEvent(with: art, location: .zero, modifierFlags: dazu, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: f.windowNumber, context: nil, characters: zeichen, charactersIgnoringModifiers: zeichen, isARepeat: false, keyCode: code) { f.sendEvent(e) } }
+                await warte(0.12); if Stille.toene > 0 { laut.append(name) }
+            }
+            sage("\(laut.isEmpty ? "ok" : "FEHLER") Fehlertöne auf \(wo): \(laut.isEmpty ? "keine" : laut.joined(separator: ", "))")
+        }
+        _ = await js(g, "document.activeElement?.blur(),tagein.heute()"); await warte(0.2)
+        for (x, ab) in [(0.5, 4.0), (0.12, 16), (0.5, 16), (0.9, 16), (0.5, 32), (0.12, 40), (0.5, 40), (0.9, 40)] {
+            Hauptfenster.griffe = 0
+            for art in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { if let e = NSEvent.mouseEvent(with: art, location: NSPoint(x: f.frame.width * x, y: f.frame.height - ab), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: f.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) { f.sendEvent(e) } }
+            await warte(0.1); sage("\(Hauptfenster.griffe == 1 ? "ok" : "FEHLER") Fenster anfassen: \(Int(ab)) Punkte unter dem Rand, bei \(Int(x * 100)) % der Breite, trifft \(f.contentView?.superview?.hitTest(NSPoint(x: f.frame.width * x, y: f.frame.height - ab)).map { String(describing: type(of: $0)) } ?? "nichts")")
+        }
+    }
     static func starte(_ d: AppDelegate, ordner: String) {
         Task { @MainActor in
             func sage(_ s: String) { print(s); fflush(stdout) }
@@ -311,7 +359,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             await warte(2.5); let (g, k) = d.probeSichten; sage(d.probeStand)
             sage("groß: " + (await js(g, "document.title + ' | ' + document.querySelectorAll('.zeilen .z').length + ' Zeilen | ' + document.documentElement.className + ' | ' + document.fonts.check('650 20px \"Tagein Display\"') + ' | sicher ' + isSecureContext")))
             await bild(g, "mac-gross")
-            d.probeZeigeKlein(); sage("sofort: " + d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); await warte(0.8); sage(d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); sage("klein: " + (await js(k, "document.activeElement.getAttribute('aria-label') + ' | ' + document.querySelectorAll('.zeilen .z').length + ' | Fokus ' + document.hasFocus()")))
+            await tastenUndRand(d, g, sage, warte, js)
+            d.probeZeigeKlein(); sage("sofort: " + d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); await warte(0.8); sage(d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); sage("klein: " + (await js(k, "'Cursor im Feld ' + document.activeElement.matches('textarea') + ' | ' + document.querySelectorAll('.zeilen .z').length + ' | Fokus ' + document.hasFocus()")))
             _ = await js(k, "(()=>{const t=document.querySelector('.eing textarea');t.value='Aus der Menüleiste';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.plus').click()})()"); await warte(0.6)
             sage("kommt im großen Fenster an: " + (await js(g, "[...document.querySelectorAll('.zeilen textarea')].some(t=>t.value==='Aus der Menüleiste')"))); sage(d.probeStand); await bild(k, "mac-klein")
             sage("Fensternummern: " + NSApp.windows.filter(\.isVisible).map { "\($0.windowNumber) \(type(of: $0)) \(Int($0.frame.width))×\(Int($0.frame.height))" }.joined(separator: ", ")); await warte(3)

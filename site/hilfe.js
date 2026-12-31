@@ -40,7 +40,7 @@ export function hilfe({ finger, mac }) {
       ['Sicherung', '„Sicherung speichern“ legt alles in eine Datei. „Sicherung zurückspielen“ holt Gelöschtes wieder. Was du seitdem geändert hast, bleibt, wie es jetzt ist.'],
       !mac && ['Aktualisieren', finger ? 'Ziehe die Seite oben herunter oder tippe in den Einstellungen auf „Koyomi aktualisieren“.' : 'In den Einstellungen auf „Koyomi aktualisieren“.'],
       finger && ['Auf den Home-Bildschirm', 'Tippe in Safari auf Teilen, dann auf „Zum Home-Bildschirm“. Melde dich vorher an oder sichere deine Texte, denn die App dort fängt leer an.'],
-      mac && ['In der Menüleiste', 'Ein Klick auf das Zeichen oben zeigt den heutigen Tag, auch mit ⌃⌥N. Ein Rechtsklick zeigt weitere Möglichkeiten.'],
+      mac && ['In der Menüleiste', 'Ein Klick auf das Zeichen oben zeigt den heutigen Tag, auch mit ⌃⌥N. Tippst du los, landet der Text im Feld „Aufschreiben“. Ein Rechtsklick zeigt weitere Möglichkeiten.'],
     ].filter(Boolean) },
   ];
 }
