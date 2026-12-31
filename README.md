@@ -15,6 +15,7 @@ node tools/pruefe.mjs          # bedient die App in Chrome
 node tools/pruefe-offline.mjs  # Start ohne Netz
 node tools/pruefe-regeln.mjs   # wer an welche Daten kommt (Emulator)
 node tools/pruefe-abgleich.mjs # zwei Geräte gegen die Firebase-Testprogramme (Emulator)
+node tools/pruefe-post.mjs     # Briefkasten für den Kurzbefehl (Emulator)
 ```
 
 Alle Namen und Einträge in den Beispieldaten sind erfunden. Die Schrift ist Wix Madefor (SIL Open Font License, siehe `site/schrift/LIZENZ.txt`).
