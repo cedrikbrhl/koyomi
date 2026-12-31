@@ -53,28 +53,13 @@ function hinweis(text, tat = null, dauer) {
 /* ---------- Gerüst ---------- */
 const nav = el('nav.nav', { 'aria-label': 'Koyomi' }), kopf = el('header.kopf'), offen = el('section.offen'), auswahl = el('section.auswahl', { 'aria-label': 'Mit Vorlage beginnen' }), zeilen = el('div.zeilen'), liegen = el('section.liegen'), weiter = el('section.weiter', { 'aria-label': 'Weitergeschoben' }), frueher = el('aside.frueher', { 'aria-label': 'Früher an diesem Tag' });
 const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, el('div.tage', {}, offen, weiter), zeilen, auswahl, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
-const canvas = el('canvas.band'), eingabe = macheEingabe(), menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk');
-/* „Zu heute“ liegt am Telefon auf dem Zeitstrahl und zeigt sich nur an anderen Tagen. Wer von dort aus zieht, zieht das Band. */
-const zuHeute = el('button.zuheute', { onclick: () => { if (!zuHeute.gezogen) zeige(jetzt); } }, el('span', {}, 'Zu heute')); { let da = null;
-  zuHeute.addEventListener('pointerdown', (e) => { zuHeute.gezogen = false; da = e.button ? null : e; }); zuHeute.addEventListener('pointerup', () => { da = null; });
-  zuHeute.addEventListener('pointermove', (e) => { if (!da || Math.abs(e.clientX - da.clientX) < 8) return; const { clientX, clientY, pointerId, pointerType } = da; da = null; zuHeute.gezogen = true; canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX, clientY, pointerId, pointerType, bubbles: true })); }); }
-const unt = el('div.unt', {}, menueKnopf, eingabe.kasten), strahl = el('div.strahl', {}, canvas, zuHeute), fuss = el('footer.fuss', {}, strahl, unt);
+/* Unten steht eine einzige Leiste: Menü, Zeitstrahl, Heute. Geschrieben wird direkt auf der Seite; nur das kleine Fenster am Mac hat ein Feld, dort tippt man sofort los. */
+const canvas = el('canvas.band'), eingabe = KLEIN ? macheEingabe() : null, menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk'), zuHeute = knopf('heute', 'Zu heute', () => zeige(jetzt), 'sk.zuheute');
+const strahl = el('div.strahl', {}, canvas), fuss = el('footer.fuss', {}, ...(KLEIN ? [strahl] : [menueKnopf, strahl, zuHeute]));
 app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // Das iPhone färbt den Streifen hinter der Uhr nach dem, was oben fest steht. Ohne .himmel behält es die Farbe der vorigen Seite.
-if (KLEIN) { app.prepend(kopf, unt); }
-const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => { merkeWeg(); zeigeBand(true, 200); } });
-/* Am Telefon steht das Band nur an anderen Tagen und nicht beim Schreiben. Wer es gerade zieht oder mit Tasten bedient, behält es auch auf heute, bis er loslässt.
-   Es scheint an seinem Platz auf und verblasst dort wieder. Nichts wächst oder rutscht dabei, das Eingabefeld darunter bleibt stehen. */
-let bandWeg = false, bandLauf = null;
-function zeigeBand(weich, warte = 0) {
-  const an = istTag(ort) && (KLEIN || (!app.classList.contains('tastatur') && (BREIT.matches || ort !== jetzt || band.zieht || canvas.matches(':focus-visible')))); if (an === !bandWeg) return;
-  const lauf = bandLauf, von = lauf || !bandWeg ? +getComputedStyle(strahl).opacity : 0; bandWeg = !an; bandLauf = null; lauf?.cancel(); wurzel.classList.remove('ohneband');
-  if (!weich || RUHIG.matches || KLEIN || BREIT.matches || !strahl.animate) { wurzel.classList.toggle('ohneband', !an); return; }
-  const a = bandLauf = strahl.animate([{ opacity: von }, { opacity: an ? 1 : 0 }], { duration: an ? 420 : 260, delay: warte, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'both' });
-  a.onfinish = () => { if (bandLauf !== a) return; bandLauf = null; wurzel.classList.toggle('ohneband', !an); a.cancel(); };
-}
-canvas.addEventListener('blur', () => zeigeBand(true));
+if (KLEIN) app.prepend(kopf, el('div.unt', {}, eingabe.kasten));
+const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg() });
 if (MAC) addEventListener('contextmenu', (e) => { if (!e.target.closest('textarea,input') && getSelection().isCollapsed) e.preventDefault(); }); // sonst böte das Fenster „Neu laden“ an
-canvas.addEventListener('pointerdown', () => zeigeBand(true)); /* gerade am Verschwinden und doch gegriffen: Es bleibt */ for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => zeigeBand(true, 200));
 /* Der Fuß schwebt am Telefon über dem Blatt. So viel Platz lässt das Blatt unten frei; beim Schreiben ist er weg, dann bleibt das letzte Maß. */
 new ResizeObserver(() => { if (fuss.offsetHeight) roller.style.setProperty('--fuss', `${fuss.offsetHeight}px`); }).observe(fuss);
 const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => jetzt, voll, hinweis, geheZu: (o, x) => geheZeile(o, x?.id), neuDarin: (id) => { zeige(id); fokusTitel(); }, beiFokus, rueckgaengig, nachOben: () => { if (!seite()) return false; fokusTitel(); return true; }, zeigeTag: (t) => { if (istTag(ort)) band.setze(t || ort); } });
@@ -92,9 +77,9 @@ function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = fa
   const anders = neu !== ort; schliesse('weg');
   if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); if (klapp !== 'bald') klapp = ''; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
-  wurzel.classList.toggle('zeitlos', !tag);
-  if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still || (bandWeg && !bandLauf) }); } // unsichtbar rutscht es nicht erst hin
-  zeigeBand(anders && !still); faerbeRand(); zeichne(); ordne(); zeichneRest();
+  const vonSeite = wurzel.classList.contains('zeitlos'); wurzel.classList.toggle('zeitlos', !tag);
+  if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still || vonSeite }); } // auf Seiten ist das Band unsichtbar, danach rutscht es nicht erst hin
+  faerbeRand(); zeichne(); ordne(); zeichneRest();
   if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !rasch && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (rasch) { clearTimeout(raschUhr); raschUhr = setTimeout(() => merkeWeg(true), 150); } else if (!vomBand && !still) merkeWeg(); }
 }
 /** Zu einem Ort und dort zur Zeile, die gemeint war. */
@@ -139,7 +124,7 @@ const zeichneWeg = (id) => {
 };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
-  zeigeBand(true); zeichneKopf(); zeichneAuswahl(); const tage = () => { zeichneOffen(); zeichneWeiter(); }; if (klapp) gleiteHoehe(offen.parentElement, tage); else tage(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe.platz();
+  zuHeute.classList.toggle('da', ort !== jetzt); zuHeute.inert = ort === jetzt; zeichneKopf(); zeichneAuswahl(); const tage = () => { zeichneOffen(); zeichneWeiter(); }; if (klapp) gleiteHoehe(offen.parentElement, tage); else tage(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe?.platz();
   const f = fortschritt(lager.zeilen(), jetzt); sageMac('stand', { offen: f.offen, anteil: f.gesamt ? f.fertig / f.gesamt : -1, zurueck: lager.kannZurueck() });
   document.title = MAC ? 'Koyomi' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Koyomi`;
 }
@@ -160,7 +145,6 @@ function zeichneKopf() {
   const s = seite(), fon = !KLEIN && !BREIT.matches, wie = JSON.stringify([ort, jetzt, fon, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), [...wegHier(s.id), ...baum().alleEltern(s.id)].map((x) => [x, name(x)])], vonHier() && [herkunft, name(herkunft)]]); if (wie === kopfWie) return;
   const gleicheSeite = s && kopf.dataset.ort === ort; kopfWie = wie; kopf.dataset.ort = ort;
   if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (t.value !== s.titel) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); kopf.querySelector('.tagname').replaceWith(seitenZeile(s)); return; }
-  const fern = istTag(ort) && ort !== jetzt; zuHeute.classList.toggle('da', fern); zuHeute.inert = !fern;
   const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr);
   if (istTag(ort) && fon) { // Am Telefon steht oben nur Text. Datum und Wochentag sind ein Knopf: Kalender, darunter alles, was man mit dem Tag tun kann.
     const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, Kalender und Aktionen`, 'aria-haspopup': 'dialog', onclick: () => zeigeKalender({ bei: wo, tag: ort, voll, waehle: (t) => zeige(t), taten: aktionen(wo, false), titel: datumText(ort), auf: () => wo.classList.add('auf'), zu: () => wo.classList.remove('auf') }) }, datumText(ort));
@@ -293,12 +277,12 @@ function zeichneNav() {
 seitenzug(nav, () => nav, zeichneNav);
 function neueSeite() { schliesseBlatt(); const s = taten.neueSeite(''); zeige(s.id); fokusTitel(); }
 
-/* ---------- Eingabefeld ---------- */
+/* ---------- Eingabefeld im kleinen Fenster ---------- */
 function macheEingabe() {
   const ta = el('textarea', { rows: 1, placeholder: 'Aufschreiben …', 'aria-label': 'Aufschreiben', enterkeyhint: 'send', autocapitalize: 'sentences' }), tx = el('div.tx', {}, ta), marken = el('span.marken'), knopfFuer = (was, art, name, bild) => { const b = ohneFokus(el(`button.${was}`, { 'aria-label': name, title: name, html: bild })); b.addEventListener('click', () => ab(art)); return b; };
   /* Zwei Knöpfe, beide schicken sofort ab. Solange niemand schreibt, steht dort nur das Plus. */
   const alsNotiz = knopfFuer('notiz', 'text', 'Als Notiz aufschreiben', zeichen('zettel')), alsAufgabe = knopfFuer('plus', 'aufgabe', 'Als Aufgabe aufschreiben', `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg>${zeichen('aufgabe')}`);
-  const kasten = el('div.eing', {}, tx, el('div.ab', {}, alsNotiz, alsAufgabe), marken); const LAGE = `tagein-entwurf${KLEIN ? '-klein' : ''}`; let ziel = null, zu = [], ohneTag = false, menue = null, gelesen = { text: '', tag: null }, abbruch = -1;
+  const kasten = el('div.eing', {}, tx, el('div.ab', {}, alsNotiz, alsAufgabe), marken); const LAGE = 'tagein-entwurf-klein'; let ziel = null, zu = [], ohneTag = false, menue = null, gelesen = { text: '', tag: null }, abbruch = -1;
   sicher(() => { const e = JSON.parse(localStorage.getItem(LAGE)); if (e?.t) { ta.value = e.t; ziel = e.ziel && lebt(lager.seite(e.ziel)) ? e.ziel : null; zu = (e.zu || []).filter((x) => lebt(lager.seite(x))); ohneTag = !!e.ohneTag; } });
   function lies() {
     const t = ta.value; tx.dataset.t = t; if (!t) ohneTag = false; kasten.classList.toggle('hat', !!t.trim());
@@ -322,10 +306,9 @@ function macheEingabe() {
   }
   ta.addEventListener('input', lies);
   ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); if (menue?.gewaehlt) menue.waehle(); else { if (menue) { menue = null; schliesse('leer'); } ab(); } } });
-  ta.addEventListener('keydown', (e) => { if (e.isComposing || menue?.taste(e)) return; if (e.key === 'Escape') { if (KLEIN) return; e.stopPropagation(); ta.blur(); } /* Escape geht nur weg. Der Text bleibt stehen, bis man ihn abschickt oder selbst löscht. */ if (e.key === 'ArrowDown' && KLEIN) { const x = zeilen.firstElementChild; if (x) { e.preventDefault(); editor.fokussiere(x.dataset.id, 0); } } });
-  ta.addEventListener('focus', () => { app.classList.add('schreibt'); passeAn(); }); ta.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ta) { app.classList.remove('schreibt'); passeAn(); } }, 60));
+  ta.addEventListener('keydown', (e) => { if (e.isComposing || menue?.taste(e)) return; if (e.key === 'ArrowDown') { const x = zeilen.firstElementChild; if (x) { e.preventDefault(); editor.fokussiere(x.dataset.id, 0); } } });
   if (ta.value) queueMicrotask(lies);
-  return { kasten, fokus: () => ta.focus({ preventScroll: true }), platz: () => { const n = istTag(ort) && ort !== jetzt ? naehe(ort, jetzt) : ''; ta.placeholder = n ? `Für ${tagWort(ort, jetzt)} …` : istTag(ort) || KLEIN ? 'Aufschreiben …' : `Auf „${name(ort).slice(0, 15).trim()}${name(ort).length > 15 ? '…' : ''}“`; } };
+  return { kasten, fokus: () => ta.focus({ preventScroll: true }), platz: () => { const n = istTag(ort) && ort !== jetzt ? naehe(ort, jetzt) : ''; ta.placeholder = n ? `Für ${tagWort(ort, jetzt)} …` : 'Aufschreiben …'; } };
 }
 
 /* ---------- Seiten, Suche, Einstellungen: ein Blatt ---------- */
@@ -474,7 +457,7 @@ function zeigeAktives() {
 function passeAn() {
   const schreibt = vv && GROB.matches && !!document.activeElement?.matches?.('textarea,input'); if (!schreibt) volle.set(innerWidth, Math.max(volle.get(innerWidth) || 0, innerHeight));
   const da = schreibt && Math.max(volle.get(innerWidth) || 0, innerHeight) - vv.height > 40; if (da) { kommt = 0; if (vv.height > 120) merkeRest(Math.round(vv.height)); /* beim Drehen meldet iOS kurz Unsinn */ } else if (!schreibt) kommt = 0;
-  const hoch = da || !!kommt, h = kommt || (da ? Math.round(vv.height) : 0); app.classList.toggle('tastatur', hoch); zeigeBand(true);
+  const hoch = da || !!kommt, h = kommt || (da ? Math.round(vv.height) : 0); app.classList.toggle('tastatur', hoch);
   app.style.transform = hoch && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
   if (kommt && !gleitet) return; // das Gleiten beginnt gleich, siehe oben
   if (h !== ziel) gleite(h); if (hoch && !gleitet) requestAnimationFrame(zeigeAktives);
@@ -482,7 +465,7 @@ function passeAn() {
 passeAn(); vv?.addEventListener('resize', passeAn); vv?.addEventListener('scroll', passeAn);
 /* Nach einem Tipp kurz warten: Der Fokus geht vielleicht nur ins nächste Feld. Schließt das iPhone die Tastatur selbst, gleich mit ihr mitgehen. */
 let tippAm = 0; addEventListener('pointerdown', () => { tippAm = performance.now(); }, true);
-document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { kommt = 0; app.style.transform = ''; app.classList.remove('tastatur', 'tippt', 'schreibt'); zeigeBand(true); if (ziel) gleite(0); scrollTo(0, 0); } }, performance.now() - tippAm < 500 ? 80 : 0));
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches?.('textarea,input')) { kommt = 0; app.style.transform = ''; app.classList.remove('tastatur', 'tippt'); if (ziel) gleite(0); scrollTo(0, 0); } }, performance.now() - tippAm < 500 ? 80 : 0));
 
 /* Seitlich wischen: ein Tag weiter oder zurück. Das Band läuft mit. */
 let wisch = null;
@@ -555,5 +538,11 @@ const imFeld = () => document.activeElement?.matches?.('input, .eing textarea');
 window.tagein = { schwung: neuerSchwung, spieleEin: async (text) => { const n = lager.spieleEin(JSON.parse(text)); await lager.gespeichert(); sichereTaeglich(true); return n; }, heute: () => zeige(jetzt), zeige, fokus: () => (KLEIN ? eingabe.fokus() : editor.fokusWeiter()), neueSeite, suche: () => oeffneBlatt(), einstellungen: () => oeffneBlatt('einstellungen'), hilfe: () => oeffneBlatt('hilfe'), pruefe: () => pruefeTag(), zurueck: () => (imFeld() ? document.execCommand('undo') : rueckgaengig()), vor: () => (imFeld() ? document.execCommand('redo') : rueckgaengig(true)), auf: () => { pruefeTag(); if (ort !== jetzt && Date.now() - weg > 6e5) zeige(jetzt); if (KLEIN) document.activeElement?.blur?.(); /* erst schauen: Wer lostippt, landet trotzdem im Feld */ }, zu: () => { weg = Date.now(); schliesse('weg'); schliesseBlatt(); } };
 
 forme(); if (!konto.an) nachHoeren(); zeige(KLEIN ? jetzt : ausHash(), { still: true, sanft: false }); wurzel.classList.add('bereit');
+/* Früher gab es unten ein Feld „Aufschreiben“. Stand dort noch etwas Angefangenes, kommt es einmal als Zeile auf die Seite. */
+if (!KLEIN) sicher(() => {
+  const e = JSON.parse(localStorage.getItem('tagein-entwurf')); if (!e?.t?.trim()) return; const wo = e.ziel && lebt(lager.seite(e.ziel)) ? e.ziel : jetzt;
+  for (const t of e.t.split('\n').filter((x) => x.trim())) { const { text, tag } = e.ohneTag || e.t.includes('\n') ? { text: t.trim(), tag: null } : leseEingabe(t, jetzt); taten.lege({ text, art: 'aufgabe', tag, ort: wo, zu: (e.zu || []).filter((x) => lebt(lager.seite(x)) && glatt(text).includes(glatt(lager.seite(x).titel))) }); }
+  localStorage.removeItem('tagein-entwurf');
+});
 sichereTaeglich(); konto.starte();
 starteFassung();

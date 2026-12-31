@@ -7,15 +7,15 @@ export function hilfe({ finger, mac, fon = finger }) {
   return [
     { name: 'Tage', bild: 'kalender', punkte: [
       ['Eine Seite für jeden Tag', 'Was du aufschreibst, bleibt an seinem Tag.'],
-      ['Blättern', w(`Wische nach links oder rechts. ${fon ? 'An anderen Tagen als heute steht unten ein buntes Band' : 'Oder ziehe am bunten Band unten'}: Jede Scheibe ist ein Tag${fon ? ', zieh daran' : ''}.`, `Klicke im bunten Band auf einen Tag oder ziehe daran.${fon ? ' Im schmalen Fenster steht es nur an anderen Tagen als heute.' : ''}`)],
+      ['Blättern', w(`Wische nach links oder rechts. Oder ziehe am bunten Band unten: Jede Scheibe ist ein Tag.`, 'Klicke im bunten Band auf einen Tag oder ziehe daran.')],
       ['Andere Tage', `Unter dem Datum steht in einer Zeile, was zu anderen Tagen gehört: Offenes von vorher und Verschobenes. ${w('Tippe darauf', 'Klicke darauf')}, dann klappt die Liste auf.`],
       ['Was noch kommt', 'Geplantes steht an seinem Tag. Im Kalender sind die Tage markiert, an denen etwas steht.'],
-      ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. Noch einmal, und er schließt sich. „Zu heute“ bringt dich zurück.`],
+      ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. Noch einmal, und er schließt sich. ${fon ? 'Der kleine Kalender rechts unten' : '„Zu heute“'} bringt dich zurück.`],
       ['Mit dem ganzen Tag', fon ? `${w('Tippe', 'Klicke')} auf das Datum. Unter dem Kalender kannst du Offenes auf morgen schieben, den Tag als Text kopieren, ein Jahr zurückgehen oder eine Seite hierher legen.` : 'Das liegt hinter den drei Punkten oben rechts: Offenes auf morgen schieben, den Tag als Text kopieren, ein Jahr zurückgehen oder eine Seite hierher legen.'],
       ['Jedes Jahr', `Für Jahrestage: ${w('Halte die Zeile gedrückt', 'Klicke mit rechts auf die Zeile')} und wähle „Jedes Jahr“.`],
     ] },
     { name: 'Aufgaben', bild: 'aufgabe', punkte: [
-      ['Aufschreiben', 'Schreib einfach los. Steht ein Tag dabei, etwa „morgen“, „Zahnarzt Freitag 14 Uhr“ oder „12. März“, erkennt Koyomi ihn. Die Uhrzeit bleibt im Text stehen. Der Tag steht unter dem Feld, ein Fingertipp darauf nimmt ihn weg.'],
+      ['Aufschreiben', `${w('Tippe', 'Klicke')} auf „Neue Aufgabe“ und schreib los. Steht ein Tag dabei, etwa „morgen“, „Zahnarzt Freitag 14 Uhr“ oder „12. März“, erscheint er an der Zeile. ${w('Tippe', 'Klicke')} darauf, dann liegt sie dort. Die Uhrzeit bleibt im Text stehen.`],
       ['Abhaken', w('Tippe auf den Kreis.', 'Klicke auf den Kreis.')],
       ['Reihenfolge', 'Auf einem Tag stehen oben die Aufgaben und unter der Linie die Notizen. Schreib einfach bei „Neue Aufgabe“ oder „Neue Notiz“ weiter. Steht etwas im falschen Bereich, ordnet es sich, sobald du mit dem Schreiben fertig bist. Eingerücktes bleibt bei seiner Aufgabe. Unter einer Überschrift bleibt alles so, wie du es hinschreibst.'],
       ['Umsortieren', w('Halte die Aufgabe kurz gedrückt und ziehe sie nach oben oder unten.', 'Ziehe die Aufgabe am Kreis nach oben oder unten.')],
@@ -26,7 +26,7 @@ export function hilfe({ finger, mac, fon = finger }) {
       ['Später', `Der Ort für alles ohne Tag. ${w('Er steht oben, wenn du links unten auf die drei Striche tippst.', 'Er steht in der Seitenleiste und unter „Suchen“.')}`],
     ] },
     { name: 'Notizen und Seiten', bild: 'blatt', punkte: [
-      ['Notiz statt Aufgabe', 'Schreibst du ins Feld „Aufschreiben“, stehen rechts zwei Knöpfe. Der Haken schickt den Text als Aufgabe ab, der Zettel als Notiz. Die Eingabetaste macht eine Aufgabe. Eine Notiz hat keinen Kreis und steht auf dem Tag oder der Seite, die gerade offen ist, außer du nennst einen anderen Tag.'],
+      ['Notiz statt Aufgabe', `Eine Notiz hat keinen Kreis. ${w('Tippe', 'Klicke')} auf einem Tag auf „Neue Notiz“ und schreib los. Auf einer Seite schreibst du einfach in die freie Fläche.`],
       ['Später ändern', w('Der erste Knopf über der Tastatur wechselt zwischen Aufgabe und Notiz. Überschriften und Listen liegen hinter den drei Punkten.', 'Tippe „/“ und wähle Notiz, Überschrift oder Liste.')],
       ['Seiten', `Für alles, was nicht an einem Tag hängt, etwa Reisen, Menschen oder Ideen. ${w('Alle Seiten und „Neue Seite“ findest du über die drei Striche links unten.', 'Alle Seiten und „Neue Seite“ stehen in der Seitenleiste und unter „Suchen“.')}`],
       ['Seiten verlinken', 'Schreib „@“ und den Namen einer Seite, dann wähle sie aus. Auf der Seite steht dann auch, an welchen Tagen du über sie geschrieben hast.'],

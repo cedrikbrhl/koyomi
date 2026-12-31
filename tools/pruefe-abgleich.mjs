@@ -24,13 +24,14 @@ await iph.js(`document.querySelector('.zeilen .z .k').click()`); ok('Haken kommt
 await mac.js(`document.querySelector('.zeilen .z:nth-child(2) textarea').focus()`); await mac.tippe(' und Käse'); ok('Tippen kommt am iPhone an', await hat(iph, 'Brot und Käse'), await iph.zeilen());
 // ohne Netz auf beiden Seiten weiterschreiben
 await iph.s('Network.enable'); await iph.s('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await warte(200);
-await iph.js(`(()=>{const e=document.querySelector('.eing textarea');e.value='Unterwegs notiert';e.dispatchEvent(new Event('input'));document.querySelector('.eing .plus').click()})()`); await mac.tippe('{Enter}Am Mac notiert'); await warte(1200);
+const schreibe = async (g, t) => { await g.klick('.zeilen textarea[placeholder="Neue Aufgabe"]'); await g.tippe(t); await g.js('document.activeElement.blur()'); };
+await schreibe(iph, 'Unterwegs notiert'); await mac.tippe('{Enter}Am Mac notiert'); await warte(1200);
 ok('ohne Netz bleibt es beim iPhone', !(await mac.zeilen()).some((x) => x.includes('Unterwegs')) && (await iph.zeilen()).some((x) => x.includes('Unterwegs')));
 await iph.s('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await iph.js(`dispatchEvent(new Event('online'))`);
 ok('danach hat der Mac beides', await mac.bis(`(()=>{const l=[...document.querySelectorAll('.zeilen textarea')].map(e=>e.value);return l.includes('Unterwegs notiert')&&l.includes('Am Mac notiert')})()`, 25000), await mac.zeilen());
 ok('und das iPhone auch', await hat(iph, 'Am Mac notiert', 'Unterwegs notiert'), await iph.zeilen());
 // Neustart: bleibt angemeldet
-await mac.lade(); await mac.js(`document.querySelector('.eing textarea').value='Nach dem Neustart';document.querySelector('.eing textarea').dispatchEvent(new Event('input'));document.querySelector('.eing .plus').click()`); ok('nach dem Neustart weiter angemeldet', await hat(iph, 'Nach dem Neustart'), await iph.zeilen());
+await mac.lade(); await schreibe(mac, 'Nach dem Neustart'); ok('nach dem Neustart weiter angemeldet', await hat(iph, 'Nach dem Neustart'), await iph.zeilen());
 // Seite samt Zeilen löschen und zurückholen
 await mac.js(`tagein.neueSeite()`); await mac.tippe('Japan{Enter}Kirschblüte'); await warte(1500); ok('Seite kommt an', await iph.js(`(()=>{tagein.suche();const t=document.querySelector('.koerper').innerText;return t.includes('Japan')})()`));
 // Seite löschen kommt an
