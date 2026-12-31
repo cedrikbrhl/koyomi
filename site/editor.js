@@ -98,7 +98,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   function tausche(alt, neu) {
     const a = els.get(alt), b = els.get(neu); if (!a || !b || a.ta.readOnly || b.ta.readOnly) return false;
     els.set(alt, b); els.set(neu, a); a.e.dataset.id = neu; b.e.dataset.id = alt; zeichne(); b.e.classList.remove('aktiv'); a.e.classList.add('aktiv');
-    if (alt !== phantom?.id && !menue) taten.festige(alt); beiFokus(neu); return true;
+    if (alt !== phantom?.id && !menue) { taten.festige(alt); raeume(alt); } beiFokus(neu); return true;
   }
   function fokussiere(id, pos = null) {
     let ta = feld(id); if (!ta) return false; const da = document.activeElement;
@@ -106,6 +106,19 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (document.activeElement !== ta) ta.focus({ preventScroll: true });
     const p = pos == null ? ta.value.length : Math.min(pos, ta.value.length); if (!ta.readOnly) ta.setSelectionRange(p, p); zeigeFeld(ta); return true;
   }
+  /* Leere Kreise bleiben nur, solange man dort schreibt. `leere` sind die beim Schreiben entstandenen; die Lücken einer Vorlage gehören nicht dazu. Während eines Klicks wartet das Aufräumen, sonst rutschte das Ziel unter dem Zeiger weg. */
+  const leere = new Set(); let gedrueckt = false;
+  addEventListener('pointerdown', () => { gedrueckt = true; }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { gedrueckt = false; }, true);
+  const aktiv = () => { const a = document.activeElement; return a?.closest?.('.z') && wurzel.contains(a) ? idVon({ target: a }) : null; };
+  function raeume(id) {
+    setTimeout(() => {
+      if (gedrueckt) { for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => raeume(id), { once: true }); return; }
+      const da = aktiv(); if (menue || da === id) return; if (istTag(ort) || ort === SPAETER || frisch.has(id)) leere.add(id);
+      for (const x of da ? [id] : [...leere]) if (leere.delete(x)) taten.raeume(x);
+    });
+  }
+  /** Enter: Was dabei leer entsteht, wird gemerkt. */
+  function teile(id, pos, mehr = {}) { const vor = new Set(lager.von(ort).map((d) => d.id)), r = taten.teile(id, pos, { ...mehr, ort }); for (const d of lager.von(ort)) if (!vor.has(d.id) && !d.text) leere.add(d.id); return r; }
   const dann = (r) => { if (r?.id) fokussiere(r.id, r.pos); };
   const nachbar = (id, um) => { const f = folge(), i = f.indexOf(id) + um; return f[i] ?? null; };
   /** Macht aus der leeren Endzeile eine echte, sobald sie gebraucht wird. */
@@ -228,7 +241,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   /* ---------- Tippen ---------- */
   wurzel.addEventListener('input', (e) => {
     const id = idVon(e); if (!id) return; const ta = e.target, o = els.get(id); frisch.add(id); let t = ta.value, pos = ta.selectionStart; o.tx.dataset.t = t; wandlung = null; echt(id);
-    if (t.includes('\n')) { const alt = lager.zeile(id).text, i = t.indexOf('\n'); if (t.trim().includes('\n')) { ta.value = alt; taten.schreib(id, '', 0); dann(taten.fuegeEin(id, 0, 0, t)); } else { ta.value = t.replace(/\n/g, ''); taten.schreib(id, ta.value, i); dann(taten.teile(id, i, { ort })); } return; }
+    if (t.includes('\n')) { const alt = lager.zeile(id).text, i = t.indexOf('\n'); if (t.trim().includes('\n')) { ta.value = alt; taten.schreib(id, '', 0); dann(taten.fuegeEin(id, 0, 0, t)); } else { ta.value = t.replace(/\n/g, ''); taten.schreib(id, ta.value, i); dann(teile(id, i)); } return; }
     if (!e.isComposing && e.inputType?.startsWith('insert')) {
       const d = lager.zeile(id), m = t.slice(0, pos).match(/^(\[[ xX]?\]|\+|-|\*|#{1,3}) $/), art = m && ({ '-': 'liste', '*': 'liste', '+': 'aufgabe' }[m[1]] || ({ '#': 'titel', '##': 'unter', '###': 'unter' }[m[1]] || 'aufgabe'));
       if (art && d.art !== art && (!['titel', 'unter'].includes(d.art) || m[1][0] === '#')) { const rest = t.slice(pos); wandlung = { id, text: t, art: d.art, pos }; lager.tue((x) => x.zeile(id, { text: rest, art, ...(art === 'titel' || art === 'unter' ? { einzug: 0 } : {}), fertig: /x/i.test(m[1]) ? (istTag(ort) ? ort : heute()) : null })); fokussiere(id, 0); return; }
@@ -247,8 +260,8 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph') return;
     e.preventDefault(); if (menue?.gewaehlt) { menue.waehle(); return; } if (menue) { menue = null; schliesse('leer'); }
     const ta = e.target; if (id === phantom?.id) { if (phantom.art === 'aufgabe' && !eigene.length) return; echt(id); }
-    taten.festige(id); if (fest(lager.zeile(id))) { dann(taten.teile(id, ta.value.length, { ort })); return; }
-    dann(taten.teile(id, ta.selectionStart, { bis: ta.selectionEnd, weich, ort }));
+    taten.festige(id); if (fest(lager.zeile(id))) { dann(teile(id, ta.value.length)); return; }
+    dann(teile(id, ta.selectionStart, { bis: ta.selectionEnd, weich }));
   });
   /* Geht die Tastatur zu, geht auch das Menü über dem Text zu, und ein selbst gesetztes „@“ verschwindet wieder. */
   wurzel.addEventListener('focusout', (e) => { if (!menue || e.target.tagName !== 'TEXTAREA') return; const m = menue; setTimeout(() => { if (menue === m && document.hasFocus() && !wurzel.contains(document.activeElement)) schliesse('esc'); }, 60); });
@@ -261,7 +274,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (e.isComposing || e.keyCode === 229) return; if (menue?.taste(e)) return;
     const ta = e.target, a = ta.selectionStart, b = ta.selectionEnd, cmd = befehl(e), d = z(id), tue = (fn) => { e.preventDefault(); e.stopPropagation(); fn(); };
     if (e.key === 'Enter' && cmd) return tue(() => { if (d.art === 'seite') oeffne(id); else if (d.art === 'aufgabe' && d.text) hake(id); });
-    if (e.key === 'Enter' && ta.readOnly) return tue(() => dann(taten.teile(id, d.text.length, { ort })));
+    if (e.key === 'Enter' && ta.readOnly) return tue(() => dann(teile(id, d.text.length)));
     if (e.key === 'Tab' && !e.altKey) return tue(() => { if (!e.shiftKey && a === ta.value.length && id !== phantom?.id && nimmAn(id)) return; if (id !== phantom?.id) { taten.ruecke(id, e.shiftKey ? -1 : 1); fokussiere(id, a); } });
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && cmd) return tue(() => { taten.hebe(id, e.key === 'ArrowUp' ? -1 : 1); fokussiere(id, a); });
     if (e.key === 'ArrowUp' && !cmd && !e.altKey && !e.shiftKey) { if (senkrecht(id, -1)) e.preventDefault(); return; }
@@ -320,14 +333,14 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   wurzel.addEventListener('mousedown', (e) => { if ((e.button === 2 || (e.button === 0 && e.ctrlKey && APFEL)) && e.target.tagName === 'TEXTAREA' && document.activeElement !== e.target) e.preventDefault(); });
   wurzel.addEventListener('contextmenu', (e) => { const id = idVon(e); if (!id || GROB.matches && e.target.tagName === 'TEXTAREA') return; if (e.target.tagName === 'TEXTAREA' && document.activeElement === e.target) return; e.preventDefault(); if (!GROB.matches) zeilenMenue(id, { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }); });
   wurzel.addEventListener('focusin', (e) => { const id = idVon(e); if (id && e.target.tagName === 'TEXTAREA') { els.get(id).e.classList.add('aktiv'); beiFokus(id); } });
-  wurzel.addEventListener('focusout', (e) => { const id = idVon(e); els.get(id)?.e.classList.remove('aktiv'); if (id && id !== phantom?.id && !menue) taten.festige(id); setTimeout(() => { if (!wurzel.contains(document.activeElement)) beiFokus(null); }); });
+  wurzel.addEventListener('focusout', (e) => { const id = idVon(e); els.get(id)?.e.classList.remove('aktiv'); if (id && id !== phantom?.id && !menue) { taten.festige(id); raeume(id); } setTimeout(() => { if (!wurzel.contains(document.activeElement)) beiFokus(null); }); });
 
   return {
     zeige({ ort: o, oben: a, eigene: b, leer, art = 'text' }) {
-      if (o !== ort) { if (ort) { const alt = ort; ort = null; taten.fegeEnde(alt); } ort = o; phantom = null; wandlung = null; frisch.clear(); if (menue) schliesse('weg'); }
+      if (o !== ort) { if (ort) { const alt = ort; ort = null; leere.forEach((id) => taten.raeume(id)); taten.fegeEnde(alt); } leere.clear(); ort = o; phantom = null; wandlung = null; frisch.clear(); if (menue) schliesse('weg'); }
       oben = a; eigene = b; leerText = leer; kopfArt = art; zeichne();
     },
-    fokussiere, wann, zeilenMenue, hake, fokusEnde: () => fokussiere(phantom.id), get aktiv() { return document.activeElement?.closest?.('.z') && wurzel.contains(document.activeElement) ? idVon({ target: document.activeElement }) : null; },
+    fokussiere, wann, zeilenMenue, hake, fokusEnde: () => fokussiere(phantom.id), get aktiv() { return aktiv(); },
     /** Knöpfe über der iPhone-Tastatur. */
     leiste() {
       const mit = (fn) => () => { const id = document.activeElement?.closest?.('.z')?.dataset.id; if (id) fn(id, feld(id)); };

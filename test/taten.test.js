@@ -51,6 +51,10 @@ test('In einem Jahr, jedes Jahr, abhaken', async () => {
   const { l, t, ids } = await auf([['a'], ['geb']]); assert.equal(t.inEinemJahr(ids.a), '2027-12-30'); assert.equal(l.zeile(ids.a).von, T); t.jaehrlich(ids.geb); t.hake(ids.geb, '2027-12-30'); assert.equal(l.zeile(ids.geb).fertig, '2027-12-30'); assert.equal(t.hake(ids.geb, '2028-12-30'), true);
 });
 test('Leere Zeilen am Ende verschwinden beim Verlassen', async () => { const { t, bild } = await auf([['a'], ['', 'text'], ['', 'aufgabe']]); t.fegeEnde(T); assert.deepEqual(bild(), ['oa']); });
+test('Leere Aufgabe räumt sich weg, aber nichts mit Inhalt', async () => {
+  const { l, t, ids, bild } = await auf([['a'], ['', 'aufgabe']]), leer = l.von(T)[1].id; assert.equal(t.raeume(ids.a), false); assert.equal(t.raeume(leer), true); assert.deepEqual(bild(), ['oa']);
+  const b = await auf([['', 'liste'], ['Kind', 'aufgabe', 1], ['', 'text'], ['', 'aufgabe', 0, { tag: '2027-01-02' }]]); for (const z of b.l.von(T)) assert.equal(b.t.raeume(z.id), false); assert.equal(b.bild().length, 4);
+});
 test('Seiten umsortieren', async () => { const { l, t } = await auf(), s = ['a', 'b', 'c'].map((x) => t.neueSeite(x).id); t.seiteNach(s[2], null); assert.deepEqual(l.seiten().sort((a, b) => a.rang - b.rang).map((x) => x.titel).join(''), 'cab'); });
 test('Weitergeschoben: bleibt auf dem alten Tag stehen, auch über mehrere Tage', async () => {
   const { l, t, ids } = await auf([['Altglas'], ['Wäsche']], '2026-12-29'), auf29 = () => tagesblatt(l.zeilen(), '2026-12-29').weiter.map((z) => z.text);

@@ -183,6 +183,8 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       const { nach, um, weg } = ordnung(lager.von(tag)); if (!um.length && !weg.length) return false; let davor = nach;
       lager.tue((t) => { weg.forEach((id) => t.loesche(id)); um.forEach((id, i) => { t.zeile(id, { rang: t.platz(tag, davor, um.slice(i)) }); davor = id; }); }, { still: true }); return true;
     },
+    /** Eine Aufgabe oder ein Listenpunkt ohne Inhalt geht wieder, ohne eigenen Schritt fürs Rückgängigmachen. */
+    raeume(id) { const z = lager.zeile(id); if (!lebt(z) || !['aufgabe', 'liste'].includes(z.art) || z.text.trim() || z.tag || z.ziel || anhang(id).length > 1) return false; lager.tue((t) => t.loesche(id), { still: true }); return true; },
     /** Beim Verlassen: leere Zeilen am Ende verschwinden wieder. */
     fegeEnde(ort, ausser = null) {
       const weg = []; for (const z of lager.von(ort).reverse()) { if (z.art === 'strich' || z.art === 'seite' || z.text.trim() || z.id === ausser) break; weg.push(z.id); }
