@@ -269,6 +269,11 @@ lauf('Aufgaben stehen am Tag zusammen', { ...M, daten: [{ k: 's:s3', offen: true
   await c.js('document.activeElement.blur()'); await warte(500); gl('danach rückt die Aufgabe hoch', await c.zeilen(), ['oErste', 'oSpät', 'Gedanke']);
   await c.klick('.eing textarea'); await c.tippe('Neu{Enter}'); await warte(100); gl('neue Aufgabe kommt zu den Aufgaben', await c.zeilen(), ['oErste', 'oSpät', 'oNeu', 'Gedanke']);
 });
+const WORT = [['text', 'Morgens zu Gelesen'], ['liste', 'Morgens zu Gelesen'], ['aufgabe', 'Morgens zu Gelesen']].map(([art, text], i) => ({ k: `z:w${i}`, offen: true, d: { id: `w${i}`, ort: '2026-12-24', art, text, einzug: 0, rang: i + 1, fertig: null, am: 1e12 } }));
+for (const [wo, o] of [['Handy', {}], ['Mac', { breite: 1100, hoehe: 720 }], ['Menüleiste', { breite: 340, hoehe: 480, url: `${U}?klein` }]]) lauf(`Vorschlag drückt den Text nicht zusammen: ${wo}`, { ...o, daten: [...beispiel('2026-12-30', true), ...WORT] }, async (c) => {
+  await c.js(`tagein.zeige('2026-12-24')`); await warte(300); const mass = (id) => c.js(`(()=>{const e=document.querySelector('[data-id=${id}]'),t=e.querySelector('.tx').getBoundingClientRect(),v=e.querySelector('.verbinde'),b=v?.offsetWidth?v.getBoundingClientRect():null;return {breit:Math.round(t.width),hoch:Math.round(t.height),darunter:!!b&&b.top>=t.bottom-1}})()`);
+  for (const [id, art] of [['w0', 'Notiz'], ['w1', 'Liste'], ['w2', 'Aufgabe']]) { const vor = await mass(id); await c.js(`document.querySelector('[data-id=${id}] textarea').focus()`); await warte(120); const nach = await mass(id); ok(`${art}: gleich breit, gleich hoch, Vorschlag darunter`, nach.darunter && Math.abs(nach.breit - vor.breit) < 2 && nach.hoch === vor.hoch, [vor, nach]); }
+});
 lauf('Beim Wischen springt nichts', { ...M, finger: true }, async (c) => {
   const t = (type, x) => c.s('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 300 }] }); await c.js(`tagein.zeige('2027-01-08')`); await warte(400);
   await c.js(`(()=>{window.__m=new Set();const f=()=>{__m.add(document.querySelector('h1').getBoundingClientRect().top.toFixed(1));window.__r=requestAnimationFrame(f)};f()})()`);
