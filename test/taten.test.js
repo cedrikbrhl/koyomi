@@ -107,6 +107,19 @@ test('Treffen eintragen steht heute und zeigt auf den Menschen; mehrere @ bleibe
   t.loese(kopf.id, a.id); assert.deepEqual([l.zeile(kopf.id).ziel, l.zeile(kopf.id).auch], [b.id, undefined]);
 });
 
+test('Name gelöscht: der Link geht mit, vertippt kommt er wieder, ohne Namen bleibt er', async () => {
+  const { l, t, ids } = await auf([['Tasche', 'liste'], ['Buch', 'unter']]), a = t.neueSeite('Mara'), b = t.neueSeite('Ole'), id = ids.Tasche, zu = (x = id) => [l.zeile(x).ziel, l.zeile(x).auch];
+  t.verknuepfe(id, 'Tasche ', a.id, 7); t.schreib(id, 'Tasche Mar', 10); assert.deepEqual(zu(), [undefined, undefined]); t.schreib(id, 'Tasche Mara', 11); assert.deepEqual(zu(), [a.id, undefined]);
+  t.schreib(id, 'Tasche', 6); t.festige(id); assert.deepEqual(zu(), [undefined, undefined]); t.schreib(id, 'Tasche Mara', 11); assert.deepEqual(zu(), [undefined, undefined]); // erst verlassen, dann nur geschrieben: kein Link
+  t.verknuepfe(id, 'für  und ', b.id, 9); t.verknuepfe(id, l.zeile(id).text, a.id, 4); t.schreib(id, 'für Mara und ', 13); assert.deepEqual(zu(), [a.id, undefined]);
+  const u = ids.Buch; t.merkeSeite(u, a.id); t.schreib(u, 'Buc', 3); assert.deepEqual(zu(u), [a.id, undefined]); t.schreib(u, 'Bücher', 6); assert.deepEqual(zu(u), [a.id, undefined]);
+  t.verknuepfe(u, 'Bücher ', b.id, 7); t.schreib(u, 'Bücher', 6); assert.deepEqual(zu(u), [a.id, undefined]); l.zurueck(); assert.equal(l.zeile(u).text, 'Bücher Ole'); assert.deepEqual(zu(u), [a.id, [b.id]]);
+});
+test('In der Textansicht gelöschter Name löst den Link auch', async () => {
+  const { l, t, ids } = await auf([['Tasche', 'liste']]), a = t.neueSeite('Mara'), id = ids.Tasche; t.verknuepfe(id, 'Tasche ', a.id, 7);
+  t.schreibBlatt(T, [{ id, roh: alsBlattzeile(l.zeile(id), T, () => '') }], '- Tasche rot'); assert.deepEqual([l.zeile(id).text, l.zeile(id).ziel], ['Tasche rot', undefined]);
+});
+
 /* ---------- Verknüpfungen, Termine und Gelöschtes überstehen jede Bedienung ---------- */
 test('Auf eine Seite legen: Der Termin bleibt', async () => {
   const { l, t, ids } = await auf([['Zahnarzt', 'aufgabe', 0, { ort: '2027-02-03' }], ['Heute', 'aufgabe']]), s = t.neueSeite('Gesundheit');

@@ -20,6 +20,14 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
   const namen = (alt) => new RegExp(`(?<![\\p{L}\\p{N}])${alt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu');
   /** Der längste Text einer Zeile, seit man in ihr schreibt. Wird sie leergemacht, kommt er in den Papierkorb. */
   const spitze = new Map();
+  /** Wer den Namen einer verlinkten Seite aus der Zeile löscht, löst damit den Link. Kommt der Name beim selben Schreiben wieder (vertippt, Autokorrektur), kommt auch der Link wieder. Links, deren Name nie im Text stand, bleiben. */
+  const geloest = new Map();
+  function linksNach(id, alt, neu) {
+    const z = lager.zeile(id), da = ziele(z), frueher = geloest.get(id) || []; if (!z || z.art === 'seite' || (!da.length && !frueher.length)) return {};
+    const steht = (x, text) => { const n = glatt(lager.seite(x)?.titel?.trim() || ''); return !!n && glatt(text).includes(n); };
+    const weg = da.filter((x) => steht(x, alt) && !steht(x, neu)), wieder = frueher.filter((x) => !da.includes(x) && lebt(lager.seite(x)) && steht(x, neu)), rest = neu.trim() ? [...da.filter((x) => !weg.includes(x)), ...wieder] : [];
+    if (weg.length || wieder.length) geloest.set(id, [...frueher.filter((x) => !wieder.includes(x) && !weg.includes(x)), ...weg]); return rest.join() === da.join() ? {} : mitZielen(rest);
+  }
   const hinten = () => Math.max(0, ...lager.seiten().filter(lebt).map((s) => s.rang)) + 1024;
   const reiheSeite = (t, id, nachId) => { const l = lager.seiten().filter((s) => lebt(s) && s.id !== id).sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1)); l.splice(l.findIndex((s) => s.id === nachId) + 1, 0, lager.seite(id)); l.forEach((s, n) => t.seite(s.id, { rang: (n + 1) * 1024 })); };
   /** Eine Seite nach ihrem Titel. Gibt es sie noch nicht, entsteht sie. */
@@ -115,7 +123,7 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     },
 
     /* ---------- Schreiben ---------- */
-    schreib(id, text, pos) { const alt = lager.zeile(id)?.text || ''; if (alt.length > (spitze.get(id) || '').length) spitze.set(id, alt); const los = !text.trim() && lager.zeile(id)?.ziel; lager.tue((t) => t.zeile(id, { text, ...(los ? { ziel: undefined, auch: undefined } : {}) }), { buendel: (lager.zeile(id)?.text.length ?? 0) - text.length > 1 ? `t:${id}:weg` : `t:${id}`, fokus: { vor: { id, pos: null }, nach: { id, pos } } }); },
+    schreib(id, text, pos) { const alt = lager.zeile(id)?.text || ''; if (alt.length > (spitze.get(id) || '').length) spitze.set(id, alt); const links = linksNach(id, alt, text); lager.tue((t) => t.zeile(id, { text, ...links }), { buendel: (lager.zeile(id)?.text.length ?? 0) - text.length > 1 ? `t:${id}:weg` : `t:${id}`, fokus: { vor: { id, pos: null }, nach: { id, pos } } }); },
     /** Enter. Gibt zurück, wo der Cursor danach steht. */
     teile(id, pos, { bis = pos, weich = false, ort = null } = {}) {
       const z = lager.zeile(id), a = z.text.slice(0, pos), b = z.text.slice(bis), fremd = ort != null && z.ort !== ort;
@@ -194,13 +202,13 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
             if (x.art === 'seite' && (f.art || f.text)) { // ein neuer Name in den Klammern: Gibt es die Seite, führt die Zeile dorthin, sonst heißt die alte jetzt so
               const s = lager.seiten().find((q) => lebt(q) && !q.vorlage && glatt(q.titel) === glatt(x.text)), war = z?.art === 'seite' && lager.seite(z.ziel);
               if (!s && lebt(war)) t.seite(war.id, { titel: x.text }); else { f.ziel = (s || seiteNamens(t, x.text)).id; f.auch = undefined; }
-            } else if (z && (z.art === 'seite' ? f.art : !x.text)) { f.ziel = undefined; f.auch = undefined; }
+            } else if (z && (z.art === 'seite' ? f.art : !x.text)) { f.ziel = undefined; f.auch = undefined; } else if (z && f.text !== undefined && z.art !== 'seite') Object.assign(f, linksNach(id, w.text, x.text));
           }
           if (z) { if (!liegt) { f.rang = t.platz(ort, davor, [id]); anders++; } if (Object.keys(f).length) t.zeile(id, f); }
           else id = t.neueZeile({ ort, ...f, einzug, fertig: f.fertig ?? null, rang: t.platz(ort, davor) }).id;
           davor = id; tiefe = ['titel', 'unter', 'strich'].includes(x.art) ? -1 : gleich ? z.einzug || 0 : einzug; neu.push({ id, roh });
         });
-      }, { buendel: `blatt:${ort}:${sitzung}`, dazu: true });
+      }, { buendel: `blatt:${ort}:${sitzung}`, dazu: true }); if (!zwischen) geloest.clear();
       return { basis: [...neu, ...tot], anders };
     },
     /** Aus dem Eingabefeld. An einem Tag stellt sich eine Aufgabe zu den Aufgaben, sonst kommt sie ans Ende. */
@@ -251,7 +259,7 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     /** @Seite: Der Titel steht im Text, und die Zeile merkt sich, dass es um diese Seite geht. Gibt die Stelle dahinter zurück. */
     verknuepfe(id, text, ziel, pos) { const titel = lager.seite(ziel).titel || 'Ohne Titel'; const da = ziele(lager.zeile(id)).filter((x) => lebt(lager.seite(x))), alle = [...new Set([...da, ziel])]; lager.tue((t) => t.zeile(id, { ziel: alle[0], auch: alle.length > 1 ? alle.slice(1) : undefined, text: text.slice(0, pos) + titel + text.slice(pos) }), { fokus: fokus(id, pos) }); return pos + titel.length; },
     /** Steht in einer Zeile nichts als der Titel ihrer Seite, wird sie zum Weg dorthin. Erst beim Verlassen, damit man „Mara kommt um acht“ schreiben kann. */
-    festige(id) { const z = lager.zeile(id), war = spitze.get(id); spitze.delete(id); if (z && !z.text.trim() && z.art !== 'strich' && z.art !== 'seite' && war?.trim().length > 2 && !/^\s*[/@#[+*-]/.test(war)) lager.tue((t) => t.neueZeile({ ort: z.ort, art: z.art, text: war, rang: z.rang, geloescht: Date.now() }), { still: true }); const s = z?.ziel && lager.seite(z.ziel); if (!lebt(z) || !lebt(s) || z.auch?.length || !['text', 'liste'].includes(z.art) || z.ort === s.id || z.text.trim() !== s.titel) return false; lager.tue((t) => t.zeile(id, { art: 'seite' }), { still: true }); return true; },
+    festige(id) { const z = lager.zeile(id), war = spitze.get(id); spitze.delete(id); geloest.delete(id); if (z && !z.text.trim() && z.art !== 'strich' && z.art !== 'seite' && war?.trim().length > 2 && !/^\s*[/@#[+*-]/.test(war)) lager.tue((t) => t.neueZeile({ ort: z.ort, art: z.art, text: war, rang: z.rang, geloescht: Date.now() }), { still: true }); const s = z?.ziel && lager.seite(z.ziel); if (!lebt(z) || !lebt(s) || z.auch?.length || !['text', 'liste'].includes(z.art) || z.ort === s.id || z.text.trim() !== s.titel) return false; lager.tue((t) => t.zeile(id, { art: 'seite' }), { still: true }); return true; },
     loese(id, welche = null) { const rest = welche ? ziele(lager.zeile(id)).filter((x) => x !== welche) : []; lager.tue((t) => t.zeile(id, { ziel: rest[0], auch: rest.length > 1 ? rest.slice(1) : undefined })); },
     ordneEin(id, unter) { if (id === unter || lager.von(unter).some((z) => z.art === 'seite' && z.ziel === id)) return false; lager.tue((t) => t.neueZeile({ ort: unter, art: 'seite', ziel: id, text: lager.seite(id).titel, rang: t.platz(unter) })); return true; },
     /** Eine Seite zieht um: Ihre Zeile verlässt die alte Seite und steht auf der neuen. Stand sie dort schon, bleibt es bei einer. */
