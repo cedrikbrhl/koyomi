@@ -1,5 +1,5 @@
 // Koyomi, Oberfläche: Tagesblatt, Seiten, Später, Eingabefeld, Suche und Einstellungen. Setzt die Teile zusammen.
-import { SPAETER, abstand, alsText, allesAlsText, datumText, demnaechst, erwaehnt, farbe, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenText, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
+import { SPAETER, abstand, alsText, allesAlsText, datumText, demnaechst, baumListe, erwaehnt, farbe, genannteSeite, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenText, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
 import { idbPlatte, oeffneLager } from './lager.js';
 import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
@@ -19,7 +19,7 @@ wurzel.classList.toggle('klein', KLEIN); wurzel.classList.toggle('mac', !!MAC);
 const lager = await oeffneLager({ platte: idbPlatte(), notiz: sicher(() => localStorage, null), kanal: sicher(() => new BroadcastChannel('tagein'), null) }).catch((e) => { wurzel.classList.add('bereit'); app.append(el('div.panne', {}, el('b', {}, 'Koyomi kommt gerade nicht an deine Texte.'), el('p', {}, 'Es ist nichts verloren. Meist hilft es, die Seite neu zu laden.'), el('button.still', { onclick: () => location.reload() }, 'Nochmal laden'))); throw e; });
 navigator.storage?.persist?.().catch(() => {});
 const taten = macheTaten(lager);
-let jetzt = heute(), ort = jetzt, vollSet = null, staende = new Map(), offenAuf = false;
+let jetzt = heute(), ort = jetzt, vollSet = null, staende = new Map(), offenAuf = false, weiterAuf = false;
 const voll = (t) => (vollSet ??= volleTage(lager.zeilen())).has(t);
 const stand = (t) => { if (!staende.has(t)) { const f = fortschritt(lager.zeilen(), t); staende.set(t, f.gesamt ? .18 + .82 * f.fertig / f.gesamt : voll(t) ? 1 : 0); } return staende.get(t); };
 const seiten = () => lager.seiten().filter((s) => lebt(s) && !s.vorlage).sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1));
@@ -59,7 +59,7 @@ const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf 
 function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false } = {}) {
   if (!istTag(neu) && neu !== SPAETER && !lebt(lager.seite(neu))) neu = jetzt;
   const anders = neu !== ort; schliesse('weg');
-  if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : baum().pfad(ort)); offenAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
+  if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); offenAuf = weiterAuf = false; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
   wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
@@ -87,16 +87,17 @@ const baldRest = () => {
   restLauf ||= requestAnimationFrame(() => { restLauf = 0; zeichneRest(); });
 };
 let kopfWie = '';
-/** Der Weg nach oben: zuerst der kürzeste, dann alle anderen Seiten, die hierher zeigen. */
-const wegOben = (id) => { const b = baum(), p = b.pfad(id), rest = b.alleEltern(id).filter((e) => !p.includes(e)); return [...p.map((x) => [x, name(x), 'pfad']), ...rest.map((x) => [x, name(x), 'auch'])]; };
 const vonHier = () => (herkunft && herkunft !== ort && (istTag(herkunft) || herkunft === SPAETER || lebt(lager.seite(herkunft))) ? herkunft : null);
 /** Zurück, woher man kam. Hat das System den Verlauf inzwischen vergessen, geht es trotzdem dorthin. */
 let wechsel = 0; function geheZurueck(von) { const war = wechsel; history.back(); setTimeout(() => { if (wechsel === war) zeige(von); }, 400); }
-/** Steht über jeder Seite: links der Rückweg, daneben, wo sie sonst noch liegt. Ohne Herkunft (frisch geöffnet) führt er zu Heute; wo Heute ohnehin danebensteht, blendet app.css diesen Ersatz aus. */
+/** Steht über jeder Seite: der Weg von oben bis hierher, immer in dieser Richtung. Wer von woanders kam, etwa von einem anderen Tag, hat davor einen eigenen Knopf zurück. */
+const wegHier = (id) => (id === SPAETER ? [] : wegZu(baum(), id, vonHier()));
+const fremdHer = (id) => { const von = vonHier(); return von && von !== jetzt && !wegHier(id).includes(von) && !(id !== SPAETER && !istTag(von) && von !== SPAETER && wegZu(baum(), von).includes(id)) ? von : null; };
 const zeichneWeg = (id) => {
-  const von = vonHier(), w = (id === SPAETER ? [] : wegOben(id)).filter(([x]) => x !== von), ziel = von ?? jetzt;
-  return el('nav.oben', { 'aria-label': 'Zurück und nach oben' }, el(`button.kam${von ? '' : '.ersatz'}`, { 'aria-label': `Zurück zu ${name(ziel)}`, onclick: () => (von ? geheZurueck(von) : zeige(jetzt)) }, el('i', { html: zeichen('links') }), name(ziel)),
-    ...w.flatMap(([x, t, art], i) => [i ? el('i', { html: art === 'pfad' ? zeichen('rechts') : '' }, art === 'auch' ? '·' : null) : null, el('button', { onclick: () => zeige(x) }, t)]).filter(Boolean));
+  const von = vonHier(), fremd = fremdHer(id), pfeil = () => el('i', { 'aria-hidden': 'true', html: zeichen('rechts') }), geh = (x) => () => (x === von ? geheZurueck(x) : zeige(x));
+  const nav = el('nav.oben', { 'aria-label': 'Weg hierher' }, fremd ? el('button.kam', { 'aria-label': `Zurück zu ${name(fremd)}`, onclick: () => geheZurueck(fremd) }, el('i', { html: zeichen('links') }), el('span', {}, name(fremd))) : null,
+    ...(fremd ? [] : [el('button.start', { onclick: geh(jetzt) }, 'Heute'), pfeil()]), ...wegHier(id).flatMap((x) => [el('button.pfad', { onclick: geh(x) }, name(x)), pfeil()]));
+  requestAnimationFrame(() => { nav.scrollLeft = 1e4; }); return nav; // passt ein langer Weg nicht, ist sein Ende zu sehen
 };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
@@ -116,7 +117,7 @@ lager.beobachte((was) => {
 const heim = () => el(`button.heim${istTag(ort) && ort < jetzt ? '.vor' : ''}`, { onclick: () => zeige(jetzt) }, el('i', { html: zeichen(istTag(ort) && ort < jetzt ? 'rechts' : 'links') }), 'Zu heute');
 function untertitel() { const n = abstand(jetzt, ort), w = TAGE[wochentag(ort)]; if (!n) return [el('span', {}, el('b', {}, 'Heute'), `, ${w}`)]; return `${n === 1 ? 'Morgen, ' : n === -1 ? 'Gestern, ' : ''}${w}${jahrVon(ort) !== jahrVon(jetzt) ? `, ${jahrVon(ort)}` : ''}`; }
 function zeichneKopf() {
-  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), wegOben(s.id).map(([id, t]) => [id, t])], vonHier() && [herkunft, name(herkunft)]]); if (wie === kopfWie) return;
+  const s = seite(), wie = JSON.stringify([ort, jetzt, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), [...wegHier(s.id), ...baum().alleEltern(s.id)].map((x) => [x, name(x)])], vonHier() && [herkunft, name(herkunft)]]); if (wie === kopfWie) return;
   const gleicheSeite = s && kopf.dataset.ort === ort; kopfWie = wie; kopf.dataset.ort = ort;
   if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (t.value !== s.titel) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); kopf.querySelector('.tagname').replaceWith(seitenZeile(s)); return; }
   const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr);
@@ -140,7 +141,8 @@ const istMensch = (s) => !s.vorlage && (s.aus === 'vorlage-mensch' || baum().elt
 function trageTreffenEin(s) { const r = taten.treffen(s.id); zeige(jetzt); editor.fokussiere(r.id, r.pos); }
 function seitenZeile(s) {
   const am = heute(new Date(Math.max(s.am, ...lager.von(s.id).map((z) => z.am)))), text = s.vorlage ? (s.vorlage === 'tag' ? 'Vorlage zum Einsetzen mit „/“' : `Vorlage für neue Seiten${s.unter ? ` unter „${s.unter}“` : ''}`) : `Zuletzt ${am === jetzt ? 'heute' : am === plus(jetzt, -1) ? 'gestern' : `am ${datumText(am)}${jahrVon(am) === jahrVon(jetzt) ? '' : ` ${jahrVon(am)}`}`}`;
-  return el('p.tagname', {}, text, istMensch(s) ? el('button.heim', { 'aria-label': 'Treffen eintragen', onclick: () => trageTreffenEin(s) }, '+ Treffen') : null, KLEIN ? heim() : null);
+  const auch = s.vorlage ? [] : baum().alleEltern(s.id).filter((x) => !wegHier(s.id).includes(x)).slice(0, 3);
+  return el('p.tagname', {}, auch.length ? el('span', {}, text, ' · auch auf ', ...auch.flatMap((x, i) => [i ? ', ' : '', el('button.auch', { onclick: () => zeige(x) }, name(x))])) : text, istMensch(s) ? el('button.heim', { 'aria-label': 'Treffen eintragen', onclick: () => trageTreffenEin(s) }, '+ Treffen') : null, KLEIN ? heim() : null);
 }
 /* Eine leere Seite bietet leise an, mit einer Vorlage zu beginnen. Wer losschreibt, sieht das Angebot nicht mehr. */
 function zeichneAuswahl() {
@@ -167,7 +169,10 @@ function mehrMenue(bei) {
     s && istMensch(s) && { name: 'Treffen eintragen', bild: 'person', tut: () => trageTreffenEin(s) },
     s && !s.vorlage && { name: 'Neue Seite darin', bild: 'plus', tut: () => { const n = taten.neueSeite(''); taten.ordneEin(n.id, s.id); zeige(n.id); fokusTitel(); } },
     seiten().some((x) => x.id !== ort) && { name: 'Andere Seite verlinken …', bild: 'at', tut: () => { const schon = lager.von(ort).filter((z) => z.art === 'seite').map((z) => z.ziel), l = seiten().filter((x) => x.id !== ort && !schon.includes(x.id)); zeigeMenue({ bei, rechts: true, suche: true, titel: 'Welche Seite?', eintraege: l.length ? l.map((x) => ({ name: x.titel || 'Ohne Titel', bild: bild(x), tut: () => { taten.ordneEin(x.id, ort); zeilen.querySelector('.phantom')?.scrollIntoView({ block: 'nearest' }); hinweis(`„${x.titel || 'Ohne Titel'}“ steht jetzt hier`, zurueckTat); } })) : [{ name: 'Alle Seiten stehen schon hier', bild: 'fertig', tut: () => {} }] }); } },
-    s && !s.vorlage && seiten().length > 1 && { name: 'Einordnen unter …', bild: 'rein', tut: () => { const b = baum(), schon = b.eltern(s.id), l = seiten().filter((x) => x.id !== s.id && !b.pfad(x.id).includes(s.id) && !schon.includes(x.id)); zeigeMenue({ bei, rechts: true, suche: true, titel: 'Einordnen unter', eintraege: l.map((x) => ({ name: x.titel || 'Ohne Titel', bild: bild(x), tut: () => { taten.ordneEin(s.id, x.id); hinweis(`Steht jetzt auch auf „${x.titel || 'Ohne Titel'}“`, zurueckTat); } })) }); } },
+    s && !s.vorlage && seiten().length > 1 && { name: 'Einordnen unter …', bild: 'rein', tut: () => {
+      const b = baum(), hier = wegHier(s.id).at(-1), l = baumListe(b).filter((x) => x.id !== s.id && !wegZu(b, x.id).includes(s.id)), n = (id) => name(id) || 'Ohne Titel';
+      zeigeMenue({ bei, rechts: true, suche: true, titel: 'Einordnen unter', eintraege: l.map((x) => ({ name: n(x.id), bild: bild(lager.seite(x.id)), tiefe: x.tiefe, an: x.id === hier, tut: () => { if (x.id === hier) return; taten.zieheUm(s.id, x.id, hier); herkunft = null; zeichneRest(); hinweis(`Liegt jetzt unter „${n(x.id)}“${hier ? `, nicht mehr unter „${n(hier)}“` : ''}`, zurueckTat, 5000); } })) });
+    } },
     s && !s.vorlage && l.some((z) => z.art === 'aufgabe' && z.fertig) && { name: 'Alle Haken entfernen', bild: 'aufgabe', tut: () => { taten.ohneHaken(s.id); hinweis('Alles wieder offen', zurueckTat); } },
     s && !s.vorlage && l.length > 1 && { name: 'Als Vorlage sichern', bild: 'blatt', tut: () => { const n = taten.alsVorlage(s.id); hinweis(`„${n.titel}“ ist jetzt auch eine Vorlage`, { name: 'Ansehen', tut: () => zeige(n.id) }); } },
     s && null, s?.vorlage && { name: taten.mitgebracht(s.id) ? 'Auf Anfang zurücksetzen' : 'Vorlage löschen', bild: taten.mitgebracht(s.id) ? 'zurueck' : 'korb', schlimm: !taten.mitgebracht(s.id), tut: () => { taten.loescheSeite(s.id); zeige(jetzt); oeffneBlatt('vorlagen'); hinweis(taten.mitgebracht(s.id) ? `„${s.titel}“ ist wieder wie am Anfang` : `Vorlage „${s.titel || 'Ohne Titel'}“ gelöscht`, zurueckTat); } },
@@ -188,10 +193,13 @@ function zeichneOffen() {
   const kopfzeile = el('button.offenzeile', { 'aria-expanded': String(offenAuf), onclick: () => { offenAuf = !offenAuf; zeichneOffen(); } }, offenText(l, jetzt), el('i', { html: zeichen('runter') }));
   offen.replaceChildren(kopfzeile, ...(offenAuf ? [aufgabenListe(l, tagKnoepfe), l.length > 1 ? el('div.alle', {}, ...[['heute', jetzt], ['morgen', plus(jetzt, 1)]].map(([wort, t]) => el('button.still', { onclick: () => { taten.aufTag(l.map((z) => z.id), t); hinweis(`${l.length} Aufgaben liegen jetzt auf ${wort}`, zurueckTat); } }, `Alle auf ${wort}`))) : null].filter(Boolean) : []));
 }
-/* Weitergeschobenes bleibt auf seinem Tag stehen: durchgestrichen, mit ›› und dem neuen Tag. */
+/* Weitergeschobenes liegt jetzt woanders. Auf seinem alten Tag bleibt nur eine leise Zeile, die auf Wunsch sagt, was und wohin. */
 function zeichneWeiter() {
   const l = istTag(ort) ? tagesblatt(lager.zeilen(), ort).weiter : []; weiter.hidden = !l.length;
-  weiter.replaceChildren(...l.map((z) => el('button', { onclick: () => zeige(z.ort), 'aria-label': `${z.text}, liegt jetzt auf ${name(z.ort)}` }, el('b', { 'aria-hidden': 'true' }, '››'), el('s', {}, z.text), el('small', {}, name(z.ort)))));
+  if (!l.length) { weiterAuf = false; weiter.replaceChildren(); return; }
+  const ziele = new Set(l.map((z) => z.ort)), n = ziele.size === 1 ? naehe(l[0].ort, jetzt) : '', wohin = !n ? '' : l[0].ort === SPAETER ? ' nach „Später“' : ` auf ${/^(Heute|Morgen|Gestern)$/.test(n) ? n.toLowerCase() : /^\d/.test(n) ? `den ${n}` : n}`;
+  weiter.replaceChildren(el('button.offenzeile', { 'aria-expanded': String(weiterAuf), onclick: () => { weiterAuf = !weiterAuf; zeichneWeiter(); } }, `${l.length === 1 ? '1 Aufgabe' : `${l.length} Aufgaben`}${wohin} verschoben`, el('i', { html: zeichen('runter') })),
+    ...(weiterAuf ? [el('ul', {}, ...l.map((z) => el('li', {}, el('button', { onclick: () => zeige(z.ort), 'aria-label': `${z.text}, liegt jetzt auf ${name(z.ort)}` }, el('span', {}, z.text), el('small', {}, name(z.ort)), el('i', { html: zeichen('rechts') })))))] : []));
 }
 function zeichneLiegen() {
   const l = ort === SPAETER ? liegenGeblieben(lager.zeilen(), jetzt) : []; liegen.hidden = !l.length;
@@ -213,8 +221,8 @@ function zeichneBald() {
 }
 function zeichneFrueher() {
   if (!istTag(ort)) { zeichneErwaehnt(); return; } wurzel.classList.remove('mitrand'); frueher.setAttribute('aria-label', 'Früher an diesem Tag');
-  const r = rueckblick(lager.zeilen(), ort), max = KLEIN ? 3 : 7; frueher.hidden = false;
-  const demn = zeichneBald(); frueher.replaceChildren(...(demn ? [demn] : []), ...(KLEIN ? r.slice(0, 1) : r).map((x) => el('section.jahr', {}, el('button.zahl', { onclick: () => zeige(x.tag), title: GROB.matches ? null : 'Diesen Tag öffnen' }, x.titel), ...x.zeilen.slice(0, max).map((z) => absatz(z, x.tag)), x.zeilen.length > max ? el('button.still.leise', { onclick: () => zeige(x.tag) }, `${x.zeilen.length - max} weitere`) : null)),
+  const r = rueckblick(lager.zeilen(), ort), max = KLEIN ? 3 : 7, demn = zeichneBald(); frueher.hidden = !r.length && !demn;
+  frueher.replaceChildren(...(demn ? [demn] : []), ...(KLEIN ? r.slice(0, 1) : r).map((x) => el('section.jahr', {}, el('button.zahl', { onclick: () => zeige(x.tag), title: GROB.matches ? null : 'Diesen Tag öffnen' }, x.titel), ...x.zeilen.slice(0, max).map((z) => absatz(z, x.tag)), x.zeilen.length > max ? el('button.still.leise', { onclick: () => zeige(x.tag) }, `${x.zeilen.length - max} weitere`) : null)),
     );
 }
 function zeichneNav() {
@@ -240,7 +248,8 @@ function macheEingabe() {
     const t = ta.value; tx.dataset.t = t; if (!t) ohneTag = false; kasten.classList.toggle('hat', !!t.trim());
     sicher(() => (t.trim() ? localStorage.setItem(LAGE, JSON.stringify({ t, ziel, zu })) : localStorage.removeItem(LAGE))); // halb Geschriebenes übersteht einen Neustart
     gelesen = ohneTag || t.includes('\n') ? { text: t.trim(), tag: null } : leseEingabe(t, jetzt);
-    marken.replaceChildren(...[ziel && [`Auf „${lager.seite(ziel)?.titel || 'Seite'}“`, () => { ziel = null; }], gelesen.tag && [naehe(gelesen.tag, jetzt), () => { ohneTag = true; }]].filter(Boolean).map(([n, weg]) => ohneFokus(el('button.marke', { 'aria-label': `${n} entfernen`, onclick: () => { weg(); lies(); } }, n, el('i', { html: zeichen('weg') })))));
+    marken.replaceChildren(...[ziel && [`Auf „${lager.seite(ziel)?.titel || 'Seite'}“`, () => { ziel = null; }], gelesen.tag && [naehe(gelesen.tag, jetzt), () => { ohneTag = true; }], ...zu.map((x) => lager.seite(x)).filter((s) => lebt(s) && s.titel && glatt(t).includes(glatt(s.titel))).map((s) => [s.titel, () => { zu = zu.filter((x) => x !== s.id); }])].filter(Boolean).map(([n, weg]) => ohneFokus(el('button.marke', { 'aria-label': `${n} entfernen`, onclick: () => { weg(); lies(); } }, n, el('i', { html: zeichen('weg') })))));
+    const nennt = genannteSeite(t, lager.seiten(), [...zu, ziel, ort]); if (nennt) marken.append(ohneFokus(el('button.marke.verbinde', { 'aria-label': `Mit „${nennt.titel}“ verknüpfen`, onclick: () => { zu = [...zu, nennt.id]; lies(); } }, el('i', { html: zeichen('at') }), nennt.titel)));
     const m = t.slice(0, ta.selectionStart).match(/(?:^|\s)@([^@\n]{0,34})$/), frage = m ? glatt(m[1].trim()) : '', i = m ? ta.selectionStart - m[1].length - 1 : -1, l = m && abbruch !== i ? seiten().filter((s) => s.titel && glatt(s.titel).includes(frage)).sort((a, b) => glatt(b.titel).startsWith(frage) - glatt(a.titel).startsWith(frage)) : []; if (!m) abbruch = -1;
     const roh = m?.[1].trim(), neu = roh && abbruch !== i && !l.some((s) => glatt(s.titel) === frage) && roh.split(/\s+/).length < 6;
     const leer = m && !roh && abbruch !== i && !l.length; if (!l.length && !neu && !leer) { if (menue) { menue = null; schliesse('leer'); } return; }

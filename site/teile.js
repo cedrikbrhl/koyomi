@@ -55,7 +55,7 @@ export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, recht
   const fuelle = (liste) => {
     knoepfe = []; let kacheln = null; kasten.replaceChildren(...(hoch ? [hoch] : []), ...(feld ? [feld] : []), ...liste.map((x) => {
       if (!x) { kacheln = null; return el('hr'); }
-      const i = knoepfe.length, e = el('button', { role: 'menuitem', tabindex: '-1', 'aria-label': x.titel || null, title: x.kachel && !GROB.matches ? x.name : null, onpointermove: () => { if (an !== i && !GROB.matches) zeige(i); }, onclick: () => waehle(i) }, x.bild ? el('span.bild', { html: zeichen(x.bild) }) : null, el('span.n', {}, x.name), x.an ? el('span.bild', { html: zeichen('fertig') }) : x.kurz ? el('em', {}, x.kurz) : null);
+      const i = knoepfe.length, e = el('button', { role: 'menuitem', tabindex: '-1', 'aria-label': x.titel || null, title: x.kachel && !GROB.matches ? x.name : null, style: x.tiefe ? `--t:${Math.min(x.tiefe, 5)}` : null, onpointermove: () => { if (an !== i && !GROB.matches) zeige(i); }, onclick: () => waehle(i) }, x.bild ? el('span.bild', { html: zeichen(x.bild) }) : null, el('span.n', {}, x.name), x.an ? el('span.bild', { html: zeichen('fertig') }) : x.kurz ? el('em', {}, x.kurz) : null);
       if (x.schlimm) e.classList.add('schlimm'); knoepfe.push({ ...x, e }); if (!x.kachel) return e; if (kacheln) { kacheln.append(e); return null; } return kacheln = el('div.kacheln', { role: 'group' }, e);
     }).filter(Boolean)); if (feld && !knoepfe.length) kasten.append(el('p.nichts', {}, 'Nichts gefunden')); if (liste[0]?.leise) zeige(-1); else if (fremd ? !liste[0]?.kachel : feld && !GROB.matches) zeige(0); else an = -1;
   };

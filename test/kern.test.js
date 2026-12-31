@@ -42,12 +42,9 @@ test('Offenes: Text der Zeile', () => {
   assert.equal(K.offenText([z('2026-12-29', 'a'), z('2026-12-29', 'b')], AB), '2 offen von gestern');
   assert.equal(K.offenText([z('2026-12-28', 'a')], AB), '1 offen seit Montag'); assert.equal(K.offenText([z('2026-12-20', 'a')], AB), '1 offen seit dem 20. Dezember');
 });
-test('Rückblick: frühere Jahre, neuestes zuerst, sonst kurzes Echo', () => {
-  const alle = [z('2025-12-30', 'a'), z('2023-12-30', 'c'), z('2025-12-29', 'x'), z('2026-11-30', 'Monat')];
-  assert.deepEqual(K.rueckblick(alle, AB).map((r) => r.titel), ['2025', '2023']);
-  assert.deepEqual(K.rueckblick([alle[3]], AB).map((r) => r.titel), ['Vor einem Monat']);
-  assert.deepEqual(K.rueckblick([z('2026-12-23', 'w')], AB).map((r) => r.titel), ['Vor einer Woche']); assert.deepEqual(K.rueckblick([], AB), []);
-  assert.deepEqual(K.rueckblick([z('2026-02-28', 'm')], '2026-03-31').map((r) => r.tag), ['2026-02-28']);
+test('Rückblick: nur derselbe Tag früherer Jahre, neuestes zuerst', () => {
+  const alle = [z('2025-12-30', 'a'), z('2023-12-30', 'c'), z('2025-12-29', 'x'), z('2026-11-30', 'Monat'), z('2026-12-23', 'Woche')];
+  assert.deepEqual(K.rueckblick(alle, AB).map((r) => r.titel), ['2025', '2023']); assert.deepEqual(K.rueckblick(alle.slice(2), AB), []); assert.deepEqual(K.rueckblick([], AB), []);
 });
 test('Jedes Jahr: erscheint wieder und ist dann wieder offen', () => {
   const g = z('2025-12-30', 'Geburtstag', { jaehrlich: true, fertig: '2025-12-30' });
@@ -105,4 +102,19 @@ test('Vorlagen stehen weder im Seitenbaum noch in der Suche', () => {
 test('Jährliches vom 29. Februar steht in anderen Jahren am 28.', () => {
   const l = [{ id: 'x', ort: '2024-02-29', art: 'text', text: 'Mara', jaehrlich: true, einzug: 0, rang: 1, fertig: null }];
   assert.equal(K.tagesblatt(l, '2027-02-28').wieder.length, 1); assert.equal(K.tagesblatt(l, '2028-02-28').wieder.length, 0); assert.equal(K.tagesblatt(l, '2028-02-29').wieder.length, 1);
+});
+
+test('Seitennamen im Text', () => {
+  const l = [{ id: 'a', titel: 'Kauyo' }, { id: 'b', titel: 'Haus' }, { id: 'c', titel: 'Haus am See' }, { id: 'd', titel: 'Müller' }, { id: 'e', titel: 'Alt', geloescht: 1 }, { id: 'f', titel: 'Tag', vorlage: true }, { id: 'g', titel: 'Ab' }], n = (t, ohne) => K.genannteSeite(t, l, ohne)?.id ?? null;
+  assert.equal(n('Rückmeldung bei kauyo'), 'a'); assert.equal(n('Kauyo, neue Idee'), 'a'); assert.equal(n('Kauyos Idee'), null); assert.equal(n('Hausarzt'), null);
+  assert.equal(n('Zum Haus am See'), 'c'); assert.equal(n('Zum Haus am See', ['c']), 'b'); assert.equal(n('Hausschlüssel fürs Haus'), 'b'); assert.equal(n('müller anrufen'), 'd');
+  assert.equal(n('Alt und Tag und Ab'), null); assert.equal(n(''), null); assert.equal(n('Kauyo', ['a']), null);
+});
+
+test('Weg zur Seite: der kürzeste, der genauere gleich darunter, oder der, über den man kam', () => {
+  const s = ['projekte', 'apps', 'kauyo', 'home', 'a', 'b'].map((id, i) => ({ id, titel: id, rang: i, am: 1 })); let r = 0; const v = (ort, ziel) => ({ id: `v${++r}`, ort, ziel, art: 'seite', text: '', einzug: 0, rang: r });
+  const b = K.seitenbaum([v('projekte', 'apps'), v('projekte', 'kauyo'), v('apps', 'kauyo'), v('home', 'kauyo'), v('a', 'b'), v('b', 'a')], s);
+  assert.deepEqual(K.wegZu(b, 'kauyo'), ['projekte', 'apps']); assert.deepEqual(K.wegZu(b, 'kauyo', 'home'), ['home']); assert.deepEqual(K.wegZu(b, 'kauyo', 'projekte'), ['projekte']); assert.deepEqual(K.wegZu(b, 'projekte'), []); assert.deepEqual(K.wegZu(b, 'b'), ['a']); assert.deepEqual(K.wegZu(b, 'a'), []);
+  const q = K.seitenbaum([v('home', 'a'), v('a', 'b'), v('b', 'kauyo'), v('home', 'kauyo')], s); assert.deepEqual(K.wegZu(q, 'kauyo'), ['home']); assert.deepEqual(K.wegZu(q, 'kauyo', 'b'), ['home', 'a', 'b']);
+  assert.deepEqual(K.baumListe(b).map((x) => `${x.tiefe}${x.id}`), ['0projekte', '1apps', '2kauyo', '0home', '0a', '1b']);
 });

@@ -203,6 +203,12 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     festige(id) { const z = lager.zeile(id), war = spitze.get(id); spitze.delete(id); if (z && !z.text.trim() && z.art !== 'strich' && z.art !== 'seite' && war?.trim().length > 2 && !/^\s*[/@#[+*-]/.test(war)) lager.tue((t) => t.neueZeile({ ort: z.ort, art: z.art, text: war, rang: z.rang, geloescht: Date.now() }), { still: true }); const s = z?.ziel && lager.seite(z.ziel); if (!lebt(z) || !lebt(s) || z.auch?.length || !['text', 'liste'].includes(z.art) || z.ort === s.id || z.text.trim() !== s.titel) return false; lager.tue((t) => t.zeile(id, { art: 'seite' }), { still: true }); return true; },
     loese(id, welche = null) { const rest = welche ? ziele(lager.zeile(id)).filter((x) => x !== welche) : []; lager.tue((t) => t.zeile(id, { ziel: rest[0], auch: rest.length > 1 ? rest.slice(1) : undefined })); },
     ordneEin(id, unter) { if (id === unter || lager.von(unter).some((z) => z.art === 'seite' && z.ziel === id)) return false; lager.tue((t) => t.neueZeile({ ort: unter, art: 'seite', ziel: id, text: lager.seite(id).titel, rang: t.platz(unter) })); return true; },
+    /** Eine Seite zieht um: Ihre Zeile verlässt die alte Seite und steht auf der neuen. Stand sie dort schon, bleibt es bei einer. */
+    zieheUm(id, unter, bisher = null) {
+      const zeile = (ort) => lager.von(ort).find((z) => z.art === 'seite' && z.ziel === id), alt = bisher && zeile(bisher); if (id === unter) return;
+      if (!alt) { this.ordneEin(id, unter); return; }
+      lager.tue((t) => { if (zeile(unter)) t.loesche(alt.id); else bringe(t, alt.id, unter); });
+    },
     loescheSeite(id) { lager.tue((t) => { zeilenVon(lager.zeilen(), id).forEach((z) => t.loesche(z.id)); lager.zeilen().filter((z) => lebt(z) && z.art === 'seite' && z.ziel === id).forEach((z) => t.loesche(z.id)); t.loescheSeite(id); }); },
     holeSeite(id) { const am = lager.seite(id).geloescht; lager.tue((t) => { t.seite(id, { geloescht: undefined }); for (const z of lager.zeilen()) if ((z.ort === id || (z.art === 'seite' && z.ziel === id)) && z.geloescht === am) t.zeile(z.id, { geloescht: undefined }); }); },
     /** Zurück aus dem Papierkorb. Gibt es die Seite nicht mehr, kommt die Zeile nach „Später“. */

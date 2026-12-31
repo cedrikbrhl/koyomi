@@ -142,20 +142,11 @@ export function leseGeburtstag(text, ab = heute()) {
   return tag && /\d/.test(m[1]) && tag <= plus(ab, 366) ? { tag, jahr: jahr || null } : null;
 }
 
-/** Derselbe Tag früherer Jahre. Gibt es keinen, ein kurzes Echo: vor einem Monat, sonst vor einer Woche. */
+/** Derselbe Tag früherer Jahre, das neueste zuerst. */
 export function rueckblick(alle, tag) {
   const jahre = new Map();
   for (const z of reg(alle).kalender.get(tag.slice(4)) || []) if (z.ort < tag && !z.jaehrlich && sagtEtwas(z)) { if (!jahre.has(z.ort)) jahre.set(z.ort, []); jahre.get(z.ort).push(z); }
-  if (jahre.size) return [...jahre].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([t, zeilen]) => ({ tag: t, titel: String(jahrVon(t)), zeilen: zeilen.sort(nachRang) }));
-  for (const [t, titel] of [[vorEinemMonat(tag), 'Vor einem Monat'], [plus(tag, -7), 'Vor einer Woche']]) {
-    const zeilen = zeilenVon(alle, t).filter(sagtEtwas);
-    if (zeilen.length) return [{ tag: t, titel, zeilen }];
-  }
-  return [];
-}
-function vorEinemMonat(t) {
-  const [j, m, d] = t.split('-').map(Number), jahr = m === 1 ? j - 1 : j, monat = m === 1 ? 12 : m - 1;
-  return `${jahr}-${zwei(monat)}-${zwei(Math.min(d, new Date(Date.UTC(jahr, monat, 0)).getUTCDate()))}`;
+  return [...jahre].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([t, zeilen]) => ({ tag: t, titel: String(jahrVon(t)), zeilen: zeilen.sort(nachRang) }));
 }
 
 /* ---------- Seiten ---------- */
@@ -172,6 +163,21 @@ export function seitenbaum(zeilen, seiten) {
   for (const id of alle) if (!pfad.has(id)) lauf(id);
   return { wurzeln, kinder: (id) => kinder.get(id) || [], pfad: (id) => pfad.get(id) || [], alleEltern: (id) => ueber.get(id) || [], eltern: (id) => (ueber.get(id) || []).filter((e) => !(pfad.get(e) || []).includes(id)) };
 }
+/** Der Weg von oben bis zur Seite, ohne sie selbst. Liegt sie mehrfach, zählt der Weg, über den man kam, sonst der kürzeste. Liegt sie aber auf „Projekte“ und auf „Meine Apps“ gleich darunter, ist „Projekte › Meine Apps“ gemeint. */
+export function wegZu(baum, id, von = null) {
+  const weg = [], da = new Set([id]);
+  for (let x = id; ;) {
+    const l = baum.eltern(x).filter((e) => !da.has(e)); if (!l.length) return weg;
+    let e = l.includes(von) ? von : l.reduce((a, b) => (baum.pfad(b).length < baum.pfad(a).length ? b : a));
+    if (e !== von) for (let k, war = new Set([e]); (k = l.find((q) => !war.has(q) && baum.eltern(q).includes(e))); war.add(k)) e = k;
+    x = e; da.add(x); weg.unshift(x);
+  }
+}
+/** Alle Seiten in der Reihenfolge des Baums, jede einmal, mit ihrer Tiefe. */
+export function baumListe(baum) {
+  const l = [], da = new Set(), lauf = (id, tiefe) => { if (da.has(id)) return; da.add(id); l.push({ id, tiefe }); baum.kinder(id).filter((k) => wegZu(baum, k).at(-1) === id).forEach((k) => lauf(k, tiefe + 1)); };
+  baum.wurzeln.forEach((id) => lauf(id, 0)); return l;
+}
 /** Wo eine Seite sonst vorkommt: Tage zuerst, neueste oben. Eingerücktes gehört dazu. */
 export function erwaehnt(alle, id) {
   const orte = new Map();
@@ -181,6 +187,16 @@ export function erwaehnt(alle, id) {
     for (const z of l.sort(nachRang)) for (const x of mitAnhang(blatt, z.id)) if (!dabei.has(x.id)) { dabei.add(x.id); if (x.id !== z.id || z.art !== 'seite') zeilen.push({ ...x, einzug: x.einzug - z.einzug - (z.art === 'seite' ? 1 : 0) }); }
     return { ort, zeilen: zeilen.filter((z, i) => sagtEtwas(z) && !(/^[^:]{1,30}:\s*$/.test(z.text) && !(zeilen[i + 1]?.einzug > z.einzug && sagtEtwas(zeilen[i + 1])))) }; // „Nächstes Mal:“ ohne etwas dahinter schweigt
   });
+}
+
+/** Steht der Name einer Seite als ganzes Wort im Text? Der längste gewinnt. `ohne`: Seiten, die nicht gemeint sein können. */
+const namen = new WeakMap();
+export function genannteSeite(text, seiten, ohne = []) {
+  if (!text.trim()) return null; let l = namen.get(seiten);
+  if (!l) namen.set(seiten, l = seiten.filter((s) => lebt(s) && !s.vorlage && (s.titel || '').trim().length > 2).map((s) => [glatt(s.titel.trim()), s]).sort((a, b) => b[0].length - a[0].length));
+  const t = glatt(text), wort = /[\p{L}\d]/u;
+  for (const [n, s] of l) for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) if (!wort.test(t[i - 1] || ' ') && !wort.test(t[i + n.length] || ' ')) { if (!ohne.includes(s.id)) return s; break; }
+  return null;
 }
 
 /* ---------- Datumssprache ---------- */

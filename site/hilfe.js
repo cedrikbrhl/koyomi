@@ -13,7 +13,7 @@ export function hilfe({ finger, mac }) {
       ['Aufschreiben', 'Schreib einfach los. Steht am Anfang oder Ende ein Tag, etwa „morgen“, „Freitag“ oder „12. März“, erkennt Koyomi ihn und schlägt ihn vor.'],
       ['Abhaken', w('Tippe auf den Kreis.', 'Klicke auf den Kreis.')],
       ['Umsortieren', w('Halte die Aufgabe kurz gedrückt und ziehe sie nach oben oder unten.', 'Ziehe die Aufgabe am Kreis nach oben oder unten.')],
-      ['Auf einen anderen Tag', `${w('Halte die Aufgabe gedrückt und ziehe sie an den rechten Rand', 'Ziehe die Aufgabe am Kreis an den rechten Rand')}: Das ist der nächste Tag. Bleibst du dort, geht es Tag für Tag weiter. Links geht es zurück. Losgelassen liegt sie auf dem Tag, der gerade dasteht. Weiter entfernte Tage wählst du über „Wann“.`],
+      ['Auf einen anderen Tag', `${w('Halte die Aufgabe gedrückt und ziehe sie an den rechten Rand', 'Ziehe die Aufgabe am Kreis an den rechten Rand')}: Das ist der nächste Tag. Bleibst du dort, geht es Tag für Tag weiter. Links geht es zurück. Losgelassen liegt sie auf dem Tag, der gerade dasteht. Weiter entfernte Tage wählst du über „Wann“. Auf dem alten Tag steht unten, wohin etwas verschoben wurde.`],
       ['Löschen', w('Tippe die Aufgabe an, dann auf den Papierkorb über der Tastatur.', 'Zeige auf die Zeile und klicke rechts auf den Papierkorb.')],
       ['Nicht geschafft', 'Nichts wandert von selbst. Offenes von früher steht oben auf dem heutigen Blatt. Dort legst du es auf heute, auf morgen oder löschst es.'],
       ['Später', `Der Ort für alles ohne Tag. ${w('Er steht oben, wenn du links unten auf die drei Striche tippst.', 'Er steht in der Seitenleiste und unter „Suchen“.')}`],
@@ -21,8 +21,8 @@ export function hilfe({ finger, mac }) {
     { name: 'Notizen und Seiten', bild: 'blatt', punkte: [
       ['Text statt Aufgabe', w('Der erste Knopf über der Tastatur wechselt zwischen Aufgabe und Text. Überschriften und Listen liegen hinter den drei Punkten.', 'Tippe „/“ und wähle Text, Überschrift oder Liste.')],
       ['Seiten', `Für alles, was nicht an einem Tag hängt, etwa Reisen, Menschen oder Ideen. ${w('Alle Seiten und „Neue Seite“ findest du über die drei Striche links unten.', 'Alle Seiten und „Neue Seite“ stehen in der Seitenleiste und unter „Suchen“.')}`],
-      ['Verknüpfen', 'Tippe „@“ und den Namen einer Seite. Auf der Seite steht dann auch, an welchen Tagen du über sie geschrieben hast.'],
-      ['Ordnen', 'Seiten können auf anderen Seiten liegen, auch auf mehreren. Das geht über die drei Punkte oben rechts.'],
+      ['Verknüpfen', 'Schreibst du den Namen einer Seite, schlägt Koyomi die Verknüpfung vor. Tippe darauf, oder schreib gleich „@“ und den Namen. Auf der Seite steht dann auch, an welchen Tagen du über sie geschrieben hast.'],
+      ['Ordnen', 'Eine Seite kann unter einer anderen liegen, etwa „Reisen › Lissabon“. Das machst du über die drei Punkte oben rechts mit „Einordnen unter“. Der Weg dorthin steht oben über dem Titel, jedes Stück davon lässt sich antippen. Soll sie zusätzlich woanders stehen, öffne jene Seite und nimm dort „Andere Seite verlinken“.'],
       ['Menschen', 'Auf Seiten unter „Menschen“ oder „Freunde“ trägst du mit „+ Treffen“ ein Treffen am heutigen Tag ein.'],
     ] },
     { name: 'Vorlagen', bild: 'fertig', punkte: [
