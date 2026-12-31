@@ -267,8 +267,6 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       const s = lager.seite(seite), v = vorlage('vorlage-treffen'), tag = jetzt();
       return lager.tue((t) => { let erste = null, ziel = null; for (const x of vorlagenZeilen(v)) { const z = t.neueZeile({ ...x, ort: tag, rang: t.platz(tag), ...(erste ? {} : { text: `${x.text.trimEnd()} ${s.titel}`, ziel: seite }) }); if (erste && !ziel && !x.text) ziel = z; erste ??= z; } ziel ??= erste; return { id: ziel.id, pos: ziel.text.length }; });
     },
-    geburtstag(seite, { tag, jahr }) { return lager.tue((t) => t.neueZeile({ ort: tag, art: 'text', text: `${lager.seite(seite).titel} hat Geburtstag`, jaehrlich: true, ziel: seite, rang: t.platz(tag, null), ...(jahr ? { geboren: jahr } : {}) })); },
-    hatGeburtstag: (seite) => lager.zeilen().some((z) => lebt(z) && z.jaehrlich && ziele(z).includes(seite) && /geburtstag/i.test(z.text)),
     /** Eine Packliste für die nächste Reise: alle Haken wieder weg. */
     ohneHaken(ort) { lager.tue((t) => { for (const z of lager.von(ort)) if (z.art === 'aufgabe' && z.fertig) t.zeile(z.id, { fertig: null }); }); },
     seiteNach(id, nachId) {

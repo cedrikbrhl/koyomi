@@ -106,7 +106,6 @@ test('Treffen eintragen steht heute und zeigt auf den Menschen; mehrere @ bleibe
   const kopf = l.von(T)[0]; t.verknuepfe(kopf.id, `${kopf.text} und `, b.id, 21); assert.deepEqual([l.zeile(kopf.id).ziel, l.zeile(kopf.id).auch], [a.id, [b.id]]); assert.equal(l.zeile(kopf.id).text, 'Treffen mit Mara und Ole');
   t.loese(kopf.id, a.id); assert.deepEqual([l.zeile(kopf.id).ziel, l.zeile(kopf.id).auch], [b.id, undefined]);
 });
-test('Geburtstag jedes Jahr', async () => { const { l, t } = await auf(), s = t.neueSeite('Mara'); assert.equal(t.hatGeburtstag(s.id), false); t.geburtstag(s.id, { tag: '2027-03-14', jahr: 1994 }); assert.equal(t.hatGeburtstag(s.id), true); assert.equal(tagesblatt(l.zeilen(), '2028-03-14').wieder[0].geboren, 1994); });
 
 /* ---------- Verknüpfungen, Termine und Gelöschtes überstehen jede Bedienung ---------- */
 test('Auf eine Seite legen: Der Termin bleibt', async () => {

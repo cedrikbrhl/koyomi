@@ -57,13 +57,16 @@ export const lebt = (x) => !!x && !x.geloescht;
 /** Um welche Seiten geht es in dieser Zeile? `ziel` ist die erste, `auch` sind weitere: „Treffen mit Tilda und Oskar“. */
 export const ziele = (z) => (z?.ziel ? [z.ziel, ...(z.auch || [])] : []);
 const nachRang = (a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1);
+/** Geburtstage stehen im Kalender. Früher von Koyomi eingetragene bleiben gespeichert, zeigen sich aber nirgends. */
+export const istGeburtstag = (z) => !!z.jaehrlich && !!z.ziel && z.art === 'text' && (!!z.geboren || / hat Geburtstag\s*$/.test(z.text));
+const zeigbar = (z) => lebt(z) && !istGeburtstag(z);
 /** Einmal je Fassung der Zeilen sortiert: nach Ort, Termin, Kalendertag und Spur. Das Zeitband fragt Hunderte Tage ab, das muss beim Tippen schnell gehen. */
 const register = new WeakMap();
 function reg(alle) {
   let r = register.get(alle); if (r) return r;
   const lege = (m, k, z) => { const l = m.get(k); if (l) l.push(z); else m.set(k, [z]); };
   r = { ort: new Map(), termin: new Map(), kalender: new Map(), spur: new Map() };
-  for (const z of alle) if (lebt(z)) { lege(r.ort, z.ort, z); if (z.tag) lege(r.termin, z.tag, z); if (istTag(z.ort)) lege(r.kalender, z.ort.slice(4), z); for (const t of z.war || []) lege(r.spur, t, z); }
+  for (const z of alle) if (zeigbar(z)) { lege(r.ort, z.ort, z); if (z.tag) lege(r.termin, z.tag, z); if (istTag(z.ort)) lege(r.kalender, z.ort.slice(4), z); for (const t of z.war || []) lege(r.spur, t, z); }
   register.set(alle, r); return r;
 }
 export const zeilenVon = (alle, ort) => (reg(alle).ort.get(ort) || []).slice().sort(nachRang);
@@ -149,7 +152,7 @@ export function fortschritt(alle, tag) {
 }
 const sagtEtwas = (z) => z.art === 'seite' || (z.art !== 'strich' && z.text.trim() !== '');
 /** Tage mit Inhalt, einmal durchgezählt. */
-export function volleTage(alle) { const s = new Set(); for (const z of alle) if (lebt(z) && sagtEtwas(z)) { if (istTag(z.ort)) s.add(z.ort); if (z.tag) s.add(z.tag); for (const t of z.war || []) s.add(t); } return s; }
+export function volleTage(alle) { const s = new Set(); for (const z of alle) if (zeigbar(z) && sagtEtwas(z)) { if (istTag(z.ort)) s.add(z.ort); if (z.tag) s.add(z.tag); for (const t of z.war || []) s.add(t); } return s; }
 
 /** Was in den nächsten zwei Wochen ansteht. Notizen nur eine Woche voraus. */
 export function demnaechst(alle, ab = heute()) {
@@ -159,14 +162,6 @@ export function demnaechst(alle, ab = heute()) {
     for (const z of [...wieder, ...vonSeiten, ...eigene]) if (sagtEtwas(z) && !z.einzug && !istFertig(z, tag) && (nah || z.art === 'aufgabe' || z.jaehrlich || (z.tag && istTag(z.tag)))) l.push({ tag, z });
   }
   return l;
-}
-/** „Geburtstag: 14. März 1994“ → { tag, jahr }. Ohne Jahr bleibt jahr null und tag ist der nächste. */
-export function leseGeburtstag(text, ab = heute()) {
-  const m = text.trim().match(/^geburtstag\s*:?\s+(\S.*?)$/i); if (!m) return null;
-  const kurzesJahr = m[1].match(/^(\d{1,2}\.\s?\d{1,2}\.)\s?(\d{2})$/), jahr = kurzesJahr ? +kurzesJahr[2] + (+kurzesJahr[2] > jahrVon(ab) % 100 ? 1900 : 2000) : +(m[1].match(/\b(1[89]\d\d|20\d\d)$/)?.[1] || 0);
-  const tag = deuteTag(kurzesJahr ? `${kurzesJahr[1]}${jahr}` : m[1].replace(/^(\d{1,2}\.\s?\d{1,2}\.)\s+(\d{4})$/, '$1$2'), ab);
-  if (!jahr && tag?.endsWith('-02-29')) { let j = jahrVon(ab); while (!istTag(`${j}-02-29`)) j--; return { tag: `${j}-02-29`, jahr: null }; } // sonst wäre er bis zum nächsten Schaltjahr nicht da
-  return tag && /\d/.test(m[1]) && tag <= plus(ab, 366) ? { tag, jahr: jahr || null } : null;
 }
 
 /** Derselbe Tag früherer Jahre, das neueste zuerst. */
@@ -208,7 +203,7 @@ export function baumListe(baum) {
 /** Wo eine Seite sonst vorkommt: Tage zuerst, neueste oben. Eingerücktes gehört dazu. */
 export function erwaehnt(alle, id) {
   const orte = new Map();
-  for (const z of alle) if (lebt(z) && z.ziel && ziele(z).includes(id) && z.ort !== id && (z.art !== 'seite' || istTag(z.ort))) { if (!orte.has(z.ort)) orte.set(z.ort, []); orte.get(z.ort).push(z); }
+  for (const z of alle) if (zeigbar(z) && z.ziel && ziele(z).includes(id) && z.ort !== id && (z.art !== 'seite' || istTag(z.ort))) { if (!orte.has(z.ort)) orte.set(z.ort, []); orte.get(z.ort).push(z); }
   return [...orte].sort(([a], [b]) => istTag(b) - istTag(a) || (a < b ? 1 : -1)).map(([ort, l]) => {
     const blatt = zeilenVon(alle, ort), dabei = new Set(), zeilen = [];
     for (const z of l.sort(nachRang)) for (const x of mitAnhang(blatt, z.id)) if (!dabei.has(x.id)) { dabei.add(x.id); if (x.id !== z.id || z.art !== 'seite') zeilen.push({ ...x, einzug: x.einzug - z.einzug - (z.art === 'seite' ? 1 : 0) }); }
@@ -286,7 +281,7 @@ export function suche(zeilen, seiten, frage, ab = heute()) {
   return {
     tag: deuteTag(frage, ab),
     seiten: seiten.filter((s) => lebende.has(s.id) && passt(s.titel || '')).sort((a, b) => glatt(b.titel).startsWith(worte[0]) - glatt(a.titel).startsWith(worte[0]) || b.am - a.am),
-    zeilen: zeilen.filter((z) => lebt(z) && z.art !== 'seite' && sagtEtwas(z) && (istTag(z.ort) || z.ort === SPAETER || lebende.has(z.ort)) && passt(z.text)).sort((a, b) => b.am - a.am).slice(0, 60),
+    zeilen: zeilen.filter((z) => zeigbar(z) && z.art !== 'seite' && sagtEtwas(z) && (istTag(z.ort) || z.ort === SPAETER || lebende.has(z.ort)) && passt(z.text)).sort((a, b) => b.am - a.am).slice(0, 60),
   };
 }
 

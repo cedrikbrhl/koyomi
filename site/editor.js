@@ -1,6 +1,6 @@
 // Koyomi, Editor: jede Zeile ein eigenes Textfeld. Zeichnet nur, was sich geändert hat, damit Cursor und Tastatur stehen bleiben.
 import { ahne, zeichen } from './zeichen.js';
-import { TAGE, datumText, leseEingabe, leseGeburtstag, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt, tagWort } from './kern.js';
+import { TAGE, datumText, leseEingabe, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt, tagWort } from './kern.js';
 import { GROB, el, ohneFokus, schliesse, schwebendes, umschalt, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
 
 const HAKEN = '<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>';
@@ -33,10 +33,9 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (ks) o.k.removeAttribute('aria-checked'); else o.k.setAttribute('aria-checked', String(fertig)); o.k.setAttribute('aria-label', ks ? `${text} öffnen` : `Erledigt: ${d.text || 'leere Aufgabe'}`);
     const seite = fremd && !istTag(d.ort) ? lager.seite(d.ort) : null, url = link(d.text), w = [];
     if (seite || (fremd && d.ort === SPAETER)) w.push(['seite', seite?.titel || 'Seite', '']); else if (d.tag) w.push(['tag', naehe(d.tag, heute()), 'kalender']);
-    if (d.jaehrlich) w.push(['jaehrlich', d.geboren && istTag(ort) && jahrVon(ort) > d.geboren ? `wird ${jahrVon(ort) - d.geboren}` : 'Jedes Jahr', '']); else if (d.von && jahrVon(d.von) !== jahrVon(ort || '0')) w.push(['von', `Aus ${jahrVon(d.von)}`, '']);
+    if (d.jaehrlich) w.push(['jaehrlich', 'Jedes Jahr', '']); else if (d.von && jahrVon(d.von) !== jahrVon(ort || '0')) w.push(['von', `Aus ${jahrVon(d.von)}`, '']);
     if (d.art !== 'seite') for (const s of zu) if (s.id !== ort) w.push(['ziel', glatt(d.text).includes(glatt(s.titel)) ? '' : s.titel || 'Ohne Titel', s.zeichen || ahne(s.titel), s.id, s.titel || 'Ohne Titel']);
     if (url) w.push(['link', '', 'offen']);
-    if (geburtstag(d)) w.push(['geburtstag', 'Jedes Jahr', 'heute']);
     const an = angebot(d, fremd); o.e.classList.toggle('frisch', frisch.has(d.id)); if (an) w.push(['angebot', naehe(an.tag, heute()), 'rechts']);
     const wie = JSON.stringify([w, url]); if (o.wie !== wie) { o.wie = wie; o.wann.replaceChildren(...w.map(([was, text, bild, zielId, zielName]) => el(`button.${was}`, { 'data-was': was, 'data-ziel': zielId || null, tabindex: '-1', 'aria-label': was === 'link' ? 'Link öffnen' : was === 'ziel' ? `Seite ${zielName} öffnen` : text }, text, bild ? el('i', { html: zeichen(bild) }) : null))); }
   }
@@ -56,11 +55,6 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   function angebot(d, fremd) {
     if (fremd || d === phantom || d.art !== 'aufgabe' || d.fertig || d.tag || d.jaehrlich) return null;
     const g = leseEingabe(d.text, heute()); return g.tag && g.tag !== ort ? g : null;
-  }
-  /** „Geburtstag: 14. März 1994“ auf der Seite eines Menschen: auf Wunsch jedes Jahr am Tag selbst. */
-  function geburtstag(d) {
-    if (d === phantom || d.ort !== ort || istTag(ort) || ort === SPAETER || !/^geburtstag/i.test(d.text) || !lager.seite(ort)?.titel || lager.seite(ort).vorlage || taten.hatGeburtstag(ort)) return null;
-    return leseGeburtstag(d.text, heute());
   }
   /** Auf einer Seite bleibt die Aufgabe stehen und bekommt nur einen Tag, sonst zieht sie um. */
   const verschoben = (t) => (istTag(ort) || ort === SPAETER ? `Auf ${tagWort(t, heute())} verschoben` : `Eingetragen für ${tagWort(t, heute())}`);
@@ -304,7 +298,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     if (e.target.closest('.tilge')) { tilge(id); return; }
     if (z(id)?.art === 'seite' && e.target.closest('.tx')) { oeffne(id); return; }
     const was = e.target.closest('[data-was]')?.dataset.was, d = lager.zeile(id);
-    if (was === 'ziel') { const o = e.target.closest('[data-ziel]').dataset.ziel; geheZu(o, d?.ort === o && o !== ort ? { id } : undefined); } else if (was === 'geburtstag') { taten.geburtstag(ort, geburtstag(d)); hinweis('Steht jetzt jedes Jahr an diesem Tag', { name: 'Rückgängig', tut: rueckgaengig }); } else if (was === 'link') window.open(link(d.text), '_blank', 'noopener'); else if (was === 'seite') geheZu(d.ort, { id }); else if (was === 'angebot') nimmAn(id); else if (was === 'tag') wann(id, e.target.closest('[data-was]')); else if (was === 'von') geheZu(d.von); else if (was === 'jaehrlich') zeilenMenue(id, e.target.closest('[data-was]'));
+    if (was === 'ziel') { const o = e.target.closest('[data-ziel]').dataset.ziel; geheZu(o, d?.ort === o && o !== ort ? { id } : undefined); } else if (was === 'link') window.open(link(d.text), '_blank', 'noopener'); else if (was === 'seite') geheZu(d.ort, { id }); else if (was === 'angebot') nimmAn(id); else if (was === 'tag') wann(id, e.target.closest('[data-was]')); else if (was === 'von') geheZu(d.von); else if (was === 'jaehrlich') zeilenMenue(id, e.target.closest('[data-was]'));
   });
   wurzel.addEventListener('mousedown', (e) => { if (e.target.closest('.angebot,.tilge') || (e.target.closest('.k') && document.activeElement?.tagName === 'TEXTAREA')) e.preventDefault(); }); // sonst verlöre die Zeile den Fokus: Das Angebot wäre weg, und auf dem iPhone ginge die Tastatur zu
   /* Ein unterstrichener Seitenname im Text öffnet die Seite, solange man in der Zeile nicht schreibt. */

@@ -97,7 +97,6 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .wann{display:flex;align-items:center;gap:2px;color:var(--leise);font-size:15px;flex:none;max-width:42%}
 .wann button{padding:0 0 0 12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:26px;position:relative}.wann .tag{color:var(--akzent)}.wann i svg.zn{width:16px;height:16px;vertical-align:-3px}.wann .tag i{display:none}.wann .ziel{display:flex;align-items:center;gap:6px;min-height:26px}.wann .ziel i{flex:none}.wann .link{color:var(--akzent);padding:5px 0 5px 12px}
 .wann .angebot{color:var(--akzent);font-weight:600;padding:0 7px 0 11px;margin-left:12px;border-radius:13px;background:var(--tief);display:flex;align-items:center;gap:1px;animation:rein .2s var(--weich)}.wann .angebot i svg.zn{width:14px;height:14px}.z:not(:focus-within,.frisch) .angebot{display:none}
-.wann .geburtstag{color:var(--akzent);font-weight:600;padding:0 8px 0 11px;margin-left:12px;border-radius:13px;background:var(--tief);display:flex;align-items:center;gap:4px}.wann .geburtstag i svg.zn{width:14px;height:14px}
 .griff,.tilge{display:none}
 .phantom:not(.erste) textarea::placeholder{color:transparent}.phantom:focus-within textarea::placeholder,.phantom:hover textarea::placeholder{color:var(--leise)}
 .phantom:not(.erste,:focus-within)>.k{opacity:0}
