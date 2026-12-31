@@ -57,14 +57,13 @@ app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // D
 if (KLEIN) { app.prepend(kopf, unt); }
 const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => { merkeWeg(); zeigeBand(true, 200); } });
 /* Am Telefon steht das Band nur an anderen Tagen und nicht beim Schreiben. Wer es gerade zieht oder mit Tasten bedient, behält es auch auf heute, bis er loslässt.
-   Es geht weich auf und zu: Höhe und Deckkraft laufen gemeinsam, das Eingabefeld darunter bleibt stehen. */
+   Es scheint an seinem Platz auf und verblasst dort wieder. Nichts wächst oder rutscht dabei, das Eingabefeld darunter bleibt stehen. */
 let bandWeg = false, bandLauf = null;
 function zeigeBand(weich, warte = 0) {
   const an = istTag(ort) && (KLEIN || (!app.classList.contains('tastatur') && (BREIT.matches || ort !== jetzt || band.zieht || canvas.matches(':focus-visible')))); if (an === !bandWeg) return;
-  const lauf = bandLauf, von = lauf || !bandWeg ? [strahl.offsetHeight, +getComputedStyle(strahl).opacity, parseFloat(getComputedStyle(strahl).marginBottom)] : [0, 0, 0]; bandWeg = !an; bandLauf = null; lauf?.cancel(); wurzel.classList.remove('ohneband');
+  const lauf = bandLauf, von = lauf || !bandWeg ? +getComputedStyle(strahl).opacity : 0; bandWeg = !an; bandLauf = null; lauf?.cancel(); wurzel.classList.remove('ohneband');
   if (!weich || RUHIG.matches || KLEIN || BREIT.matches || !strahl.animate) { wurzel.classList.toggle('ohneband', !an); return; }
-  const quer = getComputedStyle(fuss).display === 'flex', nach = an ? [strahl.offsetHeight, 1, parseFloat(getComputedStyle(strahl).marginBottom)] : [0, 0, 0], f = ([h, o, m]) => (quer ? { opacity: o } : { height: `${h}px`, opacity: o, marginBottom: `${m}px`, overflow: 'clip' });
-  const a = bandLauf = strahl.animate([f(von), f(nach)], { duration: 300, delay: warte, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' });
+  const a = bandLauf = strahl.animate([{ opacity: von }, { opacity: an ? 1 : 0 }], { duration: an ? 420 : 260, delay: warte, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'both' });
   a.onfinish = () => { if (bandLauf !== a) return; bandLauf = null; wurzel.classList.toggle('ohneband', !an); a.cancel(); };
 }
 canvas.addEventListener('blur', () => zeigeBand(true));
@@ -86,7 +85,7 @@ function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = fa
   if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); if (klapp !== 'bald') klapp = ''; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
   wurzel.classList.toggle('zeitlos', !tag);
-  if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still }); }
+  if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still || (bandWeg && !bandLauf) }); } // unsichtbar rutscht es nicht erst hin
   zeigeBand(anders && !still); faerbeRand(); zeichne(); ordne(); zeichneRest();
   if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (!vomBand && !still) merkeWeg(); }
 }

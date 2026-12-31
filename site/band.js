@@ -34,9 +34,10 @@ export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos 
     let t = tagVon(von);
     for (let n = von; n <= bis; n++, t = plus(t, 1)) {
       const l = x(n - .5), w = x(n + .5) - l; if (l + w < 0 || l > W) continue;
-      const e = Math.max(0, 1 - Math.abs(n - p)), luecke = Math.min(1.6, w * .45, Math.max(.7, .7 + (w - 2.8) * .4)) /* ohne Stufe, sonst zuckt das Band; nie breiter als der Tag selbst */, ww = w - luecke, y = 6 - 6 * e, h = hb - 6 + 12 * e, f = farben[tagNr(t)], voll = istVoll(t);
+      const e = Math.max(0, 1 - Math.abs(n - p)), luecke = Math.min(1.6, w * .45, Math.max(.7, .7 + (w - 2.8) * .4)) /* ohne Stufe, sonst zuckt das Band; nie breiter als der Tag selbst */, ww = w - luecke,
+        nah = Math.exp(-Math.max(0, Math.abs(n - p) - 1) / (jahrlang ? 3 : 4)), kurz = (hb - 6) * (1 - nah) * (1 - e) * (jahrlang ? .24 : .34) /* nach außen flacher und blasser, damit nur der gewählte Tag den Blick zieht */, y = 6 - 6 * e + kurz / 2, h = hb - 6 + 12 * e - kurz, f = farben[tagNr(t)], voll = istVoll(t);
       g.beginPath(); g.roundRect(l + luecke / 2, y, ww, h, Math.min(ww / 2, 3.5 + 5.5 * e));
-      if (e < .99) { g.fillStyle = voll ? f.voll : f.leer; g.fill(); } // in der Mitte nicht darunter, sonst schimmert der Rand
+      if (e < .99) { g.globalAlpha = jahrlang ? .5 + .4 * nah : .34 + .5 * nah; g.fillStyle = voll ? f.voll : f.leer; g.fill(); g.globalAlpha = 1; } // in der Mitte nicht darunter, sonst schimmert der Rand
       if (e) {
         const s = t === pegelTag ? pegel : stand(t), da = e * e * (3 - 2 * e), oben = y + h * (1 - s), mitte = l + w / 2;
         g.save(); g.clip(); g.globalAlpha = da; g.fillStyle = f.grund; g.fillRect(l, y, w, h); g.globalAlpha = 1; g.restore();
@@ -46,7 +47,7 @@ export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos 
           for (const [farbe, a, b] of [[f.tinte, y - 9, oben], [f.aufVoll, oben, y + h + 9]]) { if (b <= a) continue; g.save(); g.beginPath(); g.rect(l, a, w, b - a); g.clip(); g.globalAlpha = Math.max(0, e * 2 - 1); g.fillStyle = farbe; g.fillText(tagImMonat(t), mitte, y + h / 2 + (breit > 40 ? 6 : 5.4)); g.restore(); }
         }
       }
-      if (n === heuteNr && e < .5) { g.globalAlpha = 1 - 2 * e; g.beginPath(); g.arc(l + w / 2, hb + 4.5, 1.9, 0, 7); g.fillStyle = f.tinte; g.fill(); g.globalAlpha = 1; } // Punkt: hier ist heute
+      if (n === heuteNr && e < .5) { g.globalAlpha = 1 - 2 * e; g.beginPath(); g.arc(l + w / 2, y + h + 4.5, 1.9, 0, 7); g.fillStyle = f.tinte; g.fill(); g.globalAlpha = 1; } // Punkt: hier ist heute
     }
     if (jahrlang) {
       const jahr = jahrVon(tagVon(Math.round(p))), schrift = getComputedStyle(canvas); g.font = `500 13px "Tagein Text", system-ui`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = schrift.color;

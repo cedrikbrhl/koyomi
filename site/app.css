@@ -170,10 +170,12 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .plus{width:38px;height:38px;border-radius:50%;background:var(--akzent);display:grid;place-items:center;flex:none;transition:transform .2s var(--weich)}.plus svg{width:18px;stroke:var(--aufakzent);stroke-width:2.2;stroke-linecap:round;fill:none}.plus:active{transform:scale(.92)}
 .strahl{position:relative;margin-bottom:8px}.band{display:block;width:100%;touch-action:none;cursor:ew-resize;color:var(--leise)}
 /* Der Knopf blendet das Band unter sich aus, damit nichts durch ihn hindurchläuft. Auf schmalen Geräten wird der Übergang kürzer, damit der gewählte Tag frei bleibt. */
-.zuheute{position:absolute;right:0;top:1px;bottom:3px;padding:0 var(--rand) 0 clamp(10px,50% - 141px,44px);display:flex;align-items:center;touch-action:none;background:linear-gradient(90deg,oklch(from var(--grund) l c h/0),var(--grund) 34px);transition:opacity .2s,visibility .2s}.zuheute:not(.da){opacity:0;visibility:hidden}
+.zuheute{position:absolute;right:0;top:1px;bottom:0;padding:0 var(--rand) 3px clamp(10px,50% - 141px,44px);display:flex;align-items:center;touch-action:none;background:linear-gradient(90deg,oklch(from var(--grund) l c h/0),var(--grund) 34px);transition:opacity .2s,visibility .2s}.zuheute:not(.da){opacity:0;visibility:hidden}
 .zuheute span{height:36px;padding:0 15px;border-radius:18px;background:var(--tief);color:var(--akzent);font-size:15px;line-height:36px;font-weight:650;white-space:nowrap}
 .klein .zuheute{display:none}
 .ohneband .strahl{display:none}
+/* Am Telefon bringt das Band seinen Grund selbst mit und blendet ihn mit ein. Läge er unter dem ganzen Fuß, würde es dort auf einen Schlag heller oder dunkler. */
+@media (max-width:479px),(max-width:699px) and (min-height:480px){:root:not(.klein) .fuss:before{display:none}:root:not(.klein) :is(.strahl,.unt){isolation:isolate}:root:not(.klein) :is(.strahl,.unt):before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-26px;bottom:-60px;background:linear-gradient(oklch(from var(--grund) l c h/0),oklch(from var(--grund) l c h/.94) 46px);pointer-events:none}:root:not(.klein) .strahl:before{bottom:-8px}:root:not(.klein) .band{-webkit-mask-image:linear-gradient(90deg,#0000,#000 96px,#000 calc(100% - 96px),#0000);mask-image:linear-gradient(90deg,#0000,#000 96px,#000 calc(100% - 96px),#0000)}}
 .tippt .fuss{display:none}.tastatur .fuss{padding-bottom:10px}
 .tasten{display:none}
 .tippt .tasten{display:flex;flex:none;align-items:center;justify-content:space-between;height:50px;padding:0 8px;background:var(--grund);box-shadow:0 -.5px 0 oklch(from var(--tinte) l c h/.16);z-index:2}
