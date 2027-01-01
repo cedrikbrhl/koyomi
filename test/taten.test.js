@@ -243,3 +243,13 @@ test('Training aus Duo: Die Aufgabe kommt erst kurz danach vom anderen Gerät', 
   x.l.uebernimm([{ k: 'z:neu1', d }], { vomServer: true }); await new Promise((r) => setTimeout(r, 10)); assert.deepEqual(x.bild(), ['oMilch', 'xSport']);
   const y = await auf([['Milch']]); y.t.beiTraining(T, 15); await new Promise((r) => setTimeout(r, 40)); y.l.uebernimm([{ k: 'z:neu1', d }], { vomServer: true }); await new Promise((r) => setTimeout(r, 10)); assert.deepEqual(y.bild(), ['oMilch', 'oSport'], 'viel später nicht mehr');
 });
+test('Jeden Tag: abhaken gilt nur heute, ausblenden gilt für alle', async () => {
+  let tag = T; const l = await oeffneLager({ platte: { async lies() { return []; }, async lege() {} } }), t = macheTaten(l, { jetzt: () => tag }), bild = () => t.taeglich().map((z) => [z.text, t.heuteErledigt(z)]);
+  t.neuTaeglich('  '); assert.deepEqual(bild(), []); const a = t.neuTaeglich(' Shake mit Kreatin '); t.neuTaeglich('Lesen'); assert.deepEqual(bild(), [['Shake mit Kreatin', false], ['Lesen', false]]);
+  t.hakeTaeglich(a.id); assert.deepEqual(bild(), [['Shake mit Kreatin', true], ['Lesen', false]]); t.hakeTaeglich(a.id); assert.equal(bild()[0][1], false); t.hakeTaeglich(a.id);
+  tag = '2026-12-31'; assert.equal(bild()[0][1], false); assert.equal(offenVonVorher(l.zeilen(), tag).length, 0);
+  assert.equal(t.taeglichAn(), true); t.zeigeTaeglich(false); assert.equal(t.taeglichAn(), false); assert.equal(bild().length, 2); t.zeigeTaeglich(true); assert.equal(t.taeglichAn(), true);
+  t.zeigeTaeglich(false); t.neuTaeglich('Dehnen'); assert.equal(t.taeglichAn(), true);
+  t.benenneTaeglich(a.id, 'Shake'); assert.equal(bild()[0][0], 'Shake'); t.benenneTaeglich(a.id, ' '); assert.deepEqual(bild().map((x) => x[0]), ['Lesen', 'Dehnen']);
+  assert.equal(t.holeZeile(a.id), 'taeglich'); assert.equal(bild().length, 3); assert.equal(t.rette(), 0);
+});

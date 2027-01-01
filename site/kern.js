@@ -49,6 +49,8 @@ export function farbe(nr) {
 //   war: Tage, von denen eine Aufgabe weitergeschoben wurde. Dort bleibt sie durchgestrichen mit ›› stehen, wie auf einem Zettel.
 //   ort: ein Tag, die Kennung einer Seite oder SPAETER · fertig: der Tag des Abhakens oder null · tag: nur auf Seiten, „auch an diesem Tag zeigen“
 export const SPAETER = 'spaeter';
+/** Was jeden Tag dran ist, liegt an einem eigenen Ort. `fertig` ist der letzte Tag mit Haken, `ruht` heißt ausgeblendet. Nichts davon zählt als offen. */
+export const TAEGLICH = 'taeglich';
 export const ARTEN = ['aufgabe', 'text', 'titel', 'unter', 'liste', 'seite', 'strich', 'bild'];
 export const istKopf = (z) => z.art === 'titel' || z.art === 'unter';
 export const RUECKSTAND_TAGE = 14;
@@ -344,7 +346,7 @@ export function zuordnung(alt, neu) {
 export function allesAlsText(zeilen, seiten) {
   const teile = [], namen = new Map(seiten.map((s) => [s.id, s.titel]));
   const nimm = (titel, ort) => { const z = zeilenVon(zeilen, ort); if (z.length) teile.push(`# ${titel}\n\n${alsText(z, istTag(ort) ? ort : undefined, (id) => namen.get(id))}\n`); };
-  nimm('Später', SPAETER);
+  nimm('Jeden Tag', TAEGLICH); nimm('Später', SPAETER);
   for (const s of seiten.filter((x) => lebt(x) && !x.vorlage).sort(nachRang)) nimm(s.titel || 'Ohne Titel', s.id);
   for (const t of [...new Set(zeilen.filter((z) => lebt(z) && istTag(z.ort)).map((z) => z.ort))].sort().reverse()) nimm(`${TAGE[wochentag(t)]}, ${datumText(t)} ${jahrVon(t)}`, t);
   return teile.join('\n');

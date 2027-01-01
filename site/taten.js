@@ -1,6 +1,6 @@
 // Koyomi, Taten: alles, was man mit Zeilen und Seiten tun kann. Kennt den Speicher, aber keinen Bildschirm.
 import { MITGEBRACHT, zeilenAus } from './vorlagen.js';
-import { SPAETER, faellig, leseBlattzeile, zuordnung, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, tagesblatt, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
+import { SPAETER, TAEGLICH, faellig, leseBlattzeile, zuordnung, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, tagesblatt, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
 
 export function macheTaten(lager, { jetzt = heute } = {}) {
   const anhang = (id) => { const z = lager.zeile(id); return z ? mitAnhang(lager.von(z.ort), id) : []; };
@@ -292,7 +292,17 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     loescheSeite(id) { lager.tue((t) => { zeilenVon(lager.zeilen(), id).forEach((z) => t.loesche(z.id)); lager.zeilen().filter((z) => lebt(z) && z.art === 'seite' && z.ziel === id).forEach((z) => t.loesche(z.id)); t.loescheSeite(id); }); },
     holeSeite(id) { const am = lager.seite(id).geloescht; lager.tue((t) => { t.seite(id, { geloescht: undefined }); for (const z of lager.zeilen()) if ((z.ort === id || (z.art === 'seite' && z.ziel === id)) && z.geloescht === am) t.zeile(z.id, { geloescht: undefined }); }); },
     /** Zurück aus dem Papierkorb. Gibt es die Seite nicht mehr, kommt die Zeile nach „Später“. */
-    holeZeile(id) { const z = lager.zeile(id); if (z.art === 'seite' && lager.seite(z.ziel)?.geloescht) this.holeSeite(z.ziel); const da = istTag(z.ort) || z.ort === SPAETER || lebt(lager.seite(z.ort)); lager.tue((t) => t.zeile(id, { geloescht: undefined, ...(da ? {} : { ort: SPAETER }) })); return da ? z.ort : SPAETER; },
+    holeZeile(id) { const z = lager.zeile(id); if (z.art === 'seite' && lager.seite(z.ziel)?.geloescht) this.holeSeite(z.ziel); const da = istTag(z.ort) || z.ort === SPAETER || z.ort === TAEGLICH || lebt(lager.seite(z.ort)); lager.tue((t) => t.zeile(id, { geloescht: undefined, ...(da ? {} : { ort: SPAETER }) })); return da ? z.ort : SPAETER; },
+
+    /* ---------- Jeden Tag ---------- */
+    taeglich: () => lager.von(TAEGLICH),
+    /** Ausgeblendet wird immer alles zusammen, damit es auf jedem Gerät gleich ist. */
+    taeglichAn: () => lager.von(TAEGLICH).some((z) => !z.ruht),
+    heuteErledigt: (z) => z.fertig === jetzt(),
+    hakeTaeglich(id) { lager.tue((t) => t.zeile(id, { fertig: lager.zeile(id).fertig === jetzt() ? null : jetzt() })); },
+    zeigeTaeglich(an) { lager.tue((t) => lager.von(TAEGLICH).forEach((z) => t.zeile(z.id, { ruht: an ? undefined : true }))); },
+    neuTaeglich(text) { text = text.trim(); if (!text) return null; return lager.tue((t) => { lager.von(TAEGLICH).forEach((z) => { if (z.ruht) t.zeile(z.id, { ruht: undefined }); }); return t.neueZeile({ ort: TAEGLICH, art: 'aufgabe', text, rang: t.platz(TAEGLICH) }); }); },
+    benenneTaeglich(id, text) { text = text.trim(); const z = lager.zeile(id); if (!lebt(z) || z.text === text) return; lager.tue((t) => (text ? t.zeile(id, { text }) : t.loesche(id))); },
 
     /* ---------- Vorlagen ---------- */
     vorlagen,

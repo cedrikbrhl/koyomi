@@ -126,3 +126,9 @@ test('Am Tag stehen Aufgaben zusammen', () => {
   assert.deepEqual(o('oa', 'n', '', 'ob', '', 'm'), { nach: '0', um: ['3'], weg: ['4'] });
   for (const w of [['oa', 'ob', 'n', '', '', 'm'], ['n', '', 'm'], ['#T', 'n', 'oa'], ['n', '~', 'oa'], ['Mitbringen:', 'oa', 'ob'], ['n', '>oa'], []]) assert.deepEqual([o(...w).um, o(...w).weg], [[], []], w.join());
 });
+test('Jeden Tag: zählt nirgends als Aufgabe und steht im Text', () => {
+  const { TAEGLICH, offenVonVorher, liegenGeblieben, fortschritt, volleTage, suche, allesAlsText } = K;
+  const z = { id: 'k', ort: TAEGLICH, art: 'aufgabe', text: 'Shake mit Kreatin', einzug: 0, rang: 1, fertig: null, am: 1 }, alle = [z];
+  assert.equal(offenVonVorher(alle, '2026-12-30').length, 0); assert.equal(liegenGeblieben(alle, '2026-12-30').length, 0); assert.equal(fortschritt(alle, '2026-12-30').gesamt, 0); assert.equal(volleTage(alle).size, 0);
+  assert.deepEqual(suche(alle, [], 'kreatin', '2026-12-30').zeilen, []); assert.match(allesAlsText(alle, []), /# Jeden Tag\n\n.*Shake mit Kreatin/);
+});
