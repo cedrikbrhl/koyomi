@@ -253,3 +253,21 @@ test('Jeden Tag: abhaken gilt nur heute, ausblenden gilt für alle', async () =>
   t.benenneTaeglich(a.id, 'Shake'); assert.equal(bild()[0][0], 'Shake'); t.benenneTaeglich(a.id, ' '); assert.deepEqual(bild().map((x) => x[0]), ['Lesen', 'Dehnen']);
   assert.equal(t.holeZeile(a.id), 'taeglich'); assert.equal(bild().length, 3); assert.equal(t.rette(), 0);
 });
+
+test('Gewohnheiten: der Verlauf bleibt, Nachtragen, Ziel, Duo setzt Training', async () => {
+  let tag = '2027-01-01'; const l = await oeffneLager({ platte: { async lies() { return []; }, async lege() {} } }), t = macheTaten(l, { jetzt: () => tag }), { getaneTage } = await import('../site/kern.js'), tage = (z) => getaneTage(l.zeile(z.id));
+  const a = t.neuTaeglich('Shake'), b = t.neuTaeglich('Training'); l.tue((x) => x.zeile(a.id, { fertig: '2026-12-31' })); // so hat die vorige Fassung abgehakt
+  t.hakeTaeglich(a.id); assert.deepEqual(tage(a), ['2026-12-31', '2027-01-01'], 'der alte Haken geht nicht verloren'); assert.equal(l.zeile(a.id).fertig, '2027-01-01', 'die vorige Fassung sieht ihn auch');
+  t.hakeTaeglich(a.id); assert.deepEqual(tage(a), ['2026-12-31']); t.hakeTaeglich(a.id); tag = '2027-01-02'; assert.equal(t.heuteErledigt(l.zeile(a.id)), false); t.hakeTaeglich(a.id); assert.deepEqual(tage(a), ['2026-12-31', '2027-01-01', '2027-01-02']);
+  t.hakeTaeglich(a.id, '2026-12-30'); assert.deepEqual(tage(a)[0], '2026-12-30'); assert.equal(l.zeile(a.id).fertig, '2027-01-02'); t.hakeTaeglich(a.id, '2026-12-31'); assert.deepEqual(tage(a), ['2026-12-30', '2027-01-01', '2027-01-02']);
+  t.hakeTaeglich(a.id, '2027-01-03'); assert.equal(tage(a).length, 3, 'morgen geht noch nicht');
+  t.setzeZiel(b.id, 3); assert.equal(l.zeile(b.id).proWoche, 3); t.setzeZiel(b.id, 0); assert.equal(l.zeile(b.id).proWoche, 1); t.setzeZiel(b.id, 7); assert.equal(l.zeile(b.id).proWoche, undefined);
+  assert.equal(t.trainiert('2027-01-01'), false, 'nur die Gewohnheit, keine Aufgabe'); assert.deepEqual([tage(b), tage(a).length], [['2027-01-01'], 3]); t.trainiert('2027-01-01'); assert.deepEqual(tage(b), ['2027-01-01'], 'zweimal gemeldet bleibt es ein Tag');
+});
+
+test('Gewohnheiten: zwei Geräte haken verschiedene Tage ab, beide bleiben', async () => {
+  const neu = () => oeffneLager({ platte: { async lies() { return []; }, async lege() {} } }), iph = await neu(), mac = await neu(), { getaneTage } = await import('../site/kern.js'), T1 = '2027-01-01', T2 = '2027-01-02';
+  const a = macheTaten(iph, { jetzt: () => T1 }).neuTaeglich('Laufen'), d0 = { ...iph.zeile(a.id) }, k = `z:${a.id}`; mac.uebernimm([{ k, d: d0 }], { vomServer: true });
+  await new Promise((r) => setTimeout(r, 3)); macheTaten(iph, { jetzt: () => T1 }).hakeTaeglich(a.id); await new Promise((r) => setTimeout(r, 3)); macheTaten(mac, { jetzt: () => T2 }).hakeTaeglich(a.id);
+  mac.uebernimm([{ k, d: { ...iph.zeile(a.id) } }], { vomServer: true }); assert.deepEqual(getaneTage(mac.zeile(a.id)), [T1, T2]);
+});

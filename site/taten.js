@@ -1,6 +1,6 @@
 // Koyomi, Taten: alles, was man mit Zeilen und Seiten tun kann. Kennt den Speicher, aber keinen Bildschirm.
 import { MITGEBRACHT, zeilenAus } from './vorlagen.js';
-import { SPAETER, TAEGLICH, faellig, leseBlattzeile, zuordnung, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, tagesblatt, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
+import { SPAETER, TAEGLICH, faellig, getan, tagFeld, leseBlattzeile, zuordnung, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, tagesblatt, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
 
 export function macheTaten(lager, { jetzt = heute } = {}) {
   const anhang = (id) => { const z = lager.zeile(id); return z ? mitAnhang(lager.von(z.ort), id) : []; };
@@ -56,9 +56,11 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       lager.tue((t) => t.zeile(id, { fertig: neu }));
       return !ist;
     },
-    /** Duo meldet ein Training: Steht an dem Tag eine offene Aufgabe „Sport“ oder „Training“, ist sie erledigt. Nur genau diese Worte, und je Training nur eine (01.01.2027). */
+    /** Duo meldet ein Training: Steht an dem Tag eine offene Aufgabe „Sport“ oder „Training“, ist sie erledigt. Nur genau diese Worte, und je Training nur eine (01.01.2027). Eine Gewohnheit, die so heißt, bekommt ihren Punkt. */
     trainiert(tag) {
-      const b = tagesblatt(lager.zeilen(), tag), z = [...b.eigene, ...b.vonSeiten].find((x) => x.art === 'aufgabe' && !x.fertig && !x.jaehrlich && ['sport', 'training'].includes(glatt(x.text).replace(/[^a-z0-9]+/g, ' ').trim()));
+      const heisstSo = (x) => ['sport', 'training'].includes(glatt(x.text).replace(/[^a-z0-9]+/g, ' ').trim()), g = lager.von(TAEGLICH).filter((x) => heisstSo(x) && !getan(x, tag));
+      if (g.length) lager.tue((t) => g.forEach((x) => t.zeile(x.id, { [tagFeld(tag)]: 1 })), { still: true });
+      const b = tagesblatt(lager.zeilen(), tag), z = [...b.eigene, ...b.vonSeiten].find((x) => x.art === 'aufgabe' && !x.fertig && !x.jaehrlich && heisstSo(x));
       if (z) lager.tue((t) => t.zeile(z.id, { fertig: tag }), { still: true }); return !!z;
     },
     /** Ein Gerät, das gerade aufwacht, bekommt die Meldung vielleicht vor der Aufgabe. Dann wartet es kurz auf sie. */
@@ -294,12 +296,17 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     /** Zurück aus dem Papierkorb. Gibt es die Seite nicht mehr, kommt die Zeile nach „Später“. */
     holeZeile(id) { const z = lager.zeile(id); if (z.art === 'seite' && lager.seite(z.ziel)?.geloescht) this.holeSeite(z.ziel); const da = istTag(z.ort) || z.ort === SPAETER || z.ort === TAEGLICH || lebt(lager.seite(z.ort)); lager.tue((t) => t.zeile(id, { geloescht: undefined, ...(da ? {} : { ort: SPAETER }) })); return da ? z.ort : SPAETER; },
 
-    /* ---------- Jeden Tag ---------- */
+    /* ---------- Gewohnheiten ---------- */
     taeglich: () => lager.von(TAEGLICH),
     /** Ausgeblendet wird immer alles zusammen, damit es auf jedem Gerät gleich ist. */
     taeglichAn: () => lager.von(TAEGLICH).some((z) => !z.ruht),
-    heuteErledigt: (z) => z.fertig === jetzt(),
-    hakeTaeglich(id) { lager.tue((t) => t.zeile(id, { fertig: lager.zeile(id).fertig === jetzt() ? null : jetzt() })); },
+    heuteErledigt: (z) => getan(z, jetzt()),
+    /** An- oder abhaken, auch nachträglich. Ein Haken aus der ersten Fassung steht nur in `fertig`; er zieht dabei in sein eigenes Feld um. */
+    hakeTaeglich(id, tag = jetzt()) {
+      const z = lager.zeile(id); if (!lebt(z) || tag > jetzt()) return; const war = getan(z, tag), alt = istTag(z.fertig) && z.fertig !== tag ? { [tagFeld(z.fertig)]: 1 } : {};
+      lager.tue((t) => t.zeile(id, { ...alt, [tagFeld(tag)]: war ? undefined : 1, ...(war ? (z.fertig === tag ? { fertig: null } : {}) : tag === jetzt() ? { fertig: tag } : {}) }));
+    },
+    setzeZiel(id, n) { lager.tue((t) => t.zeile(id, { proWoche: n >= 7 ? undefined : Math.max(1, n) })); },
     zeigeTaeglich(an) { lager.tue((t) => lager.von(TAEGLICH).forEach((z) => t.zeile(z.id, { ruht: an ? undefined : true }))); },
     neuTaeglich(text) { text = text.trim(); if (!text) return null; return lager.tue((t) => { lager.von(TAEGLICH).forEach((z) => { if (z.ruht) t.zeile(z.id, { ruht: undefined }); }); return t.neueZeile({ ort: TAEGLICH, art: 'aufgabe', text, rang: t.platz(TAEGLICH) }); }); },
     benenneTaeglich(id, text) { text = text.trim(); const z = lager.zeile(id); if (!lebt(z) || z.text === text) return; lager.tue((t) => (text ? t.zeile(id, { text }) : t.loesche(id))); },

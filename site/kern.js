@@ -51,6 +51,14 @@ export function farbe(nr) {
 export const SPAETER = 'spaeter';
 /** Was jeden Tag dran ist, liegt an einem eigenen Ort. `fertig` ist der letzte Tag mit Haken, `ruht` heißt ausgeblendet. Nichts davon zählt als offen. */
 export const TAEGLICH = 'taeglich';
+// Gewohnheit: eine Zeile mit ort TAEGLICH. Jeder getane Tag ist ein eigenes Feld (an20270101: 1), damit zwei Geräte sich beim Abgleich keinen Tag nehmen.
+//   proWoche: das Ziel, 1 bis 6. Ohne Angabe heißt es täglich. fertig: der zuletzt abgehakte Tag, so wie es die erste Fassung schrieb.
+export const tagFeld = (t) => `an${t.replaceAll('-', '')}`;
+export const getan = (z, tag) => !!z[tagFeld(tag)] || z.fertig === tag;
+export const getaneTage = (z) => [...new Set([...Object.keys(z).filter((f) => z[f] && /^an\d{8}$/.test(f)).map((f) => `${f.slice(2, 6)}-${f.slice(6, 8)}-${f.slice(8)}`), ...(istTag(z.fertig) ? [z.fertig] : [])])].sort();
+export const wocheVon = (t) => { const mo = plus(t, -((wochentag(t) + 6) % 7)); return Array.from({ length: 7 }, (_, i) => plus(mo, i)); };
+export const wochenziel = (z) => (z.proWoche >= 1 && z.proWoche < 7 ? z.proWoche : 7);
+export function wochenstand(z, tag) { const tage = wocheVon(tag).map((t) => ({ tag: t, an: getan(z, t) })), n = tage.filter((t) => t.an).length, ziel = wochenziel(z); return { tage, n, ziel, gut: n >= ziel }; }
 export const ARTEN = ['aufgabe', 'text', 'titel', 'unter', 'liste', 'seite', 'strich', 'bild'];
 export const istKopf = (z) => z.art === 'titel' || z.art === 'unter';
 export const RUECKSTAND_TAGE = 14;
@@ -346,7 +354,7 @@ export function zuordnung(alt, neu) {
 export function allesAlsText(zeilen, seiten) {
   const teile = [], namen = new Map(seiten.map((s) => [s.id, s.titel]));
   const nimm = (titel, ort) => { const z = zeilenVon(zeilen, ort); if (z.length) teile.push(`# ${titel}\n\n${alsText(z, istTag(ort) ? ort : undefined, (id) => namen.get(id))}\n`); };
-  nimm('Jeden Tag', TAEGLICH); nimm('Später', SPAETER);
+  nimm('Gewohnheiten', TAEGLICH); nimm('Später', SPAETER);
   for (const s of seiten.filter((x) => lebt(x) && !x.vorlage).sort(nachRang)) nimm(s.titel || 'Ohne Titel', s.id);
   for (const t of [...new Set(zeilen.filter((z) => lebt(z) && istTag(z.ort)).map((z) => z.ort))].sort().reverse()) nimm(`${TAGE[wochentag(t)]}, ${datumText(t)} ${jahrVon(t)}`, t);
   return teile.join('\n');

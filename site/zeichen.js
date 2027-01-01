@@ -1,5 +1,6 @@
 // Koyomi, Zeichen: Z sind einfache Linien auf 18 × 18, F sind Umrisse auf 24 × 24.
 const Z = {
+  minus: '<path d="M4 9h10"/>',
   verborgen: '<path d="M3.500 7.500c2.800 4 8.200 4 11 0M5.100 9.600L3.900 11.400M9 10.500v2.200M12.900 9.600l1.200 1.800"/>',
   kreis: '<circle cx="9" cy="9" r="5.8"/>',
   heute: '<circle cx="9" cy="9" r="5.5"/><path d="M9 3.5V9"/>', suche: '<circle cx="8" cy="8" r="4.8"/><path d="M11.6 11.6L15 15"/>', plus: '<path d="M9 4v10M4 9h10"/>',

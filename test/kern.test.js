@@ -130,5 +130,16 @@ test('Jeden Tag: zählt nirgends als Aufgabe und steht im Text', () => {
   const { TAEGLICH, offenVonVorher, liegenGeblieben, fortschritt, volleTage, suche, allesAlsText } = K;
   const z = { id: 'k', ort: TAEGLICH, art: 'aufgabe', text: 'Shake mit Kreatin', einzug: 0, rang: 1, fertig: null, am: 1 }, alle = [z];
   assert.equal(offenVonVorher(alle, '2026-12-30').length, 0); assert.equal(liegenGeblieben(alle, '2026-12-30').length, 0); assert.equal(fortschritt(alle, '2026-12-30').gesamt, 0); assert.equal(volleTage(alle).size, 0);
-  assert.deepEqual(suche(alle, [], 'kreatin', '2026-12-30').zeilen, []); assert.match(allesAlsText(alle, []), /# Jeden Tag\n\n.*Shake mit Kreatin/);
+  assert.deepEqual(suche(alle, [], 'kreatin', '2026-12-30').zeilen, []); assert.match(allesAlsText(alle, []), /# Gewohnheiten\n\n.*Shake mit Kreatin/);
+});
+
+test('Gewohnheiten: Woche ab Montag, Ziel je Woche, der alte Haken zählt mit', () => {
+  const { wocheVon, getan, wochenstand, getaneTage } = K;
+  assert.deepEqual(wocheVon('2027-01-01'), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+  assert.equal(wocheVon('2026-12-28')[0], '2026-12-28'); assert.equal(wocheVon('2027-01-03')[0], '2026-12-28');
+  const z = { ort: K.TAEGLICH, art: 'aufgabe', text: 'Laufen', proWoche: 2, an20261229: 1, an20261220: 1, fertig: '2026-12-31' };
+  assert.equal(getan(z, '2026-12-29'), true); assert.equal(getan(z, '2026-12-31'), true); assert.equal(getan(z, '2026-12-30'), false);
+  assert.deepEqual(getaneTage(z), ['2026-12-20', '2026-12-29', '2026-12-31']);
+  const s = wochenstand(z, '2027-01-01'); assert.deepEqual([s.n, s.ziel, s.gut, s.tage.map((t) => +t.an).join('')], [2, 2, true, '0101000']);
+  assert.deepEqual([wochenstand({ ...z, proWoche: undefined }, '2027-01-01').ziel, wochenstand({ ...z, proWoche: 99 }, '2027-01-01').ziel, wochenstand({ ...z, proWoche: 3 }, '2027-01-01').gut], [7, 7, false]);
 });
