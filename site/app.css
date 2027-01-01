@@ -230,7 +230,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .zug{height:22px;flex:none;display:grid;place-items:center}.zug:before{content:"";width:36px;height:5px;border-radius:3px;background:oklch(from var(--leise) l c h/.45)}
 .suchfeld{position:relative;display:flex;align-items:center;gap:9px;height:48px;border-radius:24px;background:var(--feld);box-shadow:var(--kante);padding:0 17px;margin:2px 0 12px;color:var(--tinte);flex:none}.suchfeld input{flex:1;min-width:0;color:var(--tinte);height:100%}
 .koerper{border-radius:26px 26px 0 0;overflow:hidden auto;overscroll-behavior:contain;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);min-height:0}
-.reihe{display:flex;align-items:center;gap:13px;width:100%;min-height:52px;padding:11px 16px;line-height:24px}.reihe.an{background:var(--tief)}.reihe i{color:var(--akzent);flex:none}.reihe i>svg.zn{width:22px;height:22px}.reihe .pfeil{color:var(--leise);opacity:.6;margin-right:-4px}.reihe .pfeil>svg.zn{width:15px;height:15px;stroke-width:2}.reihe .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.reihe em{font-style:normal;color:var(--leise);font-size:14.5px;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reihe.neu{color:var(--akzent)}
+.reihe{display:flex;align-items:center;gap:13px;width:100%;min-height:52px;padding:11px 16px;line-height:24px}.reihe.an{background:var(--tief)}.reihe.hier .n{font-weight:650}.reihe i{color:var(--akzent);flex:none}.reihe i>svg.zn{width:22px;height:22px}.reihe .pfeil{color:var(--leise);opacity:.6;margin-right:-4px}.reihe .pfeil>svg.zn{width:15px;height:15px;stroke-width:2}.reihe .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.reihe em{font-style:normal;color:var(--leise);font-size:14.5px;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reihe.neu{color:var(--akzent)}
 .karte{background:var(--karte);border-radius:26px;overflow:hidden;margin-bottom:16px}.karte>*{position:relative}.karte>*+*:before{content:"";position:absolute;z-index:1;top:0;right:16px;left:calc(var(--ein,51px) + var(--t,0)*22px);height:.5px;background:var(--linie);transform:translateY(-.25px)}
 :is(.karte:has(.mk),.karte:has(.mk)+.karte){--ein:59px}:is(.karte:has(.mk),.karte:has(.mk)+.karte) .reihe i:first-child:has(>.zn){width:30px;justify-content:center}
 .feste{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}.feste .reihe{display:grid;grid-template-columns:1fr auto;gap:9px 0;padding:12px 14px 10px;border-radius:24px;background:var(--karte);font-weight:650}.feste .n{grid-row:2}.feste em{grid-area:1/2;font:650 24px/30px "Tagein Display";color:var(--tinte);max-width:none}
@@ -263,13 +263,13 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
  .nav .zweig button:first-child{padding-left:calc(10px + var(--t,0)*18px)}.nav .zweig:has(.auf) button:first-child{padding-right:30px}.nav .zweig .auf{width:26px;height:26px;min-height:0;margin-top:-13px;padding:0;display:grid;gap:0;border-radius:7px}.nav .zweig .auf svg.zn{width:13px;height:13px}
  .nav .seiten{margin-top:22px}.nav .unten{margin-top:auto;position:sticky;bottom:-10px;background:var(--leiste);padding:6px 0 10px;margin-bottom:-10px;z-index:1}.nav em{margin-left:auto;font-style:normal;font-weight:400;font-size:13.5px;color:var(--leise)}.nav .zieht{background:var(--leiste);box-shadow:var(--schatten);z-index:2}.nav{scroll-padding:12px 0 56px}
  :root:not(.klein) .roller{grid-area:1/2}
- .oben :is(.start,.start+i),.oben:not(:has(.kam,.pfad)){display:none}
+ .oben :is(.start,.start+i,.kam.heute),.oben:not(:has(.kam:not(.heute),.pfad)){display:none}
  :root:not(.klein) .fuss{position:relative;left:auto;right:auto;grid-area:2/2;padding:6px 28px 12px}:root:not(.klein) .fuss:before{top:-26px;bottom:100%;background:linear-gradient(oklch(from var(--grund) l c h/0),var(--grund))}
  :root:not(.klein) .tasten{grid-area:2/2;justify-content:center;gap:10px}:root:not(.klein) .tippt .fuss{display:none}
  :root:not(.klein) .fuss .sk{display:none}:root:not(.klein) .band{-webkit-mask-image:none;mask-image:none}
  :root:not(.klein) .roller{scroll-padding-bottom:0}:root:not(.klein) .inhalt{padding-top:56px;padding-bottom:44px;max-width:660px}
  :root:not(.klein) .rechts{top:4px;bottom:auto}
- :root:not(.klein) .blattseite{container-type:inline-size}:root:not(.klein).zeitlos .kopf:has(.oben :is(.kam,.pfad)) .rechts{top:-3px}
+ :root:not(.klein) .blattseite{container-type:inline-size}:root:not(.klein).zeitlos .kopf:has(.oben :is(.kam:not(.heute),.pfad)) .rechts{top:-3px}
  :root:not(.klein,.zeitlos) h1{font-size:clamp(44px,calc((100cqw - 44px)/6.9),64px);margin-left:-3px;padding-right:44px}:root.zeitlos:not(.klein) h1{font-size:46px}
  :root:not(.klein) .tagname{margin:10px 0 20px}
  :root:not(.klein) .hinweis{left:calc(50% + 116px);border-radius:16px}
@@ -310,7 +310,7 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 .klein :is(.offen,.liegen) li small{max-width:calc(100% - 176px)}.klein :is(.offen,.liegen) li>span{margin-top:-20px;gap:0;align-items:center}.klein :is(.offen,.liegen) li>span .still{padding:2px 7px;margin:0}
 .klein .offenzeile{font-size:14px;padding:3px 0 5px}.klein li{font-size:14.5px;line-height:20px;padding:6px 0}.klein .still{font-size:13.5px}
 .klein .frueher{padding-top:12px}.klein .jahr{margin:0}.klein .zahl{font-size:16px;line-height:22px}.klein .jahr p{font-size:14px;line-height:20px}.klein .jahr p.aufgabe:before{top:5.500px}
-.klein .oben :is(.start,.start+i),.klein .oben:not(:has(.kam,.pfad)){display:none}
+.klein .oben :is(.start,.start+i,.kam.heute),.klein .oben:not(:has(.kam:not(.heute),.pfad)){display:none}
 .klein .fuss{position:relative;left:auto;right:auto;flex:none;padding:0 0 10px}.klein .fuss:before{top:-34px;bottom:100%;background:linear-gradient(oklch(from var(--grund) l c h/0),var(--grund))}.klein .hinweis{font-size:14px;line-height:20px;padding:8px 16px;max-width:calc(100% - 24px)}.klein .hinweis.bleibt{padding-right:4px}.klein .blatt{max-height:calc(100% - 24px)}.klein .reihe{min-height:38px;padding-top:6px;padding-bottom:6px;font-size:15px}.klein .menue button{min-height:32px}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

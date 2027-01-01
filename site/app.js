@@ -74,21 +74,21 @@ const konto = macheKonto({ lager, bilder, beiGehoert: nachHoeren, beiAbgemeldet:
 
 /* ---------- Wo bin ich ---------- */
 const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf jeder Seite war, und woher man kam
-function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false, rasch = false } = {}) {
+function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false, rasch = false, ausListe = false } = {}) {
   if (!istTag(neu) && neu !== SPAETER && !lebt(lager.seite(neu))) neu = jetzt;
   const anders = neu !== ort; schliesse('weg');
-  if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); if (klapp !== 'bald') klapp = ''; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
+  if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : ausListe ? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); if (klapp !== 'bald') klapp = ''; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
   const vonSeite = wurzel.classList.contains('zeitlos'); wurzel.classList.toggle('zeitlos', !tag);
   if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still || vonSeite }); } // auf Seiten ist das Band unsichtbar, danach rutscht es nicht erst hin
   faerbeRand(); zeichne(); ordne(); zeichneRest();
-  if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !rasch && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (rasch) { clearTimeout(raschUhr); raschUhr = setTimeout(() => merkeWeg(true), 150); } else if (!vomBand && !still) merkeWeg(); }
+  if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !rasch && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (rasch) { clearTimeout(raschUhr); raschUhr = setTimeout(() => merkeWeg(true), 150); } else if (!vomBand && !still) merkeWeg(false, ausListe); }
 }
 /** Zu einem Ort und dort zur Zeile, die gemeint war. */
-function geheZeile(o, id) { zeige(o); const e = id && zeilen.querySelector(`[data-id="${id}"]`); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('neu'); setTimeout(() => e.classList.remove('neu'), 900); } }
+function geheZeile(o, id, wie) { zeige(o, wie); const e = id && zeilen.querySelector(`[data-id="${id}"]`); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('neu'); setTimeout(() => e.classList.remove('neu'), 900); } }
 /** `rasch`: Die Pfeiltaste ist gehalten. Dann zählt nur, wo man ankommt, als ein einziger Schritt zurück. */
 let raschUhr = 0;
-function merkeWeg(rasch = false) { const h = ort === jetzt ? '#heute' : `#${ort}`; if (location.hash !== h) { if (rasch) history.replaceState(history.state, '', h); else history.pushState({ von: gemerkt }, '', h); gemerkt = ort; } }
+function merkeWeg(rasch = false, ausListe = false) { const h = ort === jetzt ? '#heute' : `#${ort}`; if (location.hash !== h) { if (rasch) history.replaceState(history.state, '', h); else history.pushState({ von: ausListe ? null : gemerkt }, '', h); gemerkt = ort; } }
 addEventListener('popstate', () => zeige(ausHash(), { zurueck: true }));
 const ausHash = () => { const roh = location.hash.slice(1), h = sicher(() => decodeURIComponent(roh), ''); return !h || h === 'heute' ? jetzt : h; };
 const nacht = matchMedia('(prefers-color-scheme: dark)');
@@ -115,13 +115,16 @@ let kopfWie = '';
 const vonHier = () => (herkunft && herkunft !== ort && (istTag(herkunft) || herkunft === SPAETER || lebt(lager.seite(herkunft))) ? herkunft : null);
 /** Zurück, woher man kam. Hat das System den Verlauf inzwischen vergessen, geht es trotzdem dorthin. */
 let wechsel = 0; function geheZurueck(von) { const war = wechsel; history.back(); setTimeout(() => { if (wechsel === war) zeige(von); }, 400); }
-/** Steht über jeder Seite: der Weg von oben bis hierher, immer in dieser Richtung. Wer von woanders kam, etwa von einem anderen Tag, hat davor einen eigenen Knopf zurück. */
+/** Steht über jeder Seite: wo sie liegt, von „Seiten“ bis zur Seite darüber. „Seiten“ öffnet die Seitenliste (01.01.2027).
+    Wer über einen Link von woanders kam, hat davor einen eigenen Knopf zurück. Aus der Liste geöffnet gibt es keinen, da zählt nur der Ort. */
+const amFon = () => !KLEIN && !BREIT.matches, listenWahl = (o) => ({ ausListe: amFon() && !istTag(o) && o !== SPAETER });
 const wegHier = (id) => (id === SPAETER ? [] : wegZu(baum(), id, vonHier()));
-const fremdHer = (id) => { const von = vonHier(); return von && von !== jetzt && !wegHier(id).includes(von) && !(id !== SPAETER && !istTag(von) && von !== SPAETER && wegZu(baum(), von).includes(id)) ? von : null; };
+const fremdHer = (id) => { const von = vonHier(); return id === SPAETER ? von ?? jetzt : von && !wegHier(id).includes(von) && !(!istTag(von) && von !== SPAETER && wegZu(baum(), von).includes(id)) ? von : null; };
 const zeichneWeg = (id) => {
-  const von = vonHier(), fremd = fremdHer(id), pfeil = () => el('i', { 'aria-hidden': 'true', html: zeichen('rechts') }), geh = (x) => () => (x === von ? geheZurueck(x) : zeige(x));
-  const nav = el('nav.oben', { 'aria-label': 'Weg hierher' }, fremd ? el('button.kam', { 'aria-label': `Zurück zu ${name(fremd)}`, onclick: () => geheZurueck(fremd) }, el('i', { html: zeichen('links') }), el('span', {}, name(fremd))) : null,
-    ...(fremd ? [] : [el('button.start', { onclick: geh(jetzt) }, 'Heute'), pfeil()]), ...wegHier(id).flatMap((x) => [el('button.pfad', { onclick: geh(x) }, name(x)), pfeil()]));
+  const von = vonHier(), fremd = fremdHer(id), vorlage = lager.seite(id)?.vorlage, geh = (x) => () => (x === von ? geheZurueck(x) : zeige(x)), wohin = fremd === jetzt ? 'Heute' : fremd && name(fremd);
+  const stufen = id === SPAETER ? [] : [el('button.start', { 'aria-haspopup': 'dialog', onclick: () => { klappeWeg(wegHier(id)); oeffneBlatt(vorlage ? 'vorlagen' : 'suche'); blatt.zeigeOrt(); } }, vorlage ? 'Vorlagen' : 'Seiten'), ...wegHier(id).map((x) => el('button.pfad', { onclick: geh(x) }, name(x)))];
+  const nav = el('nav.oben', { 'aria-label': 'Hier liegt die Seite' }, fremd ? el(`button.kam${fremd === jetzt ? '.heute' : ''}`, { 'aria-label': `Zurück zu ${wohin}`, onclick: geh(fremd) }, el('i', { html: zeichen('links') }), el('span', {}, wohin)) : null,
+    ...stufen.flatMap((e, i) => [i ? el('i', { 'aria-hidden': 'true', html: zeichen('rechts') }) : null, e]));
   requestAnimationFrame(() => { nav.scrollLeft = 1e4; }); return nav; // passt ein langer Weg nicht, ist sein Ende zu sehen
 };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
@@ -286,7 +289,7 @@ function zeichneNav() {
   if (navOrt !== ort) { navOrt = ort; nav.querySelector('.an')?.scrollIntoView({ block: 'nearest' }); }
 }
 seitenzug(nav, () => nav, zeichneNav);
-function neueSeite() { schliesseBlatt(); const s = taten.neueSeite(''); zeige(s.id); fokusTitel(); }
+function neueSeite() { schliesseBlatt(); const s = taten.neueSeite(''); zeige(s.id, listenWahl(s.id)); fokusTitel(); }
 
 /* ---------- Eingabefeld im kleinen Fenster ---------- */
 function macheEingabe() {
@@ -335,7 +338,7 @@ function oeffneBlatt(sicht = 'suche') {
   /** Seiten tragen eine runde Marke, alles andere ein einfaches Zeichen. Eine Karte fasst zusammen, was zusammengehört. */
   const mk = (s) => ({ marke: bild(s) }), karte = (...k) => el('div.karte', {}, ...k), tiefe = (e, x) => { e.style.setProperty('--t', x.tiefe); return e; };
   const markiere = (i) => { an = i; reihen.forEach((r, n) => r.classList.toggle('an', n === i && !GROB.matches)); if (!GROB.matches) reihen[i]?.scrollIntoView({ block: 'nearest' }); };
-  const geh = (o, id) => () => { schliesseBlatt(); geheZeile(o, id); };
+  const geh = (o, id) => () => { schliesseBlatt(); geheZeile(o, id, listenWahl(o)); };
   const hebeHervor = (text, frage) => { const w = glatt(frage).split(/\s+/)[0], i = text.toLowerCase().indexOf(frage.trim().toLowerCase().split(/\s+/)[0]); if (i < 0 || !w) return text; const l = frage.trim().split(/\s+/)[0].length, von = Math.max(0, i - 40); return el('span', {}, von ? '…' : '', text.slice(von, i), el('mark', {}, text.slice(i, i + l)), text.slice(i + l)); };
   /** Zugeklappt oder weitergetippt: Das Blatt wird nie kleiner, sonst wanderte alles unter dem Finger weg. */
   const halte = (tut) => gleiteHoehe(b, () => { const h = b.offsetHeight; b.style.height = ''; tut(); if (b.offsetHeight < h) b.style.height = `${h}px`; });
@@ -344,7 +347,7 @@ function oeffneBlatt(sicht = 'suche') {
     const q = feld.value; reihen = [];
     if (!q.trim()) {
       koerper.replaceChildren(el('div.feste', {}, reihe({ marke: 'heute' }, 'Heute', '', geh(jetzt)), reihe({ marke: 'spaeter' }, 'Später', aeltere() || '', geh(SPAETER))), el('h3', {}, 'Seiten'),
-        karte(...zweige().map((x) => { const e = ziehbar(reihe(mk(x.s), x.s.titel || 'Ohne Titel', '', geh(x.s.id)), x); return x.kinder ? tiefe(el('div.zweig', {}, e, zweigKnopf(x, neuGemalt)), x) : e; }), reihe('plus', 'Neue Seite', '', neueSeite, '.neu')),
+        karte(...zweige().map((x) => { const e = ziehbar(reihe(mk(x.s), x.s.titel || 'Ohne Titel', '', geh(x.s.id)), x); if (x.s.id === ort) { e.classList.add('hier'); e.setAttribute('aria-current', 'page'); } return x.kinder ? tiefe(el('div.zweig', {}, e, zweigKnopf(x, neuGemalt)), x) : e; }), reihe('plus', 'Neue Seite', '', neueSeite, '.neu')),
         karte(reihe('regler', 'Einstellungen', '', () => { blatt.sicht = 'einstellungen'; blatt.zeichne(); }, '.geh')));
     } else {
       const r = suche(lager.zeilen(), lager.seiten(), q, jetzt), g = leseEingabe(q, jetzt), kinder = [];
@@ -352,7 +355,7 @@ function oeffneBlatt(sicht = 'suche') {
       for (const s of r.seiten) kinder.push(reihe(mk(s), s.titel, ueberSeite(s.id) || 'Seite', geh(s.id)));
       for (const z of r.zeilen) kinder.push(reihe(z.art === 'aufgabe' ? (z.fertig ? 'aufgabe' : 'kreis') : 'menue', hebeHervor(z.text, q), istTag(z.ort) ? kurz(z.ort, jetzt) : name(z.ort), geh(z.ort, z.id)));
       const treffer = kinder.length ? karte(...kinder) : el('p.nichts', {}, 'Dazu steht noch nichts.');
-      koerper.replaceChildren(treffer, karte(reihe('plus', `„${g.text}“ aufschreiben`, g.tag ? naehe(g.tag, jetzt) : 'Heute', () => { const z = taten.lege({ text: g.text, ort: jetzt, tag: g.tag }); schliesseBlatt(); if (z) hinweis(`Eingetragen für ${tagWort(z.ort, jetzt)}`, { name: 'Ansehen', tut: () => zeige(z.ort) }, 4000); }, '.neu'), reihe('blatt', `Neue Seite „${q.trim()}“`, '', () => { const s = taten.neueSeite(q.trim()); schliesseBlatt(); zeige(s.id); }, '.neu')));
+      koerper.replaceChildren(treffer, karte(reihe('plus', `„${g.text}“ aufschreiben`, g.tag ? naehe(g.tag, jetzt) : 'Heute', () => { const z = taten.lege({ text: g.text, ort: jetzt, tag: g.tag }); schliesseBlatt(); if (z) hinweis(`Eingetragen für ${tagWort(z.ort, jetzt)}`, { name: 'Ansehen', tut: () => zeige(z.ort) }, 4000); }, '.neu'), reihe('blatt', `Neue Seite „${q.trim()}“`, '', () => { const s = taten.neueSeite(q.trim()); schliesseBlatt(); zeige(s.id, listenWahl(s.id)); }, '.neu')));
     }
     markiere(0);
   }
@@ -365,9 +368,9 @@ function oeffneBlatt(sicht = 'suche') {
       karte(MAC ? null : reihe('neu', 'Koyomi aktualisieren', neuText, aktualisiere), reihe('korb', 'Papierkorb', '', () => { blatt.sicht = 'papierkorb'; blatt.zeichne(); }, '.geh'), reihe('hilfe', 'Hilfe', '', () => { blatt.sicht = 'hilfe'; blatt.zeichne(); }, '.geh'))]);
   }
   function zeichneVorlagen() {
-    reihen = []; const oeffne = (id) => () => { schliesseBlatt(); zeige(taten.oeffneVorlage(id)); };
+    reihen = []; const oeffne = (id) => () => { schliesseBlatt(); const v = taten.oeffneVorlage(id); zeige(v, listenWahl(v)); };
     const gruppe = (titel, fuer) => { const l = taten.vorlagen().filter((v) => v.fuer === fuer); return l.length ? [el('h3', {}, titel), karte(...l.map((v) => reihe({ marke: v.zeichen || ahne(v.titel) }, v.titel, v.eigen && taten.mitgebracht(v.id) ? 'Angepasst' : '', oeffne(v.id))))] : []; };
-    koerper.replaceChildren(zurueck('Vorlagen', 'einstellungen'), ...gruppe('Für neue Seiten', 'seite'), ...gruppe('Zum Einsetzen mit „/“', 'tag'), karte(reihe('plus', 'Neue Vorlage', '', () => { const n = taten.neueVorlage(); schliesseBlatt(); zeige(n.id); fokusTitel(); }, '.neu')));
+    koerper.replaceChildren(zurueck('Vorlagen', 'einstellungen'), ...gruppe('Für neue Seiten', 'seite'), ...gruppe('Zum Einsetzen mit „/“', 'tag'), karte(reihe('plus', 'Neue Vorlage', '', () => { const n = taten.neueVorlage(); schliesseBlatt(); zeige(n.id, listenWahl(n.id)); fokusTitel(); }, '.neu')));
   }
   function zeichneKorb() {
     reihen = []; const k = lager.papierkorb(), aufSeite = new Set(k.seiten.map((s) => `${s.id}:${s.geloescht}`)), einzeln = k.zeilen.filter((z) => !aufSeite.has(`${z.ort}:${z.geloescht}`) && !(z.art === 'seite' && aufSeite.has(`${z.ziel}:${z.geloescht}`))).slice(0, 100);
@@ -384,7 +387,7 @@ function oeffneBlatt(sicht = 'suche') {
       const um = y - d.getBoundingClientRect().top; if (Math.abs(um) > 1 && !RUHIG.matches) for (const x of koerper.children) x.animate([{ transform: `translateY(${um}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); }, teil = (name, zn, ...inhalt) => el('details.thema', { name: 'hilfe' }, el('summary', { onclick: auf }, el('i', { html: zeichen(zn) }), el('span', {}, name), el('i.pfeil', { html: zeichen('runter') })), ...inhalt);
     koerper.replaceChildren(zurueck('Hilfe', 'einstellungen'), karte(...hilfe({ finger: GROB.matches, mac: !!MAC, fon: !KLEIN && !BREIT.matches }).map((t) => teil(t.name, t.bild, el('dl', {}, ...t.punkte.flatMap(([f, a]) => [el('dt', {}, f), el('dd', {}, a)])))), GROB.matches ? '' : teil('Tasten', 'schraeg', el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}A ${c}A`, 'Alle Zeilen auswählen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)])))));
   }
-  blatt = { sicht, schleier, davor: document.activeElement, zeichne() { if (this.war) gleiteHoehe(b, () => this.male()); else this.male(); }, male() { b.style.height = ''; suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
+  blatt = { zeigeOrt: () => koerper.querySelector('.hier')?.scrollIntoView({ block: 'nearest' }), sicht, schleier, davor: document.activeElement, zeichne() { if (this.war) gleiteHoehe(b, () => this.male()); else this.male(); }, male() { b.style.height = ''; suchzeile.hidden = this.sicht !== 'suche'; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
   feld.addEventListener('input', () => { gleiteHoehe(b, () => { zeichneSuche(); b.style.height = '100%'; }); koerper.scrollTop = 0; }); /* beim ersten Buchstaben wächst es einmal ganz auf, danach steht es still, egal wie viele Treffer kommen */
   schleier.addEventListener('keydown', (e) => { if (!blatt) return; if (e.key === 'Escape') { e.stopPropagation(); if (blatt.sicht !== 'suche' && blatt.sicht !== sicht) { const k = koerper.querySelector('header .rund'); if (k) k.click(); else schliesseBlatt(); } else if (feld.value && blatt.sicht === 'suche') { feld.value = ''; halte(zeichneSuche); } else schliesseBlatt(); } else if (e.isComposing || (blatt.sicht !== 'suche' && e.target.matches('input, button, summary'))) return; else if (!reihen.length) return; else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markiere((an + (e.key === 'ArrowDown' ? 1 : -1) + reihen.length) % reihen.length); } else if (e.key === 'Enter') { e.preventDefault(); reihen[an]?.click(); } });
   const zug = b.firstChild; let y0 = null, um = 0, seit = 0;
