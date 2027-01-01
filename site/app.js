@@ -1,5 +1,5 @@
 // Koyomi, Oberfläche: Tagesblatt, Seiten, Später, Eingabefeld, Suche und Einstellungen. Setzt die Teile zusammen.
-import { SPAETER, abstand, faellig, tagWort, alsText, allesAlsText, datumText, baumListe, erwaehnt, farbe, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagImMonat, tagesblatt, TAGE, volleTage, wochentag, glatt, getaneTage, wocheVon, wochenstand, wochenziel } from './kern.js';
+import { MONATE, SPAETER, abstand, faellig, tagWort, alsText, allesAlsText, datumText, baumListe, erwaehnt, farbe, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagImMonat, tagesblatt, TAGE, volleTage, wochentag, glatt, getaneTage, wocheVon, wochenstand, wochenziel } from './kern.js';
 import { idbPlatte, oeffneLager } from './lager.js';
 import { beschaeftigt, bilderPlatte, macheBilder, nurBilder } from './bilder.js';
 import { macheTaten } from './taten.js';
@@ -55,11 +55,12 @@ function hinweis(text, tat = null, dauer) {
 const nav = el('nav.nav', { 'aria-label': 'Koyomi' }), kopf = el('header.kopf'), offen = el('section.offen'), auswahl = el('section.auswahl', { 'aria-label': 'Mit Vorlage beginnen' }), zeilen = el('div.zeilen'), liegen = el('section.liegen'), weiter = el('section.weiter', { 'aria-label': 'Weitergeschoben' }), frueher = el('aside.frueher', { 'aria-label': 'Früher an diesem Tag' });
 const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, el('div.tage', {}, offen, weiter), zeilen, auswahl, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
 /* Unten steht eine einzige Leiste: Menü, Zeitstrahl, Heute. Geschrieben wird direkt auf der Seite; nur das kleine Fenster am Mac hat ein Feld, dort tippt man sofort los. */
-const canvas = el('canvas.band'), eingabe = KLEIN ? macheEingabe() : null, menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk'), zuHeute = knopf('heute', 'Zu heute', () => zeige(jetzt), 'sk.zuheute'), heutefeld = el('div.heutefeld', {}, zuHeute);
-const strahl = el('div.strahl', {}, canvas), fuss = el('footer.fuss', {}, ...(KLEIN ? [strahl] : [menueKnopf, strahl, heutefeld]));
+const canvas = el('canvas.band'), eingabe = KLEIN ? macheEingabe() : null, menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk');
+const zuHeute = el('button.zuheute', { 'aria-label': 'Zu heute', tabindex: '-1', hidden: true, onclick: () => zeige(jetzt) }); // liegt unsichtbar unter der Mitte des Zeitstrahls, für VoiceOver
+const strahl = el('div.strahl', {}, zuHeute, canvas), fuss = el('footer.fuss', {}, ...(KLEIN ? [strahl] : [menueKnopf, strahl]));
 app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // Das iPhone färbt den Streifen hinter der Uhr nach dem, was oben fest steht. Ohne .himmel behält es die Farbe der vorigen Seite.
 if (KLEIN) app.prepend(kopf, el('div.unt', {}, eingabe.kasten));
-const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg() });
+const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg(), beiMitte: () => zeige(jetzt) });
 if (MAC) addEventListener('contextmenu', (e) => { if (!e.target.closest('textarea,input') && getSelection().isCollapsed) e.preventDefault(); }); // sonst böte das Fenster „Neu laden“ an
 /* Der Fuß schwebt am Telefon über dem Blatt. So viel Platz lässt das Blatt unten frei; beim Schreiben ist er weg, dann bleibt das letzte Maß. */
 new ResizeObserver(() => { if (fuss.offsetHeight) roller.style.setProperty('--fuss', `${fuss.offsetHeight}px`); }).observe(fuss);
@@ -73,16 +74,16 @@ const nachHoeren = () => { raeumeBilder(); gehoert = true; retteBald(15000); };
 const konto = macheKonto({ lager, bilder, beiGehoert: nachHoeren, beiPost: (id, tag) => { if (id.startsWith('duo-')) taten.beiTraining(tag); }, beiAbgemeldet: () => hinweis('Der Abgleich ist aus. Melde dich neu an.', { name: 'Anmelden', tut: () => oeffneBlatt('einstellungen') }, BLEIBT), beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
 
 /* ---------- Wo bin ich ---------- */
-const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf jeder Seite war, und woher man kam
-function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false, rasch = false, ausListe = false } = {}) {
+const rollstand = new Map(); let gemerkt = null, herkunft = null, letzterTag = null; // wo man auf jeder Seite war, und woher man kam
+function zeige(neu, { vomBand = false, sanft = true, still = false, zurueck = false, rasch = false, ausListe = false, rolle = false } = {}) {
   if (!istTag(neu) && neu !== SPAETER && !lebt(lager.seite(neu))) neu = jetzt;
   const anders = neu !== ort; schliesse('weg');
   if (anders) { wechsel++; gemerkt ??= ort; rollstand.set(ort, roller.scrollTop); herkunft = zurueck || still ? history.state?.von ?? null : ausListe ? null : gemerkt; ort = neu; klappeWeg(istTag(ort) || ort === SPAETER ? [] : wegZu(baum(), ort, herkunft)); if (klapp !== 'bald') klapp = ''; if (document.activeElement?.closest?.('.zeilen, .kopf')) document.activeElement.blur(); }
   const tag = istTag(ort);
   const vonSeite = wurzel.classList.contains('zeitlos'); wurzel.classList.toggle('zeitlos', !tag);
-  if (tag) { const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still || vonSeite }); } // auf Seiten ist das Band unsichtbar, danach rutscht es nicht erst hin
+  if (tag) { letzterTag = ort === jetzt ? null : ort; /* heute bleibt heute, auch nach Mitternacht */ const f = farbe(tagNr(ort)); wurzel.style.setProperty('--h', f.h.toFixed(1)); wurzel.style.setProperty('--c', f.c.toFixed(3)); if (!vomBand) band.setze(ort, { sofort: still || vonSeite }); } // auf Seiten ist das Band unsichtbar, danach rutscht es nicht erst hin
   faerbeRand(); zeichne(); ordne(); zeichneRest();
-  if (anders) { roller.scrollTop = zurueck ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !rasch && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (rasch) { clearTimeout(raschUhr); raschUhr = setTimeout(() => merkeWeg(true), 150); } else if (!vomBand && !still) merkeWeg(false, ausListe); }
+  if (anders) { roller.scrollTop = zurueck || rolle ? rollstand.get(ort) || 0 : 0; if (zurueck || still) gemerkt = ort; if (sanft && !rasch && !RUHIG.matches) inhalt.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); if (rasch) { clearTimeout(raschUhr); raschUhr = setTimeout(() => merkeWeg(true), 150); } else if (!vomBand && !still) merkeWeg(false, ausListe); }
 }
 /** Zu einem Ort und dort zur Zeile, die gemeint war. */
 function geheZeile(o, id, wie) { zeige(o, wie); const e = id && zeilen.querySelector(`[data-id="${id}"]`); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('neu'); setTimeout(() => e.classList.remove('neu'), 900); } }
@@ -121,7 +122,7 @@ const amFon = () => !KLEIN && !BREIT.matches, listenWahl = (o) => ({ ausListe: a
 const wegHier = (id) => (id === SPAETER ? [] : wegZu(baum(), id, vonHier()));
 const fremdHer = (id) => { const von = vonHier(); return id === SPAETER ? von ?? jetzt : von && !wegHier(id).includes(von) && !(!istTag(von) && von !== SPAETER && wegZu(baum(), von).includes(id)) ? von : null; };
 const zeichneWeg = (id) => {
-  const von = vonHier(), fremd = fremdHer(id), vorlage = lager.seite(id)?.vorlage, geh = (x) => () => (x === von ? geheZurueck(x) : zeige(x)), wohin = fremd === jetzt ? 'Heute' : fremd && name(fremd);
+  const von = vonHier(), her = fremdHer(id), fremd = amFon() && id !== SPAETER && her && istTag(her) ? null : her /* am Telefon führt das × zum Tag zurück */, vorlage = lager.seite(id)?.vorlage, geh = (x) => () => (x === von ? geheZurueck(x) : zeige(x)), wohin = fremd === jetzt ? 'Heute' : fremd && name(fremd);
   const stufen = id === SPAETER ? [] : [el('button.start', { 'aria-haspopup': 'dialog', onclick: () => { klappeWeg(wegHier(id)); oeffneBlatt(vorlage ? 'vorlagen' : 'suche'); blatt.zeigeOrt(); } }, vorlage ? 'Vorlagen' : 'Seiten'), ...wegHier(id).map((x) => el('button.pfad', { onclick: geh(x) }, name(x)))];
   const nav = el('nav.oben', { 'aria-label': 'Hier liegt die Seite' }, fremd ? el(`button.kam${fremd === jetzt ? '.heute' : ''}`, { 'aria-label': `Zurück zu ${wohin}`, onclick: geh(fremd) }, el('i', { html: zeichen('links') }), el('span', {}, wohin)) : null,
     ...stufen.flatMap((e, i) => [i ? el('i', { 'aria-hidden': 'true', html: zeichen('rechts') }) : null, e]));
@@ -129,7 +130,7 @@ const zeichneWeg = (id) => {
 };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
-  zuHeute.classList.toggle('da', ort !== jetzt); zuHeute.inert = ort === jetzt; zeichneKopf(); zeichneAuswahl(); const tage = () => { zeichneOffen(); zeichneWeiter(); }; if (klapp) gleiteHoehe(offen.parentElement, tage); else tage(); zeichneRingknopf(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe?.platz();
+  zuHeute.hidden = ort === jetzt || !istTag(ort); zeichneKopf(); zeichneAuswahl(); const tage = () => { zeichneOffen(); zeichneWeiter(); }; if (klapp) gleiteHoehe(offen.parentElement, tage); else tage(); zeichneRingknopf(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe?.platz();
   const f = fortschritt(lager.zeilen(), jetzt); sageMac('stand', { offen: f.offen, anteil: f.gesamt ? f.fertig / f.gesamt : -1, zurueck: lager.kannZurueck() });
   document.title = MAC ? 'Koyomi' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Koyomi`;
 }
@@ -150,7 +151,7 @@ function zeichneKopf() {
   const s = seite(), fon = !KLEIN && !BREIT.matches, wie = JSON.stringify([ort, jetzt, fon, s && [s.titel, bild(s), s.am, s.vorlage, s.unter, istMensch(s), [...wegHier(s.id), ...baum().alleEltern(s.id)].map((x) => [x, name(x)])], vonHier() && [herkunft, name(herkunft)]]); if (wie === kopfWie) return;
   const gleicheSeite = s && kopf.dataset.ort === ort; kopfWie = wie; kopf.dataset.ort = ort;
   if (gleicheSeite) { const t = kopf.querySelector('.titel textarea'); if (t.value !== s.titel) { t.value = s.titel; t.parentNode.dataset.t = s.titel; } kopf.querySelector('.seitenzeichen').innerHTML = zeichen(bild(s)); kopf.querySelector('.oben').replaceWith(zeichneWeg(s.id)); kopf.querySelector('.tagname').replaceWith(seitenZeile(s)); return; }
-  const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr);
+  const mehr = knopf('mehr', 'Mehr', (e) => mehrMenue(e.currentTarget), 'rund.mehr'), rechts = el('div.rechts', {}, KLEIN && MAC ? knopf('fenster', 'Im großen Fenster öffnen', () => sageMac('gross', { ort })) : null, mehr, fon && !istTag(ort) ? knopf('weg', 'Seite schließen', () => { const t = letzterTag ?? jetzt; if (vonHier() === t) geheZurueck(t); else zeige(t, { rolle: true }); }, 'rund.schliessen') : null);
   if (istTag(ort) && fon) { // Am Telefon steht oben nur Text. Datum und Wochentag sind ein Knopf: Kalender, darunter alles, was man mit dem Tag tun kann.
     const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, Kalender und Aktionen`, 'aria-haspopup': 'dialog', onclick: () => zeigeKalender({ bei: wo, tag: ort, voll, waehle: (t) => zeige(t), taten: aktionen(wo, false), titel: datumText(ort), auf: () => wo.classList.add('auf'), zu: () => wo.classList.remove('auf') }) }, datumText(ort));
     const wo = el('div.tagkopf', {}, el(`h1${ort === jetzt ? '' : '.anders'}`, {}, datum), el('p.tagname', {}, ...[untertitel()].flat(), el('i', { html: zeichen('runter') }))); kopf.replaceChildren(wo);
@@ -254,11 +255,11 @@ function zeichneOffen() {
   const aelter = offenAuf ? aeltere() : 0;
   offen.replaceChildren(klappzeile('offen', `${l.length} offen`), ...(offenAuf ? [aufgabenListe(l, tagKnoepfe), l.length > 1 ? el('div.alle', {}, ...[['heute', jetzt], ['morgen', plus(jetzt, 1)]].map(([wort, t]) => el('button.still', { onclick: () => holeAuf(l.map((z) => z.id), t) }, `Alle auf ${wort}`))) : null, aelter ? el('button.still.leise.aelter', { onclick: () => zeige(SPAETER) }, `${aelter} ältere unter „Später“`) : null].filter(Boolean) : []));
 }
-/* Gewohnheiten: Auf heute steht nur ein kleines Zeichen aus Ringen, am Telefon im Heute-Knopf unten, sonst neben dem Wochentag. Antippen öffnet das Blatt, gedrückt halten hakt sofort ab. Jeder Ring ist eine Gewohnheit und schließt sich, wenn ihr Ziel der Woche geschafft ist. */
+/* Gewohnheiten: Nur ein kleines Zeichen aus Ringen, am Telefon immer unten rechts, sonst auf heute neben dem Wochentag. Antippen öffnet das Blatt, gedrückt halten hakt sofort ab. Jeder Ring ist eine Gewohnheit und schließt sich, wenn ihr Ziel der Woche geschafft ist. */
 const HAKEN = '<svg viewBox="0 0 22 22"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>', WTAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], RINGE = 4;
 const zielText = (n) => (n >= 7 ? 'Täglich' : `${n}× pro Woche`);
 /** Jede Gewohnheit hat ihre Farbe, aus den Farben des Jahres: Ring, Punkte und Verlauf gehören so zusammen. */
-const ringfarbe = (e, i) => { const f = farbe([274, 118, 14, 350][i] ?? 1); if (i >= 0 && i < RINGE) e.style.setProperty('--rf', `oklch(.735 ${(.13 * (.35 + .65 * f.c)).toFixed(3)} ${f.h.toFixed(1)})`); else e.style.removeProperty('--rf'); return e; };
+const ringfarbe = (e, i) => { const f = farbe([274, 118, 14, 350][i] ?? 1); if (i >= 0 && i < RINGE) e.style.setProperty('--rf', `oklch(var(--rl) calc(var(--rc)*${(.35 + .65 * f.c).toFixed(3)}) ${f.h.toFixed(1)})`); else e.style.removeProperty('--rf'); return e; };
 function macheRinge() {
   const e = el('i.ringe', { 'aria-hidden': 'true' }); let war = 0;
   return { e, setze(l, leer = false, ab = 0) {
@@ -268,33 +269,35 @@ function macheRinge() {
   } };
 }
 const kleineRinge = macheRinge(), ringKnopf = el('button.ringknopf', { onclick: () => oeffneBlatt('ringe') }, kleineRinge.e);
-let halter = null; haltbar(ringKnopf); haltbar(zuHeute);
+let halter = null; haltbar(ringKnopf);
 function zeichneRingknopf() {
-  const l = taten.taeglichAn() ? taten.taeglich() : [], unten = !KLEIN && !BREIT.matches, da = ort === jetzt && l.length > 0; blatt?.stand?.(); halter?.stand();
-  if (!l.length || (!unten && !da)) { ringKnopf.remove(); return; }
+  const l = taten.taeglichAn() ? taten.taeglich() : [], unten = !KLEIN && !BREIT.matches; blatt?.stand?.(); halter?.stand();
+  if (!l.length || (!unten && ort !== jetzt)) { ringKnopf.remove(); return; }
   kleineRinge.setze(l); ringKnopf.setAttribute('aria-label', `Gewohnheiten: ${l.map((z) => { const s = wochenstand(z, jetzt); return `${z.text} ${s.n} von ${s.ziel}`; }).join(', ')}`);
-  ringKnopf.classList.toggle('sk', unten); ringKnopf.classList.toggle('da', da); ringKnopf.inert = !da; const platz = unten ? heutefeld : kopf; if (ringKnopf.parentNode !== platz) platz.append(ringKnopf);
+  ringKnopf.classList.toggle('sk', unten); const platz = unten ? fuss : kopf; if (ringKnopf.parentNode !== platz) platz.append(ringKnopf);
 }
 /** Gedrückt halten: Die Gewohnheiten steigen aus dem Knopf auf. Auf eine ziehen und loslassen hakt sie für heute ab. Wer ohne Ziehen loslässt, kann in Ruhe tippen; daneben geht es zu. Geht an jedem Tag. */
 function haltbar(k) {
   let uhr = 0, von = null, gehalten = false; const los = () => { clearTimeout(uhr); k.classList.remove('haelt'); von = null; }, auf = () => { gehalten = true; k.classList.remove('haelt'); zeigeHalter(k); };
-  k.addEventListener('pointerdown', (e) => { gehalten = false; if (e.button || !e.isPrimary || !taten.taeglichAn() || halter) return; von = { x: e.clientX, y: e.clientY }; try { k.setPointerCapture(e.pointerId); } catch { /* schon wieder weg */ } k.classList.add('haelt'); uhr = setTimeout(auf, 320); });
-  k.addEventListener('pointermove', (e) => { if (!von) return; if (halter) halter.ziele(e.clientY); else if (Math.hypot(e.clientX - von.x, e.clientY - von.y) > 12) los(); });
-  k.addEventListener('pointerup', (e) => { const zog = von && gehalten; los(); if (zog) halter?.lasse(e.clientY); }); k.addEventListener('pointercancel', () => { const zog = von && gehalten; los(); if (zog) halter?.zu(); });
+  k.addEventListener('pointerdown', (e) => { gehalten = false; if (e.button || !e.isPrimary || e.pointerType === 'mouse' || !taten.taeglichAn() || halter) return; von = { x: e.clientX, y: e.clientY }; try { k.setPointerCapture(e.pointerId); } catch { /* schon wieder weg */ } k.classList.add('haelt'); uhr = setTimeout(auf, 320); });
+  k.addEventListener('pointermove', (e) => { if (!von) return; if (halter) halter.ziele(e.clientX, e.clientY); else if (Math.hypot(e.clientX - von.x, e.clientY - von.y) > 12) los(); });
+  k.addEventListener('pointerup', (e) => { const zog = von && gehalten; los(); if (zog) { halter?.lasse(e.clientX, e.clientY); setTimeout(() => { gehalten = false; }, 400); } }); k.addEventListener('pointercancel', () => { const zog = von && gehalten; los(); if (zog) halter?.zu(); });
   k.addEventListener('click', (e) => { if (gehalten) { gehalten = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true); // dieser Klick gehört noch zum Halten
-  k.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!GROB.matches && !halter && taten.taeglichAn()) { los(); zeigeHalter(k); } });
+  k.addEventListener('contextmenu', (e) => { e.preventDefault(); if (GROB.matches || halter || !taten.taeglichAn()) return; los(); // mit der Maus ein gewöhnliches Menü: Pfeile, Esc und Fokus wie überall
+    zeigeMenue({ bei: k, rechts: true, titel: 'Gewohnheiten für heute', eintraege: taten.taeglich().map((z) => { const s = wochenstand(z, jetzt); return { name: z.text, kurz: `${s.n} von ${s.ziel}`, an: taten.heuteErledigt(z), tut: () => taten.hakeTaeglich(z.id) }; }) }); });
 }
 function zeigeHalter(k) {
-  const a = app.getBoundingClientRect(), r = k.getBoundingClientRect(), drunter = r.top - a.top < a.height / 2, platz = (drunter ? a.bottom - r.bottom : r.top - a.top) - 40, l = taten.taeglich().slice(0, Math.max(1, Math.floor(platz / 68))); let uhr = 0;
+  const a = app.getBoundingClientRect(), r = k.getBoundingClientRect(), drunter = r.top - a.top < a.height / 2, alle = taten.taeglich(), fremd = ort !== jetzt, platz = (drunter ? a.bottom - r.bottom : r.top - a.top) - (fremd ? 62 : 34), passt = Math.max(2, Math.floor(platz / 50)), l = alle.length > passt ? alle.slice(0, passt - 1) : alle, hoehe = Math.min(68, Math.floor(platz / (l.length + (l.length < alle.length)))); let uhr = 0;
   const zeilen = l.map((z, i) => { const ring = macheRinge(), b = el('button.hr', { role: 'menuitemcheckbox', onclick: () => hake(i) }, el('span', {}, el('b', {}, z.text), el('small')), el('span.hring', {}, ring.e, el('i.hh', { html: HAKEN }))); b.style.setProperty('--n', drunter ? i : l.length - 1 - i); return { id: z.id, b, ring }; });
-  const liste = el('div.hliste', { role: 'menu', 'aria-label': 'Gewohnheiten für heute' }, ...zeilen.map((z) => z.b)), e = el('div.halter', { onpointerdown: () => { neu = true; }, onclick: (x) => { if (!x.target.closest('.hr')) halter?.zu(); } }, liste); let neu = false;
+  if (l.length < alle.length) { const b = el('button.hr.alle', { role: 'menuitem', onclick: () => hake(l.length) }, el('span', {}, el('b', {}, 'Alle')), el('span.hring', { html: zeichen('mehr') })); b.style.setProperty('--n', 0); zeilen.push({ b }); }
+  const liste = el('div.hliste', { role: 'menu', 'aria-label': 'Gewohnheiten für heute' }, fremd ? el('p.fuer', {}, 'Heute') : null, ...zeilen.map((z) => z.b)), e = el('div.halter', { onpointerdown: () => { neu = true; }, onclick: (x) => { if (!x.target.closest('.hr')) halter?.zu(); } }, liste); let neu = false;
   e.addEventListener('click', (x) => { if (!neu && x.detail) { x.stopImmediatePropagation(); x.preventDefault(); } }, true); // der Klick vom Loslassen nach dem Halten zählt nicht, erst ein neuer Tipp
-  liste.style.right = `${Math.max(8, a.right - r.right + (r.width - 54) / 2)}px`; liste.style[drunter ? 'top' : 'bottom'] = `${drunter ? r.bottom - a.top + 10 : a.bottom - r.top + 12}px`;
-  const stand = () => zeilen.forEach(({ id, b, ring }, i) => { const z = lager.zeile(id); if (!lebt(z)) return; const s = wochenstand(z, jetzt), an = taten.heuteErledigt(z); ring.setze([z], false, i); b.classList.toggle('fertig', an); b.setAttribute('aria-checked', String(an)); b.querySelector('small').textContent = s.gut ? 'Woche geschafft' : `${s.n} von ${s.ziel}`; });
-  const bei = (y) => zeilen.findIndex(({ b }) => { const q = b.getBoundingClientRect(); return y >= q.top && y <= q.bottom; }), ziele = (y) => { const n = bei(y); e.classList.toggle('zielt', n >= 0); zeilen.forEach(({ b }, i) => b.classList.toggle('an', i === n)); };
-  const hake = (i) => { const gut = () => wochenstand(lager.zeile(zeilen[i].id), jetzt).gut, vor = gut(); taten.hakeTaeglich(zeilen[i].id); stand(); if (!vor && gut() && !RUHIG.matches) zeilen[i].b.lastChild.animate([{ scale: 1 }, { scale: 1.24 }, { scale: 1 }], { duration: 520, delay: 260, easing: 'cubic-bezier(.3,.7,.2,1)' }); };
+  liste.style.setProperty('--z', `${hoehe}px`); liste.style.right = `${Math.max(8, a.right - r.right + (r.width - 54) / 2)}px`; liste.style[drunter ? 'top' : 'bottom'] = `${drunter ? r.bottom - a.top + 10 : a.bottom - r.top + 12}px`;
+  const stand = () => zeilen.forEach(({ id, b, ring }, i) => { const z = id && lager.zeile(id); if (!lebt(z)) return; const s = wochenstand(z, jetzt), an = taten.heuteErledigt(z); ring.setze([z], false, i); b.classList.toggle('fertig', an); b.setAttribute('aria-checked', String(an)); b.querySelector('small').textContent = s.gut ? 'Woche geschafft' : `${s.n} von ${s.ziel}`; });
+  const bei = (x, y) => zeilen.findIndex(({ b }) => { const q = b.getBoundingClientRect(); return y >= q.top && y <= q.bottom && x >= q.left - 24; }), ziele = (x, y) => { const n = bei(x, y); e.classList.toggle('zielt', n >= 0); zeilen.forEach(({ b }, i) => b.classList.toggle('an', i === n)); };
+  const hake = (i) => { if (!zeilen[i].id) { weg(); oeffneBlatt('ringe'); return; } const gut = () => wochenstand(lager.zeile(zeilen[i].id), jetzt).gut, vor = gut(); taten.hakeTaeglich(zeilen[i].id); stand(); if (!vor && gut() && !RUHIG.matches) zeilen[i].b.lastChild.animate([{ scale: 1 }, { scale: 1.24 }, { scale: 1 }], { duration: 520, delay: 260, easing: 'cubic-bezier(.3,.7,.2,1)' }); };
   const taste = (x) => { if (x.key === 'Escape') { x.preventDefault(); x.stopPropagation(); halter?.zu(); } }, weg = () => halter?.zu();
-  halter = { stand, ziele, lasse: (y) => { const n = bei(y); if (n < 0) return; hake(n); liste.inert = true; uhr = setTimeout(weg, 950); }, zu() { clearTimeout(uhr); halter = null; removeEventListener('keydown', taste, true); removeEventListener('resize', weg); e.classList.add('geht'); e.inert = true; setTimeout(() => e.remove(), 200); } };
+  halter = { stand, ziele, lasse: (x, y) => { const n = bei(x, y); if (n < 0) return; hake(n); if (!zeilen[n].id) return; liste.inert = true; uhr = setTimeout(weg, 950); }, zu() { clearTimeout(uhr); halter = null; removeEventListener('keydown', taste, true); removeEventListener('resize', weg); e.classList.add('geht'); e.inert = true; setTimeout(() => e.remove(), 200); } };
   addEventListener('keydown', taste, true); addEventListener('resize', weg); app.append(e); stand();
 }
 /** Eine Zeile im Blatt: Der Kreis hakt heute ab, der Name zeigt den Verlauf, die Punkte sind die Woche. Dieselbe Zeile bleibt stehen, damit sich alles bewegen kann. */
@@ -387,7 +390,7 @@ function oeffneBlatt(sicht = 'suche') {
   if (blatt) { blatt.sicht = sicht; blatt.zeichne(); return; } schliesse('weg'); document.querySelector('.hinweis')?.remove();
   const feld = el('input', { type: 'text', placeholder: GROB.matches ? 'Suchen' : 'Suchen oder aufschreiben', 'aria-label': 'Suchen', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }), suchzeile = el('label.suchfeld', {}, el('i', { html: zeichen('suche') }), feld), koerper = el('div.koerper');
   const b = el('div.blatt', { tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Seiten und Suche' }, el('div.zug'), suchzeile, koerper), schleier = el('div.schleier', { onpointerdown: (e) => { daneben = e.target === schleier; if (daneben) e.preventDefault(); }, onclick: (e) => { if (daneben && e.target === schleier) schliesseBlatt(); } }, b); let daneben = false, an = 0, reihen = [];
-  const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: '-1', onpointermove: () => { if (!GROB.matches && an !== i && !app.classList.contains('amZiehen')) markiere(i); } }, el('i', { html: zn.marke ? marke(zn.marke) : zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null, klasse.includes('.geh') ? el('i.pfeil', { html: zeichen('rechts') }) : null); reihen.push(e); return e; };
+  const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: ['ringe', 'gewohnheit'].includes(blatt?.sicht) ? '0' : '-1', onpointermove: () => { if (!GROB.matches && an !== i && !app.classList.contains('amZiehen')) markiere(i); } }, el('i', { html: zn.marke ? marke(zn.marke) : zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null, klasse.includes('.geh') ? el('i.pfeil', { html: zeichen('rechts') }) : null); reihen.push(e); return e; };
   /** Seiten tragen eine runde Marke, alles andere ein einfaches Zeichen. Eine Karte fasst zusammen, was zusammengehört. */
   const mk = (s) => ({ marke: bild(s) }), karte = (...k) => el('div.karte', {}, ...k), tiefe = (e, x) => { e.style.setProperty('--t', x.tiefe); return e; };
   /** Rollt nur die Liste. scrollIntoView rollte die ganze App mit, solange das Blatt noch hereinfährt, und alles hüpfte. */
@@ -437,7 +440,7 @@ function oeffneBlatt(sicht = 'suche') {
   /** Das Blatt hinter den Ringen: groß, darunter zum Abhaken. Beim Öffnen laufen die Ringe einmal voll. */
   function zeichneRinge() {
     reihen = []; const gross = macheRinge(), k = karte(), stand = () => { const l = taten.taeglich(); gross.setze(l); setzeGewohnheiten(k, l, (id) => zeigeVerlauf(id, 'ringe')); };
-    koerper.replaceChildren(zurueck('Gewohnheiten', null), gross.e, k, karte(reihe('regler', 'Bearbeiten', '', () => { blatt.sicht = 'taeglich'; blatt.zeichne(); }, '.geh'))); stand(); blatt.stand = stand;
+    koerper.replaceChildren(zurueck('Gewohnheiten', null), ort !== jetzt ? el('p.fuer', {}, 'Heute') : '', gross.e, k, karte(reihe('regler', 'Bearbeiten', '', () => { blatt.sicht = 'taeglich'; blatt.zeichne(); }, '.geh'))); stand(); blatt.stand = stand;
     if (!blatt.war && !RUHIG.matches) { gross.setze(taten.taeglich(), true); setTimeout(() => { if (gross.e.isConnected) gross.setze(taten.taeglich()); }, 160); }
   }
   /** Eine Gewohnheit: ihr Ziel und die letzten Wochen. Jeder vergangene Tag lässt sich nachtragen. Gezählt wird nur, was getan ist. */
@@ -446,7 +449,7 @@ function oeffneBlatt(sicht = 'suche') {
     const erster = getaneTage(z())[0] ?? jetzt, alle = Math.floor(abstand(wocheVon(erster)[0], jetzt) / 7) + 1, zahl = blatt.ganz === id ? Math.max(5, alle) : 5;
     const wort = el('span', { 'aria-live': 'polite' }), weniger = knopf('minus', 'Seltener', () => setze(-1)), mehr = knopf('plus', 'Öfter', () => setze(1)), summe = el('p.nichts.summe', { 'aria-live': 'polite' });
     const setze = (um) => { taten.setzeZiel(id, Math.min(7, wochenziel(z()) + um)); stand(); };
-    const wochen = Array.from({ length: zahl }, (_, i) => plus(jetzt, -7 * (zahl - 1 - i))).map((t) => ({ t, e: el('div.wo', {}, el('small', {}, kurz(wocheVon(t)[0], jetzt)), ...wocheVon(t).map((tag, i) => el('button', { role: 'checkbox', disabled: tag > jetzt, 'aria-label': `${WTAGE[i]}, ${datumText(tag)}`, onclick: () => { taten.hakeTaeglich(id, tag); stand(); } }, el('i', {}, String(tagImMonat(tag)))))) }));
+    const wochen = Array.from({ length: zahl }, (_, i) => plus(jetzt, -7 * (zahl - 1 - i))).map((t, i, l) => ({ t, e: el('div.wo', {}, el('small', {}, i && wocheVon(l[i - 1])[0].slice(5, 7) === wocheVon(t)[0].slice(5, 7) ? '' : MONATE[+wocheVon(t)[0].slice(5, 7) - 1].slice(0, 3)), ...wocheVon(t).map((tag, i) => el('button', { role: 'checkbox', disabled: tag > jetzt, 'aria-label': `${WTAGE[i]}, ${datumText(tag)}`, onclick: () => { taten.hakeTaeglich(id, tag); stand(); } }, el('i', {}, String(tagImMonat(tag)))))) }));
     const stand = () => {
       if (!lebt(z())) return; const n = wochenziel(z()), s = wochenstand(z(), jetzt), ganz = getaneTage(z()).length; wort.textContent = zielText(n); weniger.disabled = n <= 1; mehr.disabled = n >= 7;
       for (const { t, e } of wochen) { const w = wochenstand(z(), t); e.classList.toggle('gut', w.gut); w.tage.forEach((x, i) => { const k = e.children[i + 1]; k.setAttribute('aria-checked', String(x.an)); k.className = `${x.an ? 'an' : ''}${x.tag === jetzt ? ' jetzt' : ''}`; }); }
@@ -475,7 +478,7 @@ function oeffneBlatt(sicht = 'suche') {
       const um = y - d.getBoundingClientRect().top; if (Math.abs(um) > 1 && !RUHIG.matches) for (const x of koerper.children) x.animate([{ transform: `translateY(${um}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); }, teil = (name, zn, ...inhalt) => el('details.thema', { name: 'hilfe' }, el('summary', { onclick: auf }, el('i', { html: zeichen(zn) }), el('span', {}, name), el('i.pfeil', { html: zeichen('runter') })), ...inhalt);
     koerper.replaceChildren(zurueck('Hilfe', 'einstellungen'), karte(...hilfe({ finger: GROB.matches, mac: !!MAC, fon: !KLEIN && !BREIT.matches }).map((t) => teil(t.name, t.bild, el('dl', {}, ...t.punkte.flatMap(([f, a]) => [el('dt', {}, f), el('dd', {}, a)])))), GROB.matches ? '' : teil('Tasten', 'schraeg', el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}A ${c}A`, 'Alle Zeilen auswählen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)])))));
   }
-  blatt = { zeigeOrt: () => insBild(koerper.querySelector('.hier')), sicht, schleier, davor: document.activeElement, zeichne() { if (this.war) gleiteHoehe(b, () => this.male()); else this.male(); }, male() { if (koerper.contains(document.activeElement)) document.activeElement.blur(); /* ein offenes Feld sichert sich dabei */ b.style.height = ''; suchzeile.hidden = this.sicht !== 'suche'; this.stand = null; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, taeglich: zeichneTaeglichListe, gewohnheit: zeichneGewohnheit, ringe: zeichneRinge, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches || ['taeglich', 'gewohnheit', 'ringe'].includes(this.sicht) ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
+  blatt = { zeigeOrt: () => insBild(koerper.querySelector('.hier')), sicht, schleier, davor: document.activeElement, zeichne() { if (this.war) gleiteHoehe(b, () => this.male()); else this.male(); }, male() { if (koerper.contains(document.activeElement)) document.activeElement.blur(); /* ein offenes Feld sichert sich dabei */ b.style.height = ''; suchzeile.hidden = this.sicht !== 'suche'; this.stand = null; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, taeglich: zeichneTaeglichListe, gewohnheit: zeichneGewohnheit, ringe: zeichneRinge, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); b.setAttribute('aria-label', koerper.querySelector('header b')?.textContent || 'Seiten und Suche'); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches || ['taeglich', 'gewohnheit', 'ringe'].includes(this.sicht) ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
   feld.addEventListener('input', () => { gleiteHoehe(b, () => { zeichneSuche(); b.style.height = '100%'; }); koerper.scrollTop = 0; }); /* beim ersten Buchstaben wächst es einmal ganz auf, danach steht es still, egal wie viele Treffer kommen */
   schleier.addEventListener('keydown', (e) => { if (!blatt) return; if (e.key === 'Escape') { e.stopPropagation(); if (blatt.sicht !== 'suche' && blatt.sicht !== sicht) { const k = koerper.querySelector('header .rund'); if (k) k.click(); else schliesseBlatt(); } else if (feld.value && blatt.sicht === 'suche') { feld.value = ''; halte(zeichneSuche); } else schliesseBlatt(); } else if (e.isComposing || (blatt.sicht !== 'suche' && e.target.matches('input, button, summary'))) return; else if (!reihen.length) return; else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markiere((an + (e.key === 'ArrowDown' ? 1 : -1) + reihen.length) % reihen.length); } else if (e.key === 'Enter') { e.preventDefault(); reihen[an]?.click(); } });
   const zug = b.firstChild; let y0 = null, um = 0, seit = 0;
@@ -627,7 +630,7 @@ if (GROB.matches && !MAC) {
 }
 
 /* ---------- Zeit, Größe, Start ---------- */
-function forme() { if (KLEIN) band.form('ring', 28, 34); else if (BREIT.matches) band.form('jahr', 34, 38); else band.form('ring', 40, 44); }
+function forme() { if (KLEIN) band.form('ring', 28, 34); else if (BREIT.matches) band.form('jahr', 34, 38); else band.form('ring', 40, 44, true); }
 let warBreit = BREIT.matches; const pruefeBreite = () => { if (warBreit === BREIT.matches) return; warBreit = BREIT.matches; forme(); zeichneRest(); };
 BREIT.addEventListener('change', pruefeBreite); addEventListener('resize', pruefeBreite); // die App vom Home-Bildschirm meldet das Drehen nicht immer über die Abfrage
 let weg = 0;
