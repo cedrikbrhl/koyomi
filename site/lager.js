@@ -14,7 +14,7 @@ export function ueberholt({ d, basis }, da) {
   if (schreiber(da) && schreiber(da) === schreiber(d)) return da.am > d.am;
   return basis ? true : da.am > d.am;
 }
-const ZUSAMMEN = [['ort', 'rang', 'einzug'], ['art', 'ziel', 'auch'], ['geloescht', 'leer']];
+const ZUSAMMEN = [['ort', 'rang', 'einzug'], ['art', 'ziel', 'auch', 'bild', 'breite', 'hoehe'], ['geloescht', 'leer']];
 /** Zwei Geräte haben dieselbe Zeile geändert. Jede Änderung zählt, gemessen am letzten gemeinsamen Stand. Haben beide am selben Feld geschrieben, gilt das Neuere; `rest` ist der Text, der dabei sonst verloren ginge. */
 export function fuehreZusammen(basis, hier, dort) {
   if (hier.leer || dort.leer) return { d: hier.leer ? dort : hier, rest: '' };
@@ -105,7 +105,7 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
     }
     for (const [z, text, am] of reste) { // die unterlegene Fassung kommt direkt darunter. Feste Kennung, damit zwei Fenster nicht zwei daraus machen
       const id = `${z.id}-${am.toString(36)}`, k = schluessel('z', id); if (dinge.z.has(id)) continue; const l = zeilenVon([...dinge.z.values()], z.ort), n = l[l.findIndex((x) => x.id === z.id) + 1];
-      lege('z', stempel({ id, ort: z.ort, art: ['seite', 'strich'].includes(z.art) ? 'text' : z.art, text, einzug: z.einzug || 0, fertig: null, rang: rangZwischen(z.rang, n?.rang) ?? z.rang }, uhr())); offen.add(k); neu.push(k);
+      lege('z', stempel({ id, ort: z.ort, art: ['seite', 'strich', 'bild'].includes(z.art) ? 'text' : z.art, text, einzug: z.einzug || 0, fertig: null, rang: rangZwischen(z.rang, n?.rang) ?? z.rang }, uhr())); offen.add(k); neu.push(k);
     }
     if (neu.length) { if (vomServer) fertig(neu, { art: 'fremd', doppelt: reste.length }); else melde({ art: 'fremd' }); }
     return neu.length;
@@ -175,11 +175,15 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
 
     papierkorb: () => ({ seiten: lager.seiten().filter((s) => s.geloescht && !s.leer).sort((a, b) => b.geloescht - a.geloescht), zeilen: lager.zeilen().filter((z) => z.geloescht && z.text.trim() && !z.leer).sort((a, b) => b.geloescht - a.geloescht) }),
     /** Nach 30 Tagen bleibt nur ein leerer Grabstein, damit andere Geräte vom Löschen erfahren. */
+    /** Leert, was länger als 30 Tage im Papierkorb liegt. Gibt zurück, welche Bilder jetzt keine Zeile mehr braucht. */
     raeumeAuf() {
       const alt = jetzt() - PAPIERKORB, weg = (d) => d.geloescht && d.geloescht < alt && !d.leer;
-      if (!lager.zeilen().some(weg) && !lager.seiten().some(weg)) return;
-      lager.tue((t) => { for (const z of lager.zeilen()) if (weg(z)) t.zeile(z.id, { text: '', ort: '', leer: true }); for (const s of lager.seiten()) if (weg(s)) t.seite(s.id, { titel: '', leer: true }); }, { still: true });
+      if (!lager.zeilen().some(weg) && !lager.seiten().some(weg)) return []; const bilder = new Set(lager.zeilen().filter((z) => weg(z) && z.bild).map((z) => z.bild));
+      lager.tue((t) => { for (const z of lager.zeilen()) if (weg(z)) t.zeile(z.id, { text: '', ort: '', leer: true, ...(z.bild ? { bild: undefined } : {}) }); for (const s of lager.seiten()) if (weg(s)) t.seite(s.id, { titel: '', leer: true }); }, { still: true });
+      const noch = lager.bilder(); return [...bilder].filter((x) => !noch.has(x));
     },
+    /** Die Kennungen aller Bilder, die noch in einer Zeile stehen, auch im Papierkorb. */
+    bilder: () => new Set(lager.zeilen().filter((z) => z.bild && !z.leer).map((z) => z.bild)),
     sicherung: () => ({ app: 'tagein', fassung: 1, am: new Date(jetzt()).toISOString(), zeilen: lager.zeilen(), seiten: lager.seiten() }),
     /** Spielt eine Sicherung ein: Neueres auf dem Gerät bleibt, Fehlendes und inzwischen Gelöschtes kommt zurück. */
     spieleEin(s) {
@@ -226,6 +230,7 @@ function saubereZeile(d) {
   for (const f of ['tag', 'von']) if (f in z && !istTag(z[f])) delete z[f];
   if ('war' in z) z.war = Array.isArray(z.war) ? z.war.filter(istTag) : undefined; if ('auch' in z) z.auch = Array.isArray(z.auch) ? z.auch.filter((x) => typeof x === 'string') : undefined;
   if ('ziel' in z && typeof z.ziel !== 'string') delete z.ziel; if ('geboren' in z && !Number.isInteger(z.geboren)) delete z.geboren; if (z.art === 'seite' && !z.ziel) z.art = 'text';
+  if ('bild' in z && typeof z.bild !== 'string') delete z.bild; for (const f of ['breite', 'hoehe']) if (f in z && !(Number.isFinite(z[f]) && z[f] > 0)) delete z[f]; if (z.art === 'bild' && !z.bild && !z.leer) z.art = 'text';
   for (const f in z) if (z[f] === undefined) delete z[f]; return z;
 }
 /** Die Datenbank im Browser. */

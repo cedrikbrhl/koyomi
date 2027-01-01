@@ -9,6 +9,15 @@ service cloud.firestore {
       allow create, update: if selbst() && request.resource.data.keys().hasOnly(['d', 'server'])
         && request.resource.data.d is map && request.resource.data.server == request.time;
     }
+    // Bilder liegen getrennt vom Text, eines je Dokument. Ein Gerät holt sie einzeln, wenn sie zu sehen sind.
+    match /notizen/{uid}/bilder/{id} {
+      function selbst() { return request.auth != null && request.auth.uid == uid; }
+      allow get, delete: if selbst();
+      allow create, update: if selbst() && request.resource.data.keys().hasOnly(['b', 'typ', 'server'])
+        && request.resource.data.b is bytes && request.resource.data.b.size() <= 900000
+        && request.resource.data.typ == 'image/jpeg' && request.resource.data.server == request.time;
+    }
+
     // Der Briefkasten für den Kurzbefehl am iPhone: Wer den langen, zufälligen Zugang kennt, kann etwas einwerfen, sonst nichts.
     // Lesen und leeren kann nur das Konto, dem er gehört.
     match /briefkasten/{zugang} {

@@ -7,18 +7,18 @@ import { el } from './teile.js';
 const MARKE = 'tagein-marke', AN = 'tagein-konto';
 const KURZBEFEHL = 'In Koyomi aufschreiben.shortcut', NETZ = 'Keine Verbindung. Versuch es gleich noch einmal.', ALT = 'Das hat zu lange gedauert. Fang noch einmal an.';
 const grund = (e, sonst) => { const c = `${e?.code} ${e?.message}`; return e?.text || (/network|unavailable|import/i.test(c) ? NETZ : /too-many/.test(c) ? 'Zu viele Versuche. Warte ein paar Minuten.' : /operation-not-allowed/.test(c) ? 'In Firebase noch nicht freigeschaltet.' : /expired|timeout|invalid-multi-factor-session/.test(c) ? ALT : sonst); };
-export function macheKonto({ lager, beiStatus, beiGehoert = () => {}, beiAbgemeldet = () => {} }) {
+export function macheKonto({ lager, bilder, beiStatus, beiGehoert = () => {}, beiAbgemeldet = () => {} }) {
   let leitung = null, abgleich = null, post = null, status = '', nutzer = null, fehler = '', arbeitet = false, schritt = null; // schritt: das Formular, das gerade statt der Übersicht dran ist
   const sage = (s) => { status = s; if (!schritt) beiStatus(); }; // Der Abgleich im Hintergrund wirft kein halb ausgefülltes Feld weg
   async function verbinde() { leitung ??= (await import('./verbindung.js')).oeffneVerbindung(VERBINDUNG); return leitung; }
   function los(n) {
-    nutzer = n; abgleich?.beende(); post?.beende(); abgleich = post = null; if (!n) { schritt = null; sage(''); if (localStorage.getItem(AN)) beiAbgemeldet(); return; }
+    nutzer = n; abgleich?.beende(); post?.beende(); abgleich = post = null; if (!n) { bilder.verbinde(null); schritt = null; sage(''); if (localStorage.getItem(AN)) beiAbgemeldet(); return; }
     const schluessel = `${MARKE}-${n.uid}`; localStorage.setItem(AN, '1');
     if (!lager.zeilen().length && !lager.seiten().length) localStorage.removeItem(schluessel); // Hat das Gerät seine Datenbank verloren, holt es alles neu
     if (!localStorage.getItem(schluessel)) lager.allesNeuSenden();
-    sage(''); abgleich = starteAbgleich({ lager, beiGehoert: () => { beiGehoert(); if (POST && nutzer === n) post ??= starteBriefkasten({ fach: leitung.fach(n.uid), von: lager.von, beiStatus: () => { if (!schritt || schritt === vomIphone) beiStatus(); } }); }, tor: leitung.tor(n.uid), marke: JSON.parse(localStorage.getItem(schluessel) || 'null'), merkeMarke: (m) => localStorage.setItem(schluessel, JSON.stringify(m)), beiStatus: sage });
+    bilder.verbinde(leitung.bilder(n.uid), !localStorage.getItem(schluessel)); sage(''); abgleich = starteAbgleich({ lager, beiGehoert: () => { beiGehoert(); if (POST && nutzer === n) post ??= starteBriefkasten({ fach: leitung.fach(n.uid), von: lager.von, beiStatus: () => { if (!schritt || schritt === vomIphone) beiStatus(); } }); }, tor: leitung.tor(n.uid), marke: JSON.parse(localStorage.getItem(schluessel) || 'null'), merkeMarke: (m) => localStorage.setItem(schluessel, JSON.stringify(m)), beiStatus: sage });
   }
-  const wecke = () => { abgleich?.wecke(); post?.wecke(); };
+  const wecke = () => { abgleich?.wecke(); post?.wecke(); bilder.wecke(); };
   // iOS hält die App kurz nach dem Verlassen an: Was noch wartet, geht deshalb sofort raus.
   document.addEventListener('visibilitychange', () => { if (document.hidden) abgleich?.sende(); else wecke(); }); addEventListener('pagehide', () => abgleich?.sende()); addEventListener('online', wecke);
 
@@ -63,7 +63,7 @@ export function macheKonto({ lager, beiStatus, beiGehoert = () => {}, beiAbgemel
       if (!VERBINDUNG) return el('div.kasten', {}, el('b', {}, 'Nur auf diesem Gerät'));
       if (schritt) return schritt();
       if (nutzer) return el('div.kasten', {}, el('b', {}, 'Abgleich ist an'), el('p', { role: 'status' }, { aktuell: 'Alles ist auf dem neuesten Stand.', sendet: 'Überträgt gerade.', stockt: 'Gerade keine Verbindung.', verweigert: 'Dieses Konto darf hier nicht abgleichen.' }[status] || 'Verbindet sich.'), fehler ? el('p.fehler', { role: 'alert' }, fehler) : null,
-        el('div.zwei', {}, el('button.still', { onclick: async () => { abgleich?.beende(); post?.beende(); abgleich = post = null; localStorage.removeItem(AN); await leitung.abmelden(); nutzer = null; sage(''); } }, 'Abmelden'),
+        el('div.zwei', {}, el('button.still', { onclick: async () => { abgleich?.beende(); post?.beende(); abgleich = post = null; bilder.verbinde(null); localStorage.removeItem(AN); await leitung.abmelden(); nutzer = null; sage(''); } }, 'Abmelden'),
           leitung.codeAn() ? el('button.still', { onclick: () => starte(() => frageWort(async () => { await leitung.codeAus(); schritt = null; })) }, 'Code ausschalten') : CODE ? el('button.still', { onclick: () => starte(schuetze) }, 'Mit Code schützen') : null,
           POST && post ? el('button.still', { onclick: () => { fehler = ''; zeige(vomIphone); } }, 'Vom iPhone aufschreiben') : null));
       const mail = feld('email', 'E-Mail', { type: 'email', autocomplete: 'username' });

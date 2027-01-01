@@ -1,6 +1,7 @@
 // Koyomi, Oberfläche: Tagesblatt, Seiten, Später, Eingabefeld, Suche und Einstellungen. Setzt die Teile zusammen.
 import { SPAETER, abstand, faellig, tagWort, alsText, allesAlsText, datumText, baumListe, erwaehnt, farbe, wegZu, fortschritt, heute, imJahr, istFertig, istTag, jahrVon, kurz, lebt, leseEingabe, liegenGeblieben, naehe, offenVonVorher, plus, rueckblick, seitenbaum, suche, tagNr, tagesblatt, TAGE, volleTage, wochentag, glatt } from './kern.js';
 import { idbPlatte, oeffneLager } from './lager.js';
+import { beschaeftigt, bilderPlatte, macheBilder, nurBilder } from './bilder.js';
 import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
 import { befehl, macheEditor } from './editor.js';
@@ -18,7 +19,7 @@ wurzel.classList.toggle('klein', KLEIN); wurzel.classList.toggle('mac', !!MAC);
 
 const lager = await oeffneLager({ platte: idbPlatte(), notiz: sicher(() => localStorage, null), kanal: sicher(() => new BroadcastChannel('tagein'), null) }).catch((e) => { wurzel.classList.add('bereit'); app.append(el('div.panne', {}, el('b', {}, 'Koyomi kommt gerade nicht an deine Texte.'), el('p', {}, 'Es ist nichts verloren. Meist hilft es, die Seite neu zu laden.'), el('button.still', { onclick: () => location.reload() }, 'Nochmal laden'))); throw e; });
 navigator.storage?.persist?.().catch(() => {});
-const taten = macheTaten(lager);
+const taten = macheTaten(lager), bilder = macheBilder({ platte: bilderPlatte() });
 let jetzt = heute(), ort = jetzt, vollSet = null, staende = new Map(), klapp = ''; // welche Liste unter dem Datum offen ist: 'offen', 'weiter', 'bald' oder keine
 const voll = (t) => (vollSet ??= volleTage(lager.zeilen())).has(t);
 const stand = (t) => { if (!staende.has(t)) { const f = fortschritt(lager.zeilen(), t); staende.set(t, f.gesamt ? .18 + .82 * f.fertig / f.gesamt : voll(t) ? 1 : 0); } return staende.get(t); };
@@ -62,13 +63,14 @@ const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zei
 if (MAC) addEventListener('contextmenu', (e) => { if (!e.target.closest('textarea,input') && getSelection().isCollapsed) e.preventDefault(); }); // sonst böte das Fenster „Neu laden“ an
 /* Der Fuß schwebt am Telefon über dem Blatt. So viel Platz lässt das Blatt unten frei; beim Schreiben ist er weg, dann bleibt das letzte Maß. */
 new ResizeObserver(() => { if (fuss.offsetHeight) roller.style.setProperty('--fuss', `${fuss.offsetHeight}px`); }).observe(fuss);
-const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => jetzt, voll, hinweis, geheZu: (o, x) => geheZeile(o, x?.id), neuDarin: (id) => { zeige(id); fokusTitel(); }, beiFokus, rueckgaengig, nachOben: () => { if (!seite()) return false; fokusTitel(); return true; }, zeigeTag: (t) => { if (istTag(ort)) band.setze(t || ort); } });
+const editor = macheEditor({ wurzel: zeilen, roller, lager, taten, heute: () => jetzt, voll, hinweis, geheZu: (o, x) => geheZeile(o, x?.id), neuDarin: (id) => { zeige(id); fokusTitel(); }, beiFokus, rueckgaengig, nachOben: () => { if (!seite()) return false; fokusTitel(); return true; }, zeigeTag: (t) => { if (istTag(ort)) band.setze(t || ort); }, bilder });
 const tasten = editor.leiste(); app.append(tasten);
 /* Erst hören, was andere Geräte getan haben, dann aufräumen. */
 let gehoert = false, rettUhr = 0; const retteBald = (ms) => { if (gehoert) { clearTimeout(rettUhr); rettUhr = setTimeout(rette, ms); } }; // auch später noch: Ein anderes Gerät kann jederzeit auf eine gelöschte Seite schreiben
 const rette = () => { const n = taten.rette(); if (n) hinweis(`${n === 1 ? 'Eine Zeile lag' : `${n} Zeilen lagen`} auf einer gelöschten Seite. Jetzt unter Später.`, { name: 'Ansehen', tut: () => zeige(SPAETER) }, BLEIBT); };
-const nachHoeren = () => { lager.raeumeAuf(); gehoert = true; retteBald(15000); };
-const konto = macheKonto({ lager, beiGehoert: nachHoeren, beiAbgemeldet: () => hinweis('Der Abgleich ist aus. Melde dich neu an.', { name: 'Anmelden', tut: () => oeffneBlatt('einstellungen') }, BLEIBT), beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
+const raeumeBilder = async () => { try { await bilder.entferne(lager.raeumeAuf() || []); await bilder.fege(lager.bilder()); } catch { /* beim nächsten Mal */ } };
+const nachHoeren = () => { raeumeBilder(); gehoert = true; retteBald(15000); };
+const konto = macheKonto({ lager, bilder, beiGehoert: nachHoeren, beiAbgemeldet: () => hinweis('Der Abgleich ist aus. Melde dich neu an.', { name: 'Anmelden', tut: () => oeffneBlatt('einstellungen') }, BLEIBT), beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
 
 /* ---------- Wo bin ich ---------- */
 const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf jeder Seite war, und woher man kam
@@ -196,6 +198,7 @@ function aktionen(bei, rechts = true) {
     GROB.matches && lager.kannZurueck() && { name: 'Rückgängig', bild: 'zurueck', tut: () => rueckgaengig() },
     offene.length && ort >= jetzt && { name: `${offene.length === 1 ? 'Offenes' : `${offene.length} Offene`} auf ${tagWort(plus(ort, 1), jetzt)}`, bild: 'rechts', tut: () => { taten.aufTag(offene.filter((z) => !offene.some((x) => x !== z && taten.anhang(x.id).some((q) => q.id === z.id))).map((z) => z.id), plus(ort, 1)); hinweis(`Auf ${tagWort(plus(ort, 1), jetzt)} verschoben`, zurueckTat); } },
     lager.von(ort).length > 1 && { name: 'Alles auswählen', bild: 'alles', tut: () => editor.ganz() },
+    { name: 'Bild einfügen', bild: 'foto', tut: () => editor.waehleBild() },
     { name: 'Als Text kopieren', bild: 'kopie', tut: async () => { const t = `# ${istTag(ort) ? `${TAGE[wochentag(ort)]}, ${datumText(ort)} ${jahrVon(ort)}` : name(ort)}\n\n${alsText(l, istTag(ort) ? ort : undefined, (id) => name(id))}\n`; try { await navigator.clipboard.writeText(t); hinweis('Kopiert'); } catch { hinweis('Kopieren hat nicht geklappt', null, 5000); } } },
     istTag(ort) && { name: 'Ein Jahr zurück', bild: 'links', tut: () => zeige(imJahr(ort, jahrVon(ort) - 1)) },
     s?.vorlage && !taten.mitgebracht(s.id) && { name: s.vorlage === 'tag' ? 'Für neue Seiten verwenden' : 'Zum Einfügen mit „/“ verwenden', bild: 'blatt', tut: () => { taten.fuerTage(s.id); } },
@@ -252,7 +255,8 @@ function zeichneLiegen() {
   const l = ort === SPAETER ? liegenGeblieben(lager.zeilen(), jetzt) : []; liegen.hidden = !l.length;
   liegen.replaceChildren(...(l.length ? [el('h2', {}, 'Liegen geblieben'), aufgabenListe(l, tagKnoepfe)] : []));
 }
-const absatz = (z, tag) => el(`p.${z.art}${z.einzug > 0 ? `.e${Math.min(2, z.einzug)}` : ''}${z.art === 'aufgabe' && istFertig(z, tag) ? '.fertig' : ''}`, {}, z.art === 'seite' ? name(z.ziel) : z.text);
+const kleinbild = (z) => { const e = el('div.foto.kleiner', { role: 'img', 'aria-label': 'Bild', style: `--b:${z.breite || 1200}px;--v:${((z.breite || 4) / (z.hoehe || 3)).toFixed(4)}` }); bilder.zeige(e, z.bild); return e; };
+const absatz = (z, tag) => z.art === 'bild' ? kleinbild(z) : el(`p.${z.art}${z.einzug > 0 ? `.e${Math.min(2, z.einzug)}` : ''}${z.art === 'aufgabe' && istFertig(z, tag) ? '.fertig' : ''}`, {}, z.art === 'seite' ? name(z.ziel) : z.text);
 /* Neben einer Seite steht, was in den Tagen über sie geschrieben wurde. */
 function zeichneErwaehnt() {
   const l = seite() ? erwaehnt(lager.zeilen(), ort).filter((x) => istTag(x.ort) || x.ort === SPAETER || lebt(lager.seite(x.ort))) : []; frueher.hidden = !l.length; wurzel.classList.toggle('mitrand', !!l.length); frueher.setAttribute('aria-label', 'Erwähnt');
@@ -362,7 +366,7 @@ function oeffneBlatt(sicht = 'suche') {
   function zeichneKorb() {
     reihen = []; const k = lager.papierkorb(), aufSeite = new Set(k.seiten.map((s) => `${s.id}:${s.geloescht}`)), einzeln = k.zeilen.filter((z) => !aufSeite.has(`${z.ort}:${z.geloescht}`) && !(z.art === 'seite' && aufSeite.has(`${z.ziel}:${z.geloescht}`))).slice(0, 100);
     const r = (zn, titel, tut) => el('div.reihe.korb', {}, el('i', { html: zn.marke ? marke(zn.marke) : zeichen(zn) }), el('span.n', {}, titel), el('button.still', { onclick: () => { tut(); zeichneKorb(); } }, 'Zurückholen'));
-    koerper.replaceChildren(zurueck('Papierkorb', 'einstellungen'), k.seiten.length + einzeln.length ? karte(...k.seiten.map((s) => r(mk(s), s.titel || 'Ohne Titel', () => taten.holeSeite(s.id))), ...einzeln.map((z) => r(z.art === 'aufgabe' ? 'heute' : z.art === 'seite' ? 'offen' : 'menue', z.art === 'seite' ? `Link zu „${z.text}“` : z.text, () => taten.holeZeile(z.id)))) : el('p.nichts', {}, 'Leer'));
+    koerper.replaceChildren(zurueck('Papierkorb', 'einstellungen'), k.seiten.length + einzeln.length ? karte(...k.seiten.map((s) => r(mk(s), s.titel || 'Ohne Titel', () => taten.holeSeite(s.id))), ...einzeln.map((z) => r(z.art === 'aufgabe' ? 'heute' : z.art === 'seite' ? 'offen' : z.art === 'bild' ? 'foto' : 'menue', z.art === 'seite' ? `Link zu „${z.text}“` : z.text, () => taten.holeZeile(z.id)))) : el('p.nichts', {}, 'Leer'));
   }
   /** Zugeklappte Abschnitte, immer nur einer offen. Die Tasten stehen dort, wo es eine Tastatur gibt. */
   function zeichneHilfe() {
@@ -404,7 +408,7 @@ addEventListener('keydown', (e) => {
   if (befehl(e) && k === 'z' && !imFeld) { e.preventDefault(); rueckgaengig(e.shiftKey); return; }
   if (befehl(e) && (k === 'k' || k === 'f') && !e.shiftKey) { e.preventDefault(); if (blatt) schliesseBlatt(); else oeffneBlatt(); return; }
   if (befehl(e) && k === 'j') { e.preventDefault(); schliesseBlatt(); zeige(jetzt); return; }
-  if (blatt || schwebendes()) return;
+  if (blatt || schwebendes() || beschaeftigt()) return;
   if (MAC && befehl(e) && !e.shiftKey && !e.altKey && (e.key === '[' || e.key === ']')) { e.preventDefault(); if (e.key === '[') history.back(); else history.forward(); return; }
   if (e.altKey && !befehl(e) && !e.ctrlKey && istTag(ort) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !t.value && !e.defaultPrevented) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1), { rasch: e.repeat }); return; }
   if (e.key === 'Escape' && KLEIN) { sageMac('zu'); return; }
@@ -492,7 +496,7 @@ const schreibtGerade = () => !!document.activeElement?.matches?.('textarea,input
 async function ladeNeu(sage = false) { await lager.gespeichert(); if (sage) sicher(() => sessionStorage.setItem('koyomi-neu', '1')); location.reload(); }
 function neueFassung() {
   if (!neuDa || sucht) return;
-  if (!schreibtGerade() && !blatt && !schwebendes() && (document.hidden || (letzteTat < sichtbarSeit && Date.now() - sichtbarSeit < 15e3))) { ladeNeu(); return; }
+  if (!schreibtGerade() && !blatt && !schwebendes() && !beschaeftigt() && (document.hidden || (letzteTat < sichtbarSeit && Date.now() - sichtbarSeit < 15e3))) { ladeNeu(); return; }
   hinweis('Es gibt eine neue Version von Koyomi', { name: 'Laden', tut: () => ladeNeu(true) }, BLEIBT);
 }
 const setzeNeuText = (t) => { neuText = t; if (blatt?.sicht === 'einstellungen') { const r = koerperReihe(); if (r) { let e = r.querySelector('em'); if (!e) r.append(e = el('em', { role: 'status' })); e.textContent = t; } } };
@@ -549,3 +553,14 @@ if (!KLEIN) sicher(() => {
 });
 sichereTaeglich(); konto.starte();
 starteFassung();
+
+/* ---------- Bilder hineinziehen und einfügen ---------- */
+{
+  const mitDatei = (e) => e.dataTransfer?.types.includes('Files'); let ziel = null;
+  const markiere = (e) => { const z = e && [...zeilen.querySelectorAll('.z:not(.fremd,.aufgabe)')].filter((q) => q.getBoundingClientRect().top < e.clientY).at(-1) || null; if (z === ziel) return; ziel?.classList.remove('drunter'); ziel = z; z?.classList.add('drunter'); };
+  addEventListener('dragover', (e) => { if (!mitDatei(e)) return; e.preventDefault(); const geht = !blatt && !editor.imGanzen; e.dataTransfer.dropEffect = geht ? 'copy' : 'none'; markiere(geht ? e : null); });
+  addEventListener('dragleave', (e) => { if (!e.relatedTarget) markiere(null); });
+  addEventListener('drop', (e) => { if (!mitDatei(e)) return; e.preventDefault(); const nach = ziel?.dataset.id; markiere(null); if (!blatt && !editor.imGanzen) editor.fuegeBilder(e.dataTransfer.files, nach); });
+  document.addEventListener('beforepaste', (e) => { if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) || document.activeElement.readOnly) e.preventDefault(); }); // sonst bleibt „Einsetzen“ in Safari grau, solange kein Feld den Fokus hat
+  document.addEventListener('paste', (e) => { if (blatt || schwebendes() || beschaeftigt() || editor.imGanzen || e.defaultPrevented || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) || !nurBilder(e.clipboardData)) return; e.preventDefault(); editor.fuegeBilder(e.clipboardData.files); });
+}

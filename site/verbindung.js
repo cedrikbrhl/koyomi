@@ -4,7 +4,7 @@
 import { ueberholt } from './lager.js';
 import { initializeApp } from './firebase/firebase-app.js';
 import { EmailAuthProvider, TotpMultiFactorGenerator, browserLocalPersistence, connectAuthEmulator, getMultiFactorResolver, indexedDBLocalPersistence, initializeAuth, multiFactor, onAuthStateChanged, reauthenticateWithCredential, reload, sendEmailVerification, signInWithEmailAndPassword, signOut } from './firebase/firebase-auth.js';
-import { Timestamp, collection, connectFirestoreEmulator, doc, initializeFirestore, onSnapshot, orderBy, query, runTransaction, serverTimestamp, where } from './firebase/firebase-firestore.js';
+import { Bytes, Timestamp, collection, connectFirestoreEmulator, doc, getDocFromServer, initializeFirestore, onSnapshot, orderBy, query, runTransaction, serverTimestamp, where } from './firebase/firebase-firestore.js';
 
 const RUECKSICHT = 60; // Sekunden: Was knapp vor der Marke noch unterwegs war, kommt noch einmal mit
 export function oeffneVerbindung({ emulator, ...config }) {
@@ -50,6 +50,15 @@ export function oeffneVerbindung({ emulator, ...config }) {
         nimm: (zugang, id, mache) => runTransaction(db, async (t) => { const ort = doc(kaesten, zugang, 'post', id), b = await t.get(ort); if (!b.exists()) return; t.delete(ort); for (const { k, d } of mache(b.data())) t.set(doc(alle, k), { d, server: serverTimestamp() }); }),
         richteEin: (zugang) => runTransaction(db, async (t) => { t.set(doc(kaesten, zugang), { uid }); }),
         schliesse: (zugaenge) => runTransaction(db, async (t) => { for (const z of zugaenge) t.delete(doc(kaesten, z)); }),
+      };
+    },
+    /** Bilder, eines je Dokument. Als Vorgang geschrieben, damit es ohne Netz gleich scheitert, statt ewig zu warten. */
+    bilder(uid) {
+      const ort = (id) => doc(db, 'notizen', uid, 'bilder', id);
+      return {
+        hole: async (id) => { const d = await getDocFromServer(ort(id)); return d.exists() ? d.data().b.toUint8Array().slice().buffer : null; },
+        lege: (id, b) => runTransaction(db, async (t) => { t.set(ort(id), { b: Bytes.fromUint8Array(new Uint8Array(b)), typ: 'image/jpeg', server: serverTimestamp() }); }),
+        loesche: (id) => runTransaction(db, async (t) => { t.delete(ort(id)); }),
       };
     },
     tor(uid) {

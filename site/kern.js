@@ -49,7 +49,7 @@ export function farbe(nr) {
 //   war: Tage, von denen eine Aufgabe weitergeschoben wurde. Dort bleibt sie durchgestrichen mit ›› stehen, wie auf einem Zettel.
 //   ort: ein Tag, die Kennung einer Seite oder SPAETER · fertig: der Tag des Abhakens oder null · tag: nur auf Seiten, „auch an diesem Tag zeigen“
 export const SPAETER = 'spaeter';
-export const ARTEN = ['aufgabe', 'text', 'titel', 'unter', 'liste', 'seite', 'strich'];
+export const ARTEN = ['aufgabe', 'text', 'titel', 'unter', 'liste', 'seite', 'strich', 'bild'];
 export const istKopf = (z) => z.art === 'titel' || z.art === 'unter';
 export const RUECKSTAND_TAGE = 14;
 export const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('') + Date.now().toString(36);
@@ -298,16 +298,18 @@ export function alsText(zeilen, tag, titelVon = () => null) {
     if (z.art === 'unter') return `### ${z.text}`;
     if (z.art === 'seite') return `${e}- [[${titelVon(z.ziel) || z.text || 'Ohne Titel'}]]`;
     if (z.art === 'strich') return '---';
+    if (z.art === 'bild') return `${e}[Bild]`;
     return `${e}${z.text}`;
   }).join('\n');
 }
 /** Eine Zeile, wie sie in „Alles auswählen“ steht: dieselben Kürzel wie beim Tippen, eingerückt mit Tabulator. */
-export function alsBlattzeile(z, tag, titelVon = () => null) {
+export function alsBlattzeile(z, tag, titelVon = () => null, nummer = 1) {
   const e = '\t'.repeat(z.einzug || 0);
-  return z.art === 'titel' ? `# ${z.text}` : z.art === 'unter' ? `## ${z.text}` : z.art === 'seite' ? `${e}[[${titelVon(z.ziel) || z.text || 'Ohne Titel'}]]` : z.art === 'strich' ? '---' : `${e}${z.art === 'aufgabe' ? `- [${istFertig(z, tag) ? 'x' : ' '}] ` : z.art === 'liste' ? '- ' : ''}${z.text}`;
+  return z.art === 'titel' ? `# ${z.text}` : z.art === 'unter' ? `## ${z.text}` : z.art === 'seite' ? `${e}[[${titelVon(z.ziel) || z.text || 'Ohne Titel'}]]` : z.art === 'strich' ? '---' : z.art === 'bild' ? `${e}[Bild ${nummer}]` : `${e}${z.art === 'aufgabe' ? `- [${istFertig(z, tag) ? 'x' : ' '}] ` : z.art === 'liste' ? '- ' : ''}${z.text}`;
 }
 export function leseBlattzeile(zeile) {
   const m = zeile.match(/^\s*(#{1,6})(?:\s+(.*?))?\s*$/); if (m) return { art: m[1].length > 1 ? 'unter' : 'titel', text: m[2] || '', einzug: 0, fertig: false };
+  const b = zeile.match(/^(\t*)\s*\[Bild \d+\]\s*$/); if (b) return { art: 'bild', text: 'Bild', einzug: Math.min(2, b[1].length), fertig: false };
   return leseText(zeile)[0] || { art: 'text', text: '', einzug: 0, fertig: false };
 }
 const kern = (s) => s.replace(/^\s*(?:#{1,6}\s+|(?:[-*+•]\s*)?\[[ xX]?\]\s*|[-*+•]\s+)?/, '').trim();

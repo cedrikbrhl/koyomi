@@ -316,7 +316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func webView(_ s: WKWebView, createWebViewWith k: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { draussen(a.request.url); return nil }
     private func draussen(_ url: URL?) { if let url, ["http", "https", "mailto", "tel", "otpauth"].contains(url.scheme ?? "") { schliesseKlein(); NSWorkspace.shared.open(url) } }
     func webView(_ s: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void) {
-        schliesseKlein(); NSApp.activate(); let o = NSOpenPanel(); o.allowedContentTypes = [.json]; completionHandler(o.runModal() == .OK ? o.urls : nil)
+        schliesseKlein(); NSApp.activate(); let o = NSOpenPanel(); o.allowedContentTypes = p.allowsMultipleSelection ? [.image] : [.json]; o.allowsMultipleSelection = p.allowsMultipleSelection; completionHandler(o.runModal() == .OK ? o.urls : nil)
     }
     func webViewWebContentProcessDidTerminate(_ s: WKWebView) { s.reload() }
 
