@@ -71,7 +71,10 @@ h1 .datum{font:inherit;letter-spacing:inherit;padding:4px 0;margin:-4px 0}
  :root:not(.klein).zeitlos .rechts{top:calc(var(--ob) - 9px);right:calc(var(--rand) - 9px);z-index:4}
  :root:not(.klein).zeitlos .roller{scroll-padding-top:calc(env(safe-area-inset-top) + 24px)}
 }
-.seitenzeichen{width:56px;height:56px;border-radius:17px;background:var(--tief);display:grid;place-items:center;margin-bottom:16px}.seitenzeichen svg.zn{width:30px;height:30px;stroke-width:1.3}
+/* Das Zeichen steht klein vor dem Titel, wie in der Seitenliste. Über dem Titel kostete es am Telefon eine ganze Textzeile mehr. */
+.seitentitel{--g:46px;display:flex;align-items:flex-start;gap:calc(var(--g)*.24)}.seitentitel h1{flex:1;min-width:0;font-size:var(--g)!important;line-height:1.08}
+.seitenzeichen{position:relative;flex:none;display:grid;place-items:center;width:calc(var(--g)*.84);height:calc(var(--g)*1.08);margin-left:calc(var(--g)*-.1)}.seitenzeichen:after{content:"";position:absolute;inset:-6px}.seitenzeichen svg.zn{width:calc(var(--g)*.84);height:calc(var(--g)*.84);stroke-width:1.5}
+@media (max-width:699px),(max-width:999px) and (max-height:479px){.seitentitel{--g:34px}}.klein .seitentitel{--g:28px}
 .zeitlos h1{font-size:38px;line-height:1.06}.zeitlos .rechts{top:4px;bottom:auto}
 
 .titel,.tx{display:grid;min-width:0}
@@ -196,7 +199,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .menue hr{border:0;height:1px;background:var(--linie);margin:7px 16px}
 .menue .schlimm,.menue .schlimm .bild{color:oklch(.52 .17 25)}@media (prefers-color-scheme:dark){.menue .schlimm,.menue .schlimm .bild{color:oklch(.76 .13 25)}}
 .zurueck{color:var(--leise)}.menue .zurueck{position:sticky;top:0;z-index:2;background:var(--karte);border-radius:0}.menue .zurueck+.filter{top:36px}@media (pointer:coarse){.menue .zurueck+.filter{top:44px}.kalender .zurueck{min-height:44px!important}}.kalender .zurueck{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;text-align:left}
-.menue .filter{display:block;width:100%;height:38px;padding:0 12px;margin-bottom:6px;border-radius:19px;background:var(--tief);box-shadow:var(--kante);font-size:16px;position:sticky;top:0;z-index:1}.menue .nichts{padding:8px 12px}
+.menue .filter{display:block;width:100%;height:38px;padding:0 12px;margin-bottom:6px;border-radius:19px;background:var(--tief);box-shadow:var(--kante);font-size:16px;position:sticky;top:0;z-index:1}.menue .nichts{padding:8px 12px}.menue .fussnote{padding:7px 14px 5px;color:var(--leise);font-size:13px;line-height:18px}
 .kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:2px}.kacheln button{justify-content:center;padding:0}.kacheln .n{position:absolute;opacity:0;width:1px;height:1px}.kacheln .bild{color:var(--tinte)}.kacheln button>.bild:last-child:not(:only-of-type){position:absolute;margin:26px 0 0 26px;transform:scale(.6)}.kacheln button{position:relative}
 /* Die Art der Zeile: das ganze Feld ist gewählt, nicht ein Häkchen am Rand. */
 .kacheln button:has(.bild+.n+.bild){background:oklch(from var(--tinte) l c h/.13)}.kacheln button:has(.bild+.n+.bild) .bild:first-child{color:var(--akzent)}.kacheln button .n+.bild{display:none}

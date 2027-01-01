@@ -162,17 +162,23 @@ function zeichneKopf() {
     ta.addEventListener('beforeinput', (e) => { if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); rueckgaengig(e.inputType === 'historyRedo'); return; } if (e.inputType === 'insertLineBreak') { e.preventDefault(); const erste = zeilen.firstElementChild?.dataset.id; if (erste) editor.fokussiere(erste, 0); } });
     ta.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); editor.fokussiere(zeilen.firstElementChild.dataset.id, 0); } if (e.key === 'Escape') ta.blur(); });
     const zk = el('button.seitenzeichen', { 'aria-label': 'Zeichen der Seite ändern', html: zeichen(bild(s)), onclick: () => zeichenWahl(zk) });
-    kopf.replaceChildren(rechts, zeichneWeg(s.id), zk, el('h1', {}, t), seitenZeile(s));
+    kopf.replaceChildren(rechts, zeichneWeg(s.id), el('div.seitentitel', {}, zk, el('h1', {}, t)), seitenZeile(s));
   }
 }
 /* Auf der Seite eines Menschen trägt man ein Treffen mit einem Griff ein. Es steht dann auf dem heutigen Tag und hier daneben. */
 const LEUTE = /^(menschen|leute|freunde|familie)$/i;
 const istMensch = (s) => !s.vorlage && (s.aus === 'vorlage-mensch' || baum().eltern(s.id).some((e) => LEUTE.test(name(e).trim())));
 function trageTreffenEin(s) { const r = taten.treffen(s.id); zeige(jetzt); editor.fokussiere(r.id, r.pos); }
+/* Unter dem Titel steht nur, was weiterhilft. Wann zuletzt geschrieben wurde, steht unten im Menü „Mehr“ (01.01.2027). */
 function seitenZeile(s) {
-  const am = heute(new Date(Math.max(s.am, ...lager.von(s.id).map((z) => z.am)))), text = s.vorlage ? (s.vorlage === 'tag' ? 'Vorlage zum Einsetzen mit „/“' : `Vorlage für neue Seiten${s.unter ? ` unter „${s.unter}“` : ''}`) : `Zuletzt ${am === jetzt ? 'heute' : am === plus(jetzt, -1) ? 'gestern' : `am ${datumText(am)}${jahrVon(am) === jahrVon(jetzt) ? '' : ` ${jahrVon(am)}`}`}`;
   const auch = s.vorlage ? [] : baum().alleEltern(s.id).filter((x) => !wegHier(s.id).includes(x)).slice(0, 3);
-  return el('p.tagname', {}, auch.length ? el('span', {}, text, ' · auch auf ', ...auch.flatMap((x, i) => [i ? ', ' : '', el('button.auch', { onclick: () => zeige(x) }, name(x))])) : text, istMensch(s) ? el('button.heim', { 'aria-label': 'Treffen eintragen', onclick: () => trageTreffenEin(s) }, '+ Treffen') : null, KLEIN ? heim() : null);
+  const text = s.vorlage ? (s.vorlage === 'tag' ? 'Vorlage zum Einsetzen mit „/“' : `Vorlage für neue Seiten${s.unter ? ` unter „${s.unter}“` : ''}`) : auch.length ? el('span', {}, 'Auch auf ', ...auch.flatMap((x, i) => [i ? ', ' : '', el('button.auch', { onclick: () => zeige(x) }, name(x))])) : null;
+  const teile = [text, istMensch(s) ? el('button.heim', { 'aria-label': 'Treffen eintragen', onclick: () => trageTreffenEin(s) }, '+ Treffen') : null, KLEIN ? heim() : null].filter(Boolean);
+  return el(`p.tagname${teile.length ? '' : '.leer'}`, {}, ...teile);
+}
+function zuletzt(s) {
+  if (!s || s.vorlage) return null; const am = heute(new Date(Math.max(s.am, ...lager.von(s.id).map((z) => z.am))));
+  return `Zuletzt geändert ${am === jetzt ? 'heute' : am === plus(jetzt, -1) ? 'gestern' : `am ${datumText(am)}${jahrVon(am) === jahrVon(jetzt) ? '' : ` ${jahrVon(am)}`}`}`;
 }
 /* Eine leere Seite bietet leise an, mit einer Vorlage zu beginnen. Wer losschreibt, sieht das Angebot nicht mehr. */
 function zeichneAuswahl() {
@@ -216,7 +222,7 @@ function aktionen(bei, rechts = true) {
   ].filter((x) => x !== false && x !== 0 && x !== undefined);
   return s ? e : e.filter(Boolean);
 }
-const mehrMenue = (bei) => zeigeMenue({ bei, rechts: true, titel: 'Mehr', eintraege: aktionen(bei) });
+const mehrMenue = (bei) => zeigeMenue({ bei, rechts: true, titel: 'Mehr', fuss: zuletzt(seite()), eintraege: aktionen(bei) });
 
 /** Die letzten Tage beim Namen. */
 const seitWann = (t) => { const n = abstand(t, jetzt); return n > 1 && n < 7 ? TAGE[wochentag(t)] : naehe(t, jetzt); };

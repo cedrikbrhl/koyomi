@@ -73,12 +73,12 @@ const eineZurueck = (s) => { schliesse('zurueck'); s.auf(); };
 const zurueckZeile = (s) => el('button.zurueck', { 'aria-label': `Zurück zu ${s.titel}`, tabindex: '-1', onclick: () => eineZurueck(s) }, el('span.bild', { html: zeichen('links') }), el('span.n', {}, s.titel));
 /** `suche`: Lange Listen bekommen oben ein Feld zum Filtern. */
 /** Einträge: { name, kurz, bild, an, tut } oder null für eine Trennung. `fremd`: Der Fokus bleibt im Textfeld, Tasten kommen über taste(). */
-export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, rechts = false, titel = 'Auswahl', zu = null, auf = null, wieder = null, davor = null, ueber = fremd ? null : nimmStufe() }) {
+export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, rechts = false, titel = 'Auswahl', fuss = null, zu = null, auf = null, wieder = null, davor = null, ueber = fremd ? null : nimmStufe() }) {
   if (!fremd && nochmal(bei)) return null;
   const hoch = ueber ? zurueckZeile(ueber) : null; davor ??= ueber?.davor ?? document.activeElement;
   const kasten = el('div.menue', { role: 'menu', 'aria-label': titel, tabindex: '-1' }), feld = suche && eintraege.length > 8 ? el('input.filter', { type: 'text', placeholder: 'Suchen', 'aria-label': `${titel}, suchen`, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }) : null; let knoepfe = [], an = fremd ? 0 : -1;
   const waehle = (i) => { const k = knoepfe[i]; if (!k) return; if (k.bleibt) { k.tut(); return; } const rolle = kasten.scrollTop; schliesse('gewählt');
-    stufe = { titel, davor, auf: () => { const m = wieder ? wieder() : (auf?.(), zeigeMenue({ bei, eintraege, suche, rechts, titel, zu, auf, davor, ueber })); m?.steh(k.name, rolle); } }; try { k.tut(); } finally { stufe = null; }
+    stufe = { titel, davor, auf: () => { const m = wieder ? wieder() : (auf?.(), zeigeMenue({ bei, eintraege, suche, rechts, titel, fuss, zu, auf, davor, ueber })); m?.steh(k.name, rolle); } }; try { k.tut(); } finally { stufe = null; }
     if (!fremd && !schwebt && document.activeElement === document.body && davor?.isConnected) davor.focus?.({ preventScroll: true }); };
   const zeige = (i) => { an = i; knoepfe.forEach((k, n) => { k.e.classList.toggle('an', n === i); if (n === i) { k.e.scrollIntoView({ block: 'nearest' }); if (!fremd && !feld) k.e.focus({ preventScroll: true }); } }); };
   const fuelle = (liste) => {
@@ -86,7 +86,7 @@ export function zeigeMenue({ bei, eintraege, fremd = false, suche = false, recht
       if (!x) { kacheln = null; return el('hr'); }
       const i = knoepfe.length, e = el('button', { role: 'menuitem', tabindex: '-1', 'aria-label': x.titel || null, title: x.kachel && !GROB.matches ? x.name : null, style: x.tiefe ? `--t:${Math.min(x.tiefe, 5)}` : null, onpointermove: () => { if (an !== i && !GROB.matches) zeige(i); }, onclick: () => waehle(i) }, haken && !x.kachel ? el('span.hak', { html: x.an ? zeichen('fertig') : '' }) : null, x.bild ? el('span.bild', { html: zeichen(x.bild) }) : null, el('span.n', {}, x.name), x.an && x.kachel ? el('span.bild', { html: zeichen('fertig') }) : x.kurz ? el('em', {}, x.kurz) : null);
       if (x.schlimm) e.classList.add('schlimm'); knoepfe.push({ ...x, e }); if (!x.kachel) return e; if (kacheln) { kacheln.append(e); return null; } return kacheln = el('div.kacheln', { role: 'group' }, e);
-    }).filter(Boolean)); if (feld && !knoepfe.length) kasten.append(el('p.nichts', {}, 'Nichts gefunden')); if (liste[0]?.leise) zeige(-1); else if (fremd ? !liste[0]?.kachel : feld && !GROB.matches) zeige(0); else an = -1;
+    }).filter(Boolean)); if (feld && !knoepfe.length) kasten.append(el('p.nichts', {}, 'Nichts gefunden')); if (fuss) kasten.append(el('p.fussnote', {}, fuss)); if (liste[0]?.leise) zeige(-1); else if (fremd ? !liste[0]?.kachel : feld && !GROB.matches) zeige(0); else an = -1;
   };
   fuelle(eintraege); if (fremd) ohneFokus(kasten);
   schwebe(kasten, { bei, rechts, behalte: fremd, zu: (w) => { if (!fremd && w !== 'neu' && w !== 'gewählt' && w !== 'zurueck') davor?.focus?.({ preventScroll: true }); zu?.(w); } });
