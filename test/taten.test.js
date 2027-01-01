@@ -228,3 +228,18 @@ test('Ganze Seite als Text: ausgeschnitten, zwischendurch gesichert, wieder eing
   r = t.schreibBlatt(T, r.basis, '- [ ] b\n- [ ] c\n- [ ] a\n[[Halb fertig]]', { sitzung: 1 }); assert.deepEqual(bild(), ['ob', 'oc', 'oa', '@Halb fertig']);
   l.zurueck(); assert.deepEqual(bild(), ['oa', 'ob', 'oc']); assert.equal(l.seiten().filter((s) => !s.geloescht).length, 0);
 });
+test('Training aus Duo hakt „Sport“ oder „Training“ an dem Tag ab, nur wenn es genau so heißt', async () => {
+  const fuer = async (zeilen, tag = T) => { const x = await auf(zeilen); x.hat = x.t.trainiert(tag); return x; };
+  for (const name of ['Sport', 'sport', ' Training ', 'Sport!', 'Sport 💪']) { const x = await fuer([[name]]); assert.ok(x.hat, name); assert.equal(x.l.zeile(x.ids[name]).fertig, T); }
+  for (const name of ['Sportschuhe kaufen', 'Training mit Tom planen', 'Transport', 'Sport und Training']) assert.deepEqual((await fuer([[name]])).bild(), [`o${name}`]);
+  assert.deepEqual((await fuer([['Sport', 'text']])).bild(), ['Sport']); assert.deepEqual((await fuer([['Sport']], '2026-12-29')).bild(), ['oSport']);
+  const zwei = await fuer([['Sport'], ['Training']]); assert.deepEqual(zwei.bild(), ['xSport', 'oTraining'], 'ein Training, ein Haken'); zwei.t.trainiert(T); assert.deepEqual(zwei.bild(), ['xSport', 'xTraining']); assert.equal(zwei.t.trainiert(T), false);
+});
+test('Training aus Duo: auch eine Aufgabe auf einer Seite, die für den Tag vorgesehen ist, und „Rückgängig“ bleibt beim eigenen Schritt', async () => {
+  const x = await auf([['Sport', 'aufgabe', 0, { ort: 'seite1', tag: T }]]); const vor = x.l.letzterSchritt(); assert.ok(x.t.trainiert(T)); assert.deepEqual(x.bild('seite1'), ['xSport']); assert.equal(x.l.letzterSchritt(), vor);
+});
+test('Training aus Duo: Die Aufgabe kommt erst kurz danach vom anderen Gerät', async () => {
+  const x = await auf([['Milch']]); x.t.beiTraining(T, 60); const d = { id: 'neu1', ort: T, art: 'aufgabe', text: 'Sport', einzug: 0, fertig: null, rang: 9000, am: Date.now(), g: 'iph:1' };
+  x.l.uebernimm([{ k: 'z:neu1', d }], { vomServer: true }); await new Promise((r) => setTimeout(r, 10)); assert.deepEqual(x.bild(), ['oMilch', 'xSport']);
+  const y = await auf([['Milch']]); y.t.beiTraining(T, 15); await new Promise((r) => setTimeout(r, 40)); y.l.uebernimm([{ k: 'z:neu1', d }], { vomServer: true }); await new Promise((r) => setTimeout(r, 10)); assert.deepEqual(y.bild(), ['oMilch', 'oSport'], 'viel später nicht mehr');
+});

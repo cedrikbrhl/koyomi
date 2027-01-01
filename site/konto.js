@@ -7,7 +7,7 @@ import { el } from './teile.js';
 const MARKE = 'tagein-marke', AN = 'tagein-konto';
 const KURZBEFEHL = 'In Koyomi aufschreiben.shortcut', NETZ = 'Keine Verbindung. Versuch es gleich noch einmal.', ALT = 'Das hat zu lange gedauert. Fang noch einmal an.';
 const grund = (e, sonst) => { const c = `${e?.code} ${e?.message}`; return e?.text || (/network|unavailable|import/i.test(c) ? NETZ : /too-many/.test(c) ? 'Zu viele Versuche. Warte ein paar Minuten.' : /operation-not-allowed/.test(c) ? 'In Firebase noch nicht freigeschaltet.' : /expired|timeout|invalid-multi-factor-session/.test(c) ? ALT : sonst); };
-export function macheKonto({ lager, bilder, beiStatus, beiGehoert = () => {}, beiAbgemeldet = () => {} }) {
+export function macheKonto({ lager, bilder, beiStatus, beiGehoert = () => {}, beiAbgemeldet = () => {}, beiPost = () => {} }) {
   let leitung = null, abgleich = null, post = null, status = '', nutzer = null, fehler = '', arbeitet = false, schritt = null; // schritt: das Formular, das gerade statt der Übersicht dran ist
   const sage = (s) => { status = s; if (!schritt) beiStatus(); }; // Der Abgleich im Hintergrund wirft kein halb ausgefülltes Feld weg
   async function verbinde() { leitung ??= (await import('./verbindung.js')).oeffneVerbindung(VERBINDUNG); return leitung; }
@@ -16,7 +16,7 @@ export function macheKonto({ lager, bilder, beiStatus, beiGehoert = () => {}, be
     const schluessel = `${MARKE}-${n.uid}`; localStorage.setItem(AN, '1');
     if (!lager.zeilen().length && !lager.seiten().length) localStorage.removeItem(schluessel); // Hat das Gerät seine Datenbank verloren, holt es alles neu
     if (!localStorage.getItem(schluessel)) lager.allesNeuSenden();
-    bilder.verbinde(leitung.bilder(n.uid), !localStorage.getItem(schluessel)); sage(''); abgleich = starteAbgleich({ lager, beiGehoert: () => { beiGehoert(); if (POST && nutzer === n) post ??= starteBriefkasten({ fach: leitung.fach(n.uid), von: lager.von, beiStatus: () => { if (!schritt || schritt === vomIphone) beiStatus(); } }); }, tor: leitung.tor(n.uid), marke: JSON.parse(localStorage.getItem(schluessel) || 'null'), merkeMarke: (m) => localStorage.setItem(schluessel, JSON.stringify(m)), beiStatus: sage });
+    bilder.verbinde(leitung.bilder(n.uid), !localStorage.getItem(schluessel)); sage(''); abgleich = starteAbgleich({ lager, beiGehoert: () => { beiGehoert(); if (POST && nutzer === n) post ??= starteBriefkasten({ fach: leitung.fach(n.uid), von: lager.von, beiAbgelegt: beiPost, beiStatus: () => { if (!schritt || schritt === vomIphone) beiStatus(); } }); }, tor: leitung.tor(n.uid), marke: JSON.parse(localStorage.getItem(schluessel) || 'null'), merkeMarke: (m) => localStorage.setItem(schluessel, JSON.stringify(m)), beiStatus: sage });
   }
   const wecke = () => { abgleich?.wecke(); post?.wecke(); bilder.wecke(); };
   // iOS hält die App kurz nach dem Verlassen an: Was noch wartet, geht deshalb sofort raus.

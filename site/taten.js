@@ -1,6 +1,6 @@
 // Koyomi, Taten: alles, was man mit Zeilen und Seiten tun kann. Kennt den Speicher, aber keinen Bildschirm.
 import { MITGEBRACHT, zeilenAus } from './vorlagen.js';
-import { SPAETER, faellig, leseBlattzeile, zuordnung, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
+import { SPAETER, faellig, leseBlattzeile, zuordnung, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, tagesblatt, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
 
 export function macheTaten(lager, { jetzt = heute } = {}) {
   const anhang = (id) => { const z = lager.zeile(id); return z ? mitAnhang(lager.von(z.ort), id) : []; };
@@ -55,6 +55,16 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       const ist = istFertig(z, tag), neu = ist ? null : z.jaehrlich && tag ? tag : jetzt();
       lager.tue((t) => t.zeile(id, { fertig: neu }));
       return !ist;
+    },
+    /** Duo meldet ein Training: Steht an dem Tag eine offene Aufgabe „Sport“ oder „Training“, ist sie erledigt. Nur genau diese Worte, und je Training nur eine (01.01.2027). */
+    trainiert(tag) {
+      const b = tagesblatt(lager.zeilen(), tag), z = [...b.eigene, ...b.vonSeiten].find((x) => x.art === 'aufgabe' && !x.fertig && !x.jaehrlich && ['sport', 'training'].includes(glatt(x.text).replace(/[^a-z0-9]+/g, ' ').trim()));
+      if (z) lager.tue((t) => t.zeile(z.id, { fertig: tag }), { still: true }); return !!z;
+    },
+    /** Ein Gerät, das gerade aufwacht, bekommt die Meldung vielleicht vor der Aufgabe. Dann wartet es kurz auf sie. */
+    beiTraining(tag, frist = 30000) {
+      if (this.trainiert(tag)) return; let uhr = 0; const aus = lager.beobachte((was) => { if (was.art === 'fremd') setTimeout(() => { if (uhr && this.trainiert(tag)) ende(); }); }), ende = () => { clearTimeout(uhr); uhr = 0; aus(); };
+      uhr = setTimeout(ende, frist); uhr.unref?.();
     },
     /** Mehrere kurz nacheinander abgehakt: ein Schritt, „Rückgängig“ nimmt sie gemeinsam zurück. */
     hakeAlle(l) { lager.tue((t) => { for (const [id, tag] of l) { const z = lager.zeile(id); if (z) t.zeile(id, { fertig: istFertig(z, tag) ? null : z.jaehrlich && tag ? tag : jetzt() }); } }); },

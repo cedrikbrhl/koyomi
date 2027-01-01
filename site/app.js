@@ -70,7 +70,7 @@ let gehoert = false, rettUhr = 0; const retteBald = (ms) => { if (gehoert) { cle
 const rette = () => { const n = taten.rette(); if (n) hinweis(`${n === 1 ? 'Eine Zeile lag' : `${n} Zeilen lagen`} auf einer gelöschten Seite. Jetzt unter Später.`, { name: 'Ansehen', tut: () => zeige(SPAETER) }, BLEIBT); };
 const raeumeBilder = async () => { try { await bilder.entferne(lager.raeumeAuf() || []); await bilder.fege(lager.bilder()); } catch { /* beim nächsten Mal */ } };
 const nachHoeren = () => { raeumeBilder(); gehoert = true; retteBald(15000); };
-const konto = macheKonto({ lager, bilder, beiGehoert: nachHoeren, beiAbgemeldet: () => hinweis('Der Abgleich ist aus. Melde dich neu an.', { name: 'Anmelden', tut: () => oeffneBlatt('einstellungen') }, BLEIBT), beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
+const konto = macheKonto({ lager, bilder, beiGehoert: nachHoeren, beiPost: (id, tag) => { if (id.startsWith('duo-')) taten.beiTraining(tag); }, beiAbgemeldet: () => hinweis('Der Abgleich ist aus. Melde dich neu an.', { name: 'Anmelden', tut: () => oeffneBlatt('einstellungen') }, BLEIBT), beiStatus: () => { if (blatt?.sicht === 'einstellungen') blatt.zeichne(); } });
 
 /* ---------- Wo bin ich ---------- */
 const rollstand = new Map(); let gemerkt = null, herkunft = null; // wo man auf jeder Seite war, und woher man kam

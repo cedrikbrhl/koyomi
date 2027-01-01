@@ -29,3 +29,7 @@ test('Leert der Reihe nach, das Ältere zuerst', async () => {
   assert.deepEqual(f.ablage.map((x) => x.d.text), ['eins', 'zwei']); assert.ok(f.ablage[0].d.rang < f.ablage[1].d.rang); assert.equal(k.zugang, 'zug'); k.beende(); assert.ok(f.zu);
 });
 test('Klappt es nicht, versucht er es noch einmal', async () => { let n = 0; const f = fachAus([['a', brief('eins')]], () => n++ < 2), k = starteBriefkasten({ fach: f, von: leer, nochmal: 5 }); await ruhe(80); assert.equal(f.ablage.length, 1); k.beende(); });
+test('Sagt Bescheid, was er abgelegt hat, aber nur, wenn er es selbst war', async () => {
+  const l = [], f = fachAus([['duo-1', brief('Trainiert: Einheit A', 'text')]]), k = starteBriefkasten({ fach: f, von: leer, beiAbgelegt: (...x) => l.push(x) }); await ruhe(); assert.deepEqual(l, [['duo-1', '2026-12-30']]);
+  f.melde({ briefe: [{ zugang: 'zug', id: 'duo-2', zeit: Z }] }); await ruhe(); assert.equal(l.length, 1, 'den hat schon ein anderes Gerät geholt'); k.beende();
+});
