@@ -380,6 +380,13 @@ lauf('Am Telefon kommt man immer zurück', M, async (c) => {
   await c.js(`tagein.zeige('h1')`); await warte(250); await c.js(`history.back=()=>{}`); await c.klick('.oben .kam'); await warte(800); gl('auch ohne Verlauf', await titel(c), '30. Dezember');
   await c.js(`tagein.zeige('spaeter')`); await warte(250); gl('Später hat ihn auch', await c.js(WEG), '‹ Heute');
 });
+for (const [breite, hoehe, finger] of [[390, 844, true], [320, 568, true], [600, 400, false]]) lauf(`Die Seitenliste fährt ruhig herein (${breite})`, { ...M, breite, hoehe, finger, url: `${U}#s3` }, async (c) => {
+  for (const [name, wo] of [['über „Seiten“', '.oben .start'], ['über die drei Striche', '.sk']]) {
+    const v = await c.js(`(async()=>{const l=[],e=document.querySelector('${wo}');e.click();const ab=performance.now();while(performance.now()-ab<450){await new Promise(requestAnimationFrame);l.push([document.querySelector('.app').scrollTop+document.querySelector('.schleier').scrollTop+document.scrollingElement.scrollTop,document.querySelector('.blatt').getBoundingClientRect().top,document.querySelector('.koerper').scrollTop])}return l})()`);
+    ok(`${name}: dahinter steht alles still`, v.every(([x]) => x === 0), v.map((x) => x[0]).join(' ')); ok(`${name}: das Blatt fährt nur in eine Richtung`, v.every((x, i) => !i || x[1] <= v[i - 1][1] + .5), v.map((x) => Math.round(x[1])).join(' ')); ok(`${name}: die Liste rollt dabei nicht`, new Set(v.map((x) => x[2])).size === 1, v.map((x) => x[2]).join(' '));
+    if (wo !== '.sk') ok('die Seite ist zu sehen', await c.js(`(()=>{const r=document.querySelector('.koerper .hier').getBoundingClientRect(),k=document.querySelector('.koerper').getBoundingClientRect();return r.top>=k.top-1&&r.bottom<=k.bottom+1})()`)); await c.js('tagein.zu()'); await warte(400);
+  }
+});
 for (const [breite, hoehe] of [[390, 844], [320, 568]]) lauf(`„Seiten“ ist ein Ort (${breite})`, { ...M, breite, hoehe, url: `${U}#2026-12-20` }, async (c) => {
   const reihe = async (n) => { await c.js(`[...document.querySelectorAll('.koerper .reihe')].find(e=>e.textContent.trim().startsWith('${n}')).click()`); await warte(400); }, hier = () => c.js(`document.querySelector('.koerper .hier')?.textContent.trim()`);
   await c.js(`tagein.zeige('h2')`); await warte(300); gl('über einen Link: Knopf zurück und der Ort', await c.js(`[...document.querySelectorAll('.oben button')].map((e)=>e.textContent)`), ['20. Dez.', 'Seiten', 'Home', 'Freunde']); ok('kein Pfeil ins Leere', await c.js(`document.querySelector('.oben').lastElementChild.matches('button')`));
