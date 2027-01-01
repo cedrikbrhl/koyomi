@@ -3,7 +3,7 @@
 @font-face{font-family:"Tagein Text";src:url(schrift/text-ext.woff2) format("woff2");font-weight:400 800;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+2113}
 @font-face{font-family:"Tagein Display";src:url(schrift/display.woff2) format("woff2");font-weight:400 800;font-display:swap}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-:root{--h:240;--c:.6;--r1:oklch(.48 calc(.13*var(--c)) var(--h));--r2:oklch(.66 calc(.13*var(--c)) var(--h));--r3:oklch(.76 calc(.13*var(--c)) var(--h));--r4:oklch(.83 calc(.13*var(--c)) var(--h));color-scheme:light dark;
+:root{--h:240;--c:.6;--r1:oklch(.79 0.11 52);--r2:oklch(.79 0.11 150);--r3:oklch(.79 0.11 245);--r4:oklch(.79 0.1 310);color-scheme:light dark;
  --grund:oklch(.95 calc(.004 + .021*var(--c)) var(--h));--tief:oklch(.9 calc(.006 + .036*var(--c)) var(--h));--tinte:oklch(.27 calc(.06*var(--c)) var(--h));--leise:oklch(.47 calc(.055*var(--c)) var(--h));--akzent:oklch(.46 calc(.05 + .1*var(--c)) var(--h));--aufakzent:#fff;--blatt:oklch(.985 calc(.008*var(--c)) var(--h));
  --schatten:0 14px 36px -12px oklch(.3 .06 var(--h)/.35),0 0 0 .5px oklch(.3 .06 var(--h)/.18);--rand:24px;--weich:cubic-bezier(.3,.7,.2,1);--leiste:color-mix(in oklab,var(--tief) 45%,var(--grund));--glas:oklch(from var(--blatt) l c h/.68);--feld:oklch(from var(--akzent) l c h/.085);
  /* Gruppen wie in iOS 27: der Bogen liegt hinten, Karten darauf; --linie trennt, --schein ist das Glas der Menüs */
@@ -12,7 +12,7 @@
  --kante:0 0 0 .5px oklch(from var(--tinte) l c h/.2),inset 0 0 1px 1px #fffb,inset 0 7px 12px -7px oklch(from var(--tinte) l c h/.09)}
 :root.zeitlos{--h:260;--c:0;--grund:#fbfbfc;--tief:#ececef;--tinte:#1f2023;--leise:#5d6067;--akzent:#3d4046;--blatt:#fff;--bogen:#f2f2f5;--karte:#fff}
 @media (prefers-color-scheme:dark){
- :root{--r1:oklch(.88 calc(.12*var(--c)) var(--h));--r2:oklch(.76 calc(.12*var(--c)) var(--h));--r3:oklch(.66 calc(.12*var(--c)) var(--h));--r4:oklch(.57 calc(.12*var(--c)) var(--h));}
+ :root{--r1:oklch(.79 0.095 52);--r2:oklch(.79 0.095 150);--r3:oklch(.79 0.095 245);--r4:oklch(.79 0.09 310);}
  :root{--bogen:oklch(.262 calc(.036*var(--c)) var(--h));--karte:oklch(.325 calc(.042*var(--c)) var(--h));--schein:oklch(.285 calc(.042*var(--c)) var(--h)/.84);--glas:oklch(.34 calc(.045*var(--c)) var(--h)/.62);--feld:oklch(from var(--akzent) l c h/.1);--kante:inset 0 .5px 0 #fff3,inset 0 -.5px 0 #fff3,inset 0 0 0 .5px #ffffff1c,inset 0 9px 14px -10px #fff2,inset 0 -9px 14px -11px #fff2;--grund:oklch(.215 calc(.034*var(--c)) var(--h));--tief:oklch(.285 calc(.046*var(--c)) var(--h));--tinte:oklch(.94 calc(.018*var(--c)) var(--h));--leise:oklch(.74 calc(.045*var(--c)) var(--h));--akzent:oklch(.8 calc(.04 + .075*var(--c)) var(--h));--aufakzent:oklch(.2 .03 var(--h));--blatt:oklch(.255 calc(.04*var(--c)) var(--h));--schatten:0 16px 40px -10px #000a,0 0 0 .5px #fff2}
  :root.zeitlos{--bogen:#25272b;--karte:#33363b;--grund:#1c1d20;--tief:#2b2d31;--tinte:#ececef;--leise:#a4a7ae;--akzent:#d5d8de;--aufakzent:#1c1d20;--blatt:#26282c}
  .blatt,.menue,.kalender{--tief:oklch(.33 calc(.05*var(--c)) var(--h))}.zeitlos :is(.blatt,.menue,.kalender){--tief:#393c42}
@@ -101,7 +101,7 @@ textarea::placeholder,input::placeholder{color:var(--leise);opacity:1}
 .fertig>.k:before{transform:scale(1);opacity:.6}.fertig>.k svg{stroke-dashoffset:0;transition:stroke-dashoffset .22s .1s ease-out}
 .z textarea{transition:color .3s}.z.fertig textarea{color:var(--leise);text-decoration:line-through 1.5px}.z.fertig textarea::placeholder{text-decoration:none}
 /* Gewohnheiten: auf heute nur ein Zeichen aus Ringen neben dem Wochentag, im Blatt dieselben Ringe groß. --rf ist die Farbe einer Gewohnheit. */
-.ringe{display:block}.ringe svg{display:block;width:100%;height:100%;overflow:visible}.ringe circle{fill:none;stroke:var(--rf,var(--akzent));stroke-width:var(--dick)}.ringe circle:not(.zu){stroke:var(--r2);opacity:.26}.ringe .zu{opacity:1;stroke-linecap:round;stroke-dasharray:100 200;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .7s var(--weich),opacity .2s}
+.ringe{display:block}.ringe svg{display:block;width:100%;height:100%;overflow:visible}.ringe circle{fill:none;stroke:var(--rf,var(--akzent));stroke-width:var(--dick)}.ringe circle:not(.zu){opacity:.28}.ringe .zu{opacity:1;stroke-linecap:round;stroke-dasharray:100 200;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .7s var(--weich),opacity .2s}
 .ringknopf{touch-action:none;display:grid;place-items:center;border-radius:50%}.ringknopf .ringe{width:30px;height:30px;transition:transform .32s var(--weich)}.haelt .ringe{transform:scale(1.14)}.ringknopf:not(.sk){position:absolute;right:-8px;bottom:-9px;width:44px;height:44px}
 /* Gedrückt halten: Die Seite tritt zurück, die Ringe steigen über dem Daumen auf. */
 .halter{position:absolute;inset:0;z-index:30;background:oklch(from var(--grund) l c h/.8);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:da .18s;transition:opacity .2s;touch-action:none}.halter.geht{opacity:0}.hliste{position:absolute;left:20px;display:flex;flex-direction:column;align-items:flex-end}

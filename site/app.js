@@ -258,7 +258,7 @@ function zeichneOffen() {
 /* Gewohnheiten: Nur ein kleines Zeichen aus Ringen, am Telefon immer unten rechts, sonst auf heute neben dem Wochentag. Antippen öffnet das Blatt, gedrückt halten hakt sofort ab. Jeder Ring ist eine Gewohnheit und schließt sich, wenn ihr Ziel der Woche geschafft ist. */
 const HAKEN = '<svg viewBox="0 0 22 22"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>', WTAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], RINGE = 4;
 const zielText = (n) => (n >= 7 ? 'Täglich' : `${n}× pro Woche`);
-/** Jede Gewohnheit hat ihren Ton der Tagesfarbe: Ring, Punkte und Verlauf gehören so zusammen, und alles bleibt in der Farbe des Tages. */
+/** Jede Gewohnheit hat ihre Farbe (--r1 bis --r4 in app.css, hell wie im Zeitstrahl): Ring, Punkte und Verlauf gehören so zusammen. */
 const ringfarbe = (e, i) => { if (i >= 0 && i < RINGE) e.style.setProperty('--rf', `var(--r${i + 1})`); else e.style.removeProperty('--rf'); return e; };
 function macheRinge() {
   const e = el('i.ringe', { 'aria-hidden': 'true' }); let war = 0;
