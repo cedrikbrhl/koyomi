@@ -832,6 +832,18 @@ for (const dunkel of [false, true]) await lauf(`Ringe bunt und hell, Zahlen lesb
   await c.js('tagein.heute()'); await warte(500); await c.klick('.ringknopf'); await warte(700);
   for (let i = 1; i <= 2; i++) { await c.klick(`.gw:nth-child(${i}) .nm`); await warte(900); const [v, h] = await c.js(`(()=>{const e=document.querySelector('.wo .an i');return [${farbe}(e,'color'),${farbe}(e,'backgroundColor')]})()`), [a, b] = [hell(v), hell(h)].sort((x, y) => y - x), k = (a + .05) / (b + .05); ok(`Zahl im Kreis, Gewohnheit ${i}`, k >= 4.5, k.toFixed(2)); await c.klick('.koerper header .rund'); await warte(500); }
 });
+await lauf('Menü am Telefon: nach dem Schließen ist alles zugeklappt', { ...BT, daten: GW }, async (c) => {
+  const offen = () => c.js(`!document.querySelector('.schleier:not(.geht) .koerper .zweig')?'kein Menü':[...document.querySelectorAll('.schleier:not(.geht) .koerper .zweig .auf')].filter(e=>e.ariaExpanded==='true').length`), auf = async () => { await c.klick('.fuss .sk'); await warte(500); }, zu = async () => { await c.klick({ x: 195, y: 12 }); await warte(400); };
+  await auf(); await c.klick('.koerper .zweig .auf'); await warte(200); ok('aufgeklappt', await offen() > 0); await zu(); await auf(); gl('wieder zu', await offen(), 0); await zu();
+  await c.js(`tagein.zeige('h0')`); await warte(400); await c.klick('.zeilen .z.seite .tx'); await warte(500); await auf(); gl('auch auf einer Unterseite', await offen(), 0); await zu();
+  await c.klick('.oben .start'); await warte(500); ok('„Seiten“ oben zeigt, wo ich bin', await offen() > 0 && await c.js(`!!document.querySelector('.koerper .hier')`)); await zu(); await auf(); gl('danach wieder zu', await offen(), 0);
+  await c.klick('.koerper .zweig .auf'); await warte(200); await c.tippe('{Escape}'); await warte(400); gl('Esc schließt auch nach dem Aufklappen', await offen(), 'kein Menü');
+});
+await lauf('Runde Knöpfe auf einer Seite sind gleich groß', { ...BT, daten: GW }, async (c) => {
+  await c.js(`tagein.zeige('h0')`); await warte(700); const m = () => c.js(`[...document.querySelectorAll('.rechts .rund,.fuss .sk')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.width,r.height].map(Math.round).join('x'))`);
+  gl('oben und unten', await m(), ['44x44', '44x44', '44x44', '44x44']);
+  const k = await c.js(`(()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),a=r('.rechts'),b=r('.ringknopf'),t=r('h1');return [Math.round(a.right-b.right),t.top-document.querySelector('.rechts .rund').getBoundingClientRect().bottom]})()`); gl('rechts auf einer Linie', k[0], 0); ok('frei über dem Titel', k[1] >= 0, k[1]);
+});
 const viele = (n) => [...GW, ...Array.from({ length: n - 3 }, (_, i) => ({ k: `z:g9${i}`, offen: true, d: { id: `g9${i}`, ort: 'taeglich', art: 'aufgabe', text: `Gewohnheit ${i + 4}`, einzug: 0, rang: i + 9, fertig: null, am: 1, g: 'x' } }))];
 for (const [n, breite, hoehe] of [[5, 390, 844], [9, 320, 568], [9, 844, 390]]) await lauf(`Halten mit ${n} Gewohnheiten (${breite})`, { breite, hoehe, finger: true, heute: '2026-12-30', daten: viele(n) }, async (c) => {
   const k = await c.ort('.ringknopf'); await c.s('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: k.x, y: k.y }] }); await warte(900); const l = await c.js(`[...document.querySelectorAll('.hr')].map(e=>{const r=e.getBoundingClientRect(),q=e.querySelector('circle');return {t:e.querySelector('b').textContent,da:r.top>=0&&r.bottom<=${k.y}-15&&r.height>=44,ring:!q||getComputedStyle(q).stroke!=='none'}})`); if (mals('x')) await c.bild(mals(`viele-${n}-${breite}`));

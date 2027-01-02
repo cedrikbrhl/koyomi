@@ -66,10 +66,10 @@ h1 .datum{font:inherit;letter-spacing:inherit;padding:4px 0;margin:-4px 0}
 @media (max-width:699px),(max-width:999px) and (max-height:479px){
  :root:not(.klein).zeitlos{--ob:calc(env(safe-area-inset-top) + 24px)}:root.mac:not(.klein).zeitlos{--ob:46px}
  :root:not(.klein).zeitlos .inhalt{position:relative;display:block}:root:not(.klein).zeitlos :is(.kopf,.blattseite){display:contents}
- :root:not(.klein).zeitlos .oben{position:sticky;top:0;z-index:3;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none;margin:calc(var(--ob)*-1) calc(var(--rand)*-1) 6px;padding:calc(var(--ob) - 11px) 0 0 var(--rand);border-right:calc(var(--rand) + 82px) solid transparent;background:var(--grund);box-shadow:0 6px 8px var(--grund)}
+ :root:not(.klein).zeitlos .oben{position:sticky;top:0;z-index:3;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none;margin:calc(var(--ob)*-1) calc(var(--rand)*-1) 6px;padding:calc(var(--ob) - 11px) 0 0 var(--rand);border-right:calc(var(--rand) + 98px) solid transparent;background:var(--grund);box-shadow:0 6px 8px var(--grund)}
  :root:not(.klein).zeitlos .oben button{padding:10px 0;flex:none}
  :root:not(.klein).zeitlos .tippt :is(.oben,.rechts){position:relative}:root:not(.klein).zeitlos .tippt .rechts{top:0}
- :root:not(.klein).zeitlos .rechts{position:sticky;top:calc(var(--ob) - 9px);right:auto;width:fit-content;height:0;gap:8px;margin:-5px 0 5px auto;z-index:4}:root:not(.klein).zeitlos .rechts .rund:after{content:"";position:absolute;inset:-6px -4px}:root:not(.klein).zeitlos .rechts .rund{position:relative;width:36px;height:36px;background:var(--glas);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);box-shadow:var(--kante);color:var(--tinte)}
+ :root:not(.klein).zeitlos .rechts{position:sticky;top:calc(var(--ob) - 13px);right:auto;width:fit-content;height:0;gap:8px;margin:-9px 0 9px auto;z-index:4}:root:not(.klein).zeitlos .rechts .rund:after{content:"";position:absolute;inset:-4px}:root:not(.klein).zeitlos .rechts .rund{position:relative;width:44px;height:44px;background:var(--glas);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);box-shadow:var(--kante);color:var(--tinte)}
  :root:not(.klein).zeitlos .roller{scroll-padding-top:calc(env(safe-area-inset-top) + 24px)}
 }
 /* Das Zeichen steht klein vor dem Titel, wie in der Seitenliste. Über dem Titel kostete es am Telefon eine ganze Textzeile mehr. */
@@ -188,7 +188,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .fuss:before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-36px;bottom:0;background:linear-gradient(color-mix(in srgb,var(--grund) 0%,#0000),color-mix(in srgb,var(--grund) 97%,#0000) 40px);pointer-events:none}
 .fuss .sk{background:var(--glas);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);box-shadow:var(--kante),0 6px 18px -8px oklch(.3 .06 var(--h)/.18)}
 @media (prefers-reduced-transparency:reduce){:root{--glas:var(--blatt);--schein:var(--karte)}}@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glas:var(--blatt);--schein:var(--karte)}}
-.sk{position:relative;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;transition:transform .2s var(--weich),opacity .25s,visibility .25s}.sk svg.zn{width:22px;height:22px}.sk:active{transform:scale(1.06)}
+.sk{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;transition:transform .2s var(--weich),opacity .25s,visibility .25s}.sk svg.zn{width:22px;height:22px}.sk:active{transform:scale(1.06)}
 .eing{flex:1;min-width:0;min-height:48px;border-radius:24px;background:var(--tief);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0 5px 0 19px}
 .eing .tx{flex:1;padding:11px 0;max-height:132px;overflow:auto}
 .marken{grid-row:2;grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px 8px;margin:-4px 0 10px -11px;min-width:0}.marken:empty{display:none}

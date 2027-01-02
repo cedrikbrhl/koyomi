@@ -28,7 +28,7 @@ const seite = () => (istTag(ort) || ort === SPAETER ? null : lager.seite(ort));
 const name = (o) => (istTag(o) ? naehe(o, jetzt) : o === SPAETER ? 'Später' : lager.seite(o)?.titel || 'Ohne Titel');
 const bild = (s) => s.zeichen || ahne(s.titel);
 let baumDa = null; const baum = () => (baumDa ??= seitenbaum(lager.zeilen(), lager.seiten()));
-/* Welche Zweige der Seitenliste aufgeklappt sind, merkt sich jedes Gerät für sich. Offen bleibt offen, bis man selbst zuklappt, auch was der Weg zu einer Seite geöffnet hat. */
+/* Welche Zweige der Seitenliste aufgeklappt sind, merkt sich jedes Gerät für sich. In der Seitenleiste bleibt offen, was offen ist. Das Menü am Telefon und im kleinen Fenster beginnt jedes Mal zugeklappt (oeffneBlatt). */
 const aufgeklappt = new Set(sicher(() => JSON.parse(localStorage.getItem('tagein-zweige')) || [], []));
 const klappe = (id, auf = !aufgeklappt.has(id)) => { if (auf) aufgeklappt.add(id); else aufgeklappt.delete(id); sicher(() => localStorage.setItem('tagein-zweige', JSON.stringify([...aufgeklappt]))); };
 const klappeWeg = (pfad) => pfad.forEach((p) => klappe(p, true));
@@ -123,7 +123,7 @@ const wegHier = (id) => (id === SPAETER ? [] : wegZu(baum(), id, vonHier()));
 const fremdHer = (id) => { const von = vonHier(); return id === SPAETER ? von ?? jetzt : von && !wegHier(id).includes(von) && !(!istTag(von) && von !== SPAETER && wegZu(baum(), von).includes(id)) ? von : null; };
 const zeichneWeg = (id) => {
   const von = vonHier(), her = fremdHer(id), fremd = amFon() && id !== SPAETER && her && istTag(her) ? null : her /* am Telefon führt das × zum Tag zurück */, vorlage = lager.seite(id)?.vorlage, geh = (x) => () => (x === von ? geheZurueck(x) : zeige(x)), wohin = fremd === jetzt ? 'Heute' : fremd && name(fremd);
-  const stufen = id === SPAETER ? [] : [el('button.start', { 'aria-haspopup': 'dialog', onclick: () => { klappeWeg(wegHier(id)); oeffneBlatt(vorlage ? 'vorlagen' : 'suche'); blatt.zeigeOrt(); } }, vorlage ? 'Vorlagen' : 'Seiten'), ...wegHier(id).map((x) => el('button.pfad', { onclick: geh(x) }, name(x)))];
+  const stufen = id === SPAETER ? [] : [el('button.start', { 'aria-haspopup': 'dialog', onclick: () => { oeffneBlatt(vorlage ? 'vorlagen' : 'suche', wegHier(id)); blatt.zeigeOrt(); } }, vorlage ? 'Vorlagen' : 'Seiten'), ...wegHier(id).map((x) => el('button.pfad', { onclick: geh(x) }, name(x)))];
   const nav = el('nav.oben', { 'aria-label': 'Hier liegt die Seite' }, fremd ? el(`button.kam${fremd === jetzt ? '.heute' : ''}`, { 'aria-label': `Zurück zu ${wohin}`, onclick: geh(fremd) }, el('i', { html: zeichen('links') }), el('span', {}, wohin)) : null,
     ...stufen.flatMap((e, i) => [i ? el('i', { 'aria-hidden': 'true', html: zeichen('rechts') }) : null, e]));
   requestAnimationFrame(() => { nav.scrollLeft = 1e4; }); return nav; // passt ein langer Weg nicht, ist sein Ende zu sehen
@@ -386,8 +386,8 @@ let blatt = null;
 function schliesseBlatt() { if (!blatt) return; const b = blatt; blatt = null; hinten(false); b.schleier.classList.add('geht'); if (b.schleier.contains(document.activeElement)) document.activeElement.blur(); setTimeout(() => b.schleier.remove(), RUHIG.matches ? 0 : 200); if (!GROB.matches) b.davor?.focus?.({ preventScroll: true }); }
 /** Was hinter dem Blatt liegt, ist so lange nicht erreichbar. */
 function hinten(zu) { for (const e of app.children) if (!e.matches('.schleier, .hinweis')) e.inert = zu; }
-function oeffneBlatt(sicht = 'suche') {
-  if (blatt) { blatt.sicht = sicht; blatt.zeichne(); return; } schliesse('weg'); document.querySelector('.hinweis')?.remove();
+function oeffneBlatt(sicht = 'suche', weg = []) {
+  if (blatt) { blatt.sicht = sicht; blatt.zeichne(); return; } schliesse('weg'); if (!BREIT.matches) [...aufgeklappt].forEach((id) => klappe(id, false)); klappeWeg(weg); document.querySelector('.hinweis')?.remove();
   const feld = el('input', { type: 'text', placeholder: GROB.matches ? 'Suchen' : 'Suchen oder aufschreiben', 'aria-label': 'Suchen', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }), suchzeile = el('label.suchfeld', {}, el('i', { html: zeichen('suche') }), feld), koerper = el('div.koerper');
   const b = el('div.blatt', { tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Seiten und Suche' }, el('div.zug'), suchzeile, koerper), schleier = el('div.schleier', { onpointerdown: (e) => { daneben = e.target === schleier; if (daneben) e.preventDefault(); }, onclick: (e) => { if (daneben && e.target === schleier) schliesseBlatt(); } }, b); let daneben = false, an = 0, reihen = [];
   const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: ['ringe', 'gewohnheit'].includes(blatt?.sicht) ? '0' : '-1', onpointermove: () => { if (!GROB.matches && an !== i && !app.classList.contains('amZiehen')) markiere(i); } }, el('i', { html: zn.marke ? marke(zn.marke) : zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null, klasse.includes('.geh') ? el('i.pfeil', { html: zeichen('rechts') }) : null); reihen.push(e); return e; };
@@ -508,6 +508,7 @@ addEventListener('keydown', (e) => {
   if (befehl(e) && k === 'z' && !imFeld) { e.preventDefault(); rueckgaengig(e.shiftKey); return; }
   if (befehl(e) && (k === 'k' || k === 'f') && !e.shiftKey) { e.preventDefault(); if (blatt) schliesseBlatt(); else oeffneBlatt(); return; }
   if (befehl(e) && k === 'j') { e.preventDefault(); schliesseBlatt(); zeige(jetzt); return; }
+  if (blatt && !schwebendes() && e.key === 'Escape') { schliesseBlatt(); return; } // nach dem Aufklappen liegt der Fokus nicht mehr im Blatt
   if (blatt || schwebendes() || beschaeftigt()) return;
   if (MAC && befehl(e) && !e.shiftKey && !e.altKey && (e.key === '[' || e.key === ']')) { e.preventDefault(); if (e.key === '[') history.back(); else history.forward(); return; }
   if (e.altKey && !befehl(e) && !e.ctrlKey && istTag(ort) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !t.value && !e.defaultPrevented) { e.preventDefault(); zeige(plus(ort, e.key === 'ArrowLeft' ? -1 : 1), { rasch: e.repeat }); return; }
