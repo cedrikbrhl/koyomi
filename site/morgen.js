@@ -79,7 +79,7 @@ export function macheMorgen({ lager, taten, h }) {
   function wieEsGing() {
     if (!J.an()) return [];
     const heute = h.heute(), tage = Array.from({ length: 14 }, (_, i) => plus(heute, i - 13)), wert = (was, t) => J.wert(was, gehoertZu(was, t)), sag = (was, t) => { const w = wert(was, t); return `${was === 'b' ? 'Befinden am Tag davor' : 'Schlaf'} ${w ? WORTE[w - 1] : 'keine Angabe'}`; };
-    const verlauf = tage.some((t) => wert('s', t) || wert('b', t)) ? el('div.vl', {}, el('div', {}, ...Object.values(WAS).map((w) => el('span', {}, w.name))), ...tage.map((t) => el('button', { 'aria-label': `${datumText(t)}: ${sag('s', t)}, ${sag('b', t)}`, onclick: () => auf('morgen', { tag: t, vonMorgen: 'ringe' }) }, ...Object.keys(WAS).map((was) => { const w = wert(was, t), i = el(`i${w ? '' : '.k'}`); if (w) i.style.height = `${w * 20}%`; return el('span', {}, i); })))) : null;
+    const verlauf = tage.some((t) => wert('s', t) || wert('b', t)) ? el('div.vl', {}, el('div', {}, ...Object.values(WAS).map((w) => el('span', {}, w.name))), ...tage.map((t) => el('button', { 'aria-label': `${datumText(t)}: ${sag('s', t)}, ${sag('b', t)}`, onclick: () => auf('morgen', { tag: t, vonMorgen: 'ringe' }) }, ...Object.keys(WAS).map((was) => { const w = wert(was, t), i = el(`i${w ? '' : '.k'}`); if (w) { i.style.height = `${w * 20}%`; i.style.setProperty('--w', `var(--w${w})`); } return el('span', {}, i); })))) : null;
     return [titel('Wie es dir ging'), h.karte(verlauf, J.offen() ? null : zumMorgen('Heute ändern'), h.reihe('herz', 'Was dir guttut', '', () => auf('guttut', { vonGut: 'ringe' }), '.geh'))];
   }
   return { sichten: { morgen, fragen, eintrag, guttut }, wieEsGing, frage };
