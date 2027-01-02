@@ -92,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         for name in [NSNotification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.pruefeTag() }
         }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.messePapier() }
         let system = NSWorkspace.shared.notificationCenter
         system.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.pruefeTag() }
         system.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
@@ -129,6 +130,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             DispatchQueue.main.async { if let f = s.themeColor { if fenster is Leistenfenster { fenster?.contentView?.layer?.backgroundColor = f.cgColor } else { fenster?.backgroundColor = f } } }
         })
     }
+    /// Die Punkte auf dem Papier liegen 5 mm auseinander. Wie viel das auf diesem Bildschirm ist, weiß nur die App: Breite in Millimetern gegen Breite in Punkten, gerundet auf ganze Bildpunkte.
+    private func messePapier() {
+        guard let schirm = gross?.screen ?? NSScreen.main, let nr = schirm.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return }
+        let mm = CGDisplayScreenSize(nr).width, fein = schirm.backingScaleFactor; guard mm > 0 else { return }
+        let weit = (schirm.frame.width / mm * 5 * fein).rounded() / fein; guard (10...80).contains(weit) else { return }
+        grossSicht?.evaluateJavaScript("document.documentElement?.style.setProperty('--mm5','\(weit)px'),0")
+    }
+    func windowDidChangeScreen(_ n: Notification) { if n.object as? NSWindow === gross { messePapier() } }
+    func webView(_ s: WKWebView, didCommit n: WKNavigation!) { if s === grossSicht { messePapier() } }
     private func js(_ sicht: WKWebView?, _ was: String) { sicht?.evaluateJavaScript("window.tagein?.\(was)") }
     private func pruefeTag() { for s in [kleinSicht, grossSicht] { js(s, "pruefe()") } }
 
@@ -409,6 +419,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             func bild(_ s: WKWebView?, _ name: String) async { if let b = try? await s?.takeSnapshot(configuration: nil), let t = b.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? p.write(to: URL(fileURLWithPath: "\(ordner)/\(name).png")) } }
             await warte(2.5); let (g, k) = d.probeSichten; sage(d.probeStand)
             sage("groß: " + (await js(g, "document.title + ' | ' + document.querySelectorAll('.zeilen .z').length + ' Zeilen | ' + document.documentElement.className + ' | ' + document.fonts.check('650 20px \"Tagein Display\"') + ' | sicher ' + isSecureContext")))
+            for schirm in NSScreen.screens {
+                let f = g!.window!, v = schirm.visibleFrame; f.setFrameOrigin(NSPoint(x: v.midX - f.frame.width / 2, y: v.midY - f.frame.height / 2)); await warte(0.6)
+                let mm = CGDisplayScreenSize(schirm.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! CGDirectDisplayID).width, weit = Double(await js(g, "parseFloat(getComputedStyle(document.querySelector('.roller')).backgroundSize)")) ?? 0, ist = weit / schirm.frame.width * mm
+                sage("\(abs(ist - 5) < 0.1 ? "ok" : "FEHLER") Papier auf \(schirm.localizedName): \(weit) Punkte sind \(String(format: "%.2f", ist)) mm")
+            }
             await bild(g, "mac-gross")
             await tastenUndRand(d, g, sage, warte, js); await breiterUndSchmaler(d, sage, warte); await schwuenge(d, g, sage, warte, js)
             d.probeZeigeKlein(); sage("sofort: " + d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); await warte(0.8); sage(d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); sage("klein: " + (await js(k, "'Cursor im Feld ' + document.activeElement.matches('textarea') + ' | ' + document.querySelectorAll('.zeilen .z').length + ' | Fokus ' + document.hasFocus()")))

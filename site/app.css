@@ -5,7 +5,7 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 :root{--h:240;--c:.6;--r1:oklch(.79 0.11 52);--r2:oklch(.79 0.11 150);--r3:oklch(.79 0.11 245);--r4:oklch(.79 0.1 310);color-scheme:light dark;
  /* Papier: überall gleich. Die Farbe des Tages steckt nur in --akzent, im Zeitstrahl und in den Zeichen. */
- --grund:oklch(.98 .006 95);--tief:oklch(.925 .008 92);--tinte:oklch(.27 .012 75);--leise:oklch(.48 .018 80);--punkt:oklch(.89 .019 88);--akzent:oklch(.46 calc(.05 + .1*var(--c)) var(--h));--aufakzent:#fff;--blatt:oklch(.992 .002 95);
+ --grund:oklch(.98 .006 95);--tief:oklch(.925 .008 92);--tinte:oklch(.27 .012 75);--leise:oklch(.48 .018 80);--punkt:oklch(.925 .014 88);--akzent:oklch(.46 calc(.05 + .1*var(--c)) var(--h));--aufakzent:#fff;--blatt:oklch(.992 .002 95);
  --schatten:0 14px 36px -12px oklch(.3 .06 var(--h)/.35),0 0 0 .5px oklch(.3 .06 var(--h)/.18);--rand:24px;--weich:cubic-bezier(.3,.7,.2,1);--leiste:color-mix(in oklab,var(--tief) 45%,var(--grund));--glas:oklch(from var(--blatt) l c h/.68);--feld:oklch(from var(--akzent) l c h/.085);
  /* Gruppen wie in iOS 27: der Bogen liegt hinten, Karten darauf; --linie trennt, --schein ist das Glas der Menüs */
  --bogen:oklch(.962 .006 93);--karte:oklch(.998 .001 95);--linie:oklch(from var(--tinte) l c h/.13);--schein:oklch(from var(--karte) l c h/.86);
@@ -14,7 +14,7 @@
 :root.zeitlos{--h:80;--c:0;--akzent:oklch(.37 .014 75)}
 @media (prefers-color-scheme:dark){
  :root{--r1:oklch(.79 0.095 52);--r2:oklch(.79 0.095 150);--r3:oklch(.79 0.095 245);--r4:oklch(.79 0.09 310);}
- :root{--bogen:oklch(.25 .01 80);--karte:oklch(.31 .012 80);--schein:oklch(.28 .011 80/.84);--glas:oklch(.33 .012 80/.62);--feld:oklch(from var(--akzent) l c h/.1);--kante:inset 0 .5px 0 #fff3,inset 0 -.5px 0 #fff3,inset 0 0 0 .5px #ffffff1c,inset 0 9px 14px -10px #fff2,inset 0 -9px 14px -11px #fff2;--grund:oklch(.205 .008 80);--tief:oklch(.275 .011 80);--tinte:oklch(.93 .012 88);--leise:oklch(.73 .016 85);--punkt:oklch(.32 .012 80);--akzent:oklch(.8 calc(.04 + .075*var(--c)) var(--h));--aufakzent:oklch(.2 .03 var(--h));--blatt:oklch(.25 .01 80);--schatten:0 16px 40px -10px #000a,0 0 0 .5px #fff2}
+ :root{--bogen:oklch(.25 .01 80);--karte:oklch(.31 .012 80);--schein:oklch(.28 .011 80/.84);--glas:oklch(.33 .012 80/.62);--feld:oklch(from var(--akzent) l c h/.1);--kante:inset 0 .5px 0 #fff3,inset 0 -.5px 0 #fff3,inset 0 0 0 .5px #ffffff1c,inset 0 9px 14px -10px #fff2,inset 0 -9px 14px -11px #fff2;--grund:oklch(.205 .008 80);--tief:oklch(.275 .011 80);--tinte:oklch(.93 .012 88);--leise:oklch(.73 .016 85);--punkt:oklch(.262 .01 80);--akzent:oklch(.8 calc(.04 + .075*var(--c)) var(--h));--aufakzent:oklch(.2 .03 var(--h));--blatt:oklch(.25 .01 80);--schatten:0 16px 40px -10px #000a,0 0 0 .5px #fff2}
  :root.zeitlos{--akzent:oklch(.87 .012 88);--aufakzent:oklch(.205 .008 80)}
  .blatt,.menue,.kalender{--tief:oklch(.35 .013 80)}
  :is(.menue button,.reihe).an{background:oklch(from var(--tinte) l c h/.13)!important}
@@ -40,7 +40,7 @@ i{font-style:normal;display:inline-flex}
 .app{position:fixed;inset:0;height:100%;display:flex;flex-direction:column;overflow:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .himmel{display:none}@media (pointer:coarse){:root:not(.mac) .himmel{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:5;background:var(--grund);pointer-events:none}:root:not(.mac) .app:has(>.schleier)>.himmel{z-index:21;transition:background-color .2s}:root:not(.mac) .app:has(>.schleier:not(.geht))>.himmel{background:color-mix(in srgb,oklch(.2 .02 var(--h)) 26%,var(--grund))}} /* unter 12px beachtet das iPhone ihn nicht */
 .z,.eing{scroll-margin:44px 0}
-.roller{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;-webkit-overflow-scrolling:touch;background:radial-gradient(circle,var(--punkt) 1px,transparent 1.35px) 14px 8px/20px 20px local} /* die Punkte wandern beim Rollen mit, wie Papier */
+.roller{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;-webkit-overflow-scrolling:touch;background:radial-gradient(circle,var(--punkt) 1px,transparent 1.35px) 14px 8px/var(--mm5,30px) var(--mm5,30px) local} /* die Punkte wandern beim Rollen mit, wie Papier. Ihr Abstand ist 5 mm: 30 px am iPhone (460 Pixel je Zoll), am Mac misst die App den Bildschirm */
 .roller{scroll-padding-bottom:var(--fuss,100px)}.tippt .roller{scroll-padding-bottom:0}
 .inhalt{min-height:100%;padding:calc(env(safe-area-inset-top) + 24px) var(--rand) calc(var(--fuss,100px) + 30px);display:flex;flex-direction:column}
 .nav{display:none}
