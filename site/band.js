@@ -12,6 +12,7 @@ export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte
   const g = canvas.getContext('2d');
   let art = 'ring', hb = 40, breit = 44, W = 0, H = 0, tag = heute(), p = nr(tag), ziel = p, lauf = 0, zuletzt = 0, zieht = null, farben = null, zeit = 75;
   let namen = []; // wo am Jahresband welcher Monat steht
+  let klang = null; // was gerade nachklingt, siehe lohn.js
   let heim = false, M = 0; // heim: Am Telefon und im kleinen Fenster führt ein Tipp auf die Mitte zu heute. M: Mitte der Leiste, auch wenn rechts kein Knopf steht
   const neueFarben = () => { const x = nacht.matches ? DUNKEL : HELL; farben = Array.from({ length: 368 }, (_, n) => { const { h, c } = farbe(n), s = x.sc * (.35 + .65 * c), f = (l, k) => `oklch(${l} ${k.toFixed(4)} ${h.toFixed(1)})`; return { voll: f(x.sl, s), leer: f(x.ll, x.lc), grund: f(x.ll, x.lc * 1.6), strich: f(nacht.matches ? .5 : .8, x.lc * .9), tinte: f(x.tl, x.tc * c) }; }); };
   neueFarben(); nacht.addEventListener('change', () => { neueFarben(); male(); });
@@ -27,18 +28,26 @@ export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte
     const innen = weite(Math.min(b, ENDE), 0) - weite(Math.max(a, -ENDE), 0), aussen = Math.max(0, b - ENDE) + Math.max(0, -ENDE - a), rest = (B - innen) / aussen, links = weite(a, rest);
     return { x: (n) => LUFT + weite(n - p, rest) - links, von, bis };
   }
+  /** Wie weit sich ein Strich gerade hebt und wie stark er gefärbt ist. Genannte Tage kommen nacheinander, sonst läuft eine Welle von der Mitte nach außen. */
+  function nachklang(n, px, mitte, jetzt) {
+    const nr = klang.tage ? klang.tage.indexOf(n) : 0; if (nr < 0) return null;
+    const t = jetzt - klang.start - (klang.tage ? nr * klang.versatz : Math.min(1, Math.abs(px - mitte) / (W / 2)) * klang.dauer); if (t <= 0) return null;
+    return { hub: ruhig.matches ? 0 : klang.kraft * Math.exp(-t / 330) * Math.sin(Math.PI * t / 230), farbe: Math.min(1, t / 120) * Math.max(0, 1 - Math.max(0, t - klang.halt) / 600) };
+  }
   function male() {
     if (!W) return;
     const dpr = devicePixelRatio || 1; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const { x, von, bis } = lage(), heuteNr = nr(heute()), jahrlang = art === 'jahr', cy = hb / 2 + 4, LINSE = hb - 4;
+    const { x, von, bis } = lage(), heuteNr = nr(heute()), jahrlang = art === 'jahr', cy = hb / 2 + 4, LINSE = hb - 4, jetzt = performance.now(), mitteX = klang && x(p);
     let t = tagVon(von);
     for (let n = von; n <= bis; n++, t = plus(t, 1)) {
       const l = x(n - .5), w = x(n + .5) - l; if (l + w < 0 || l > W) continue;
       const e = Math.max(0, 1 - Math.abs(n - p)), rund = e * e * (3 - 2 * e), f = farben[tagNr(t)], voll = istVoll(t), nah = Math.exp(-Math.max(0, Math.abs(n - p) - 1) / 4), mitte = l + w / 2;
-      const strich = Math.min(3, w - Math.min(1.2, w * .4)), hoch = hb * (voll ? .45 : .225), bb = strich + (Math.max(LINSE, breit - 4) - strich) * rund, h = hoch + (LINSE - hoch) * rund, y = cy - h / 2, form = () => { g.beginPath(); g.roundRect(mitte - bb / 2, y, bb, h, Math.min(bb, h) / 2); };
-      if (rund < .99) { form(); g.globalAlpha = (voll ? 1 : .75) * (jahrlang ? .6 + .4 * nah : 1); g.fillStyle = voll ? f.voll : f.strich; g.fill(); g.globalAlpha = 1; }
+      const nk = klang && nachklang(n, mitte, mitteX, jetzt), hub = nk?.hub ?? 0, ton = nk?.farbe ?? 0;
+      const strich = Math.min(3, w - Math.min(1.2, w * .4)) + ton * .6 * (w > 5), hoch = hb * (voll ? .45 : .225) * Math.max(.35, 1 + hub * (voll ? 1 : 1.5)), bb = strich + (Math.max(LINSE, breit - 4) * (1 + .1 * hub) - strich) * rund, h = hoch + (LINSE * (1 + .14 * hub) - hoch) * rund, y = cy - h / 2, form = () => { g.beginPath(); g.roundRect(mitte - bb / 2, y, bb, h, Math.min(bb, h) / 2); };
+      if (rund < .99) { form(); g.globalAlpha = (voll ? 1 : .75) * (jahrlang ? .6 + .4 * nah : 1); g.fillStyle = voll ? f.voll : f.strich; if (ton < 1) { const a = g.globalAlpha; g.globalAlpha = a * (1 - ton); g.fill(); g.globalAlpha = a; } if (ton) { g.globalAlpha = ton; g.fillStyle = klang.farbe; g.fill(); } g.globalAlpha = 1; }
       if (e) {
         form(); g.globalAlpha = 1 - (1 - rund) ** 3; g.fillStyle = f.grund; g.fill(); g.globalAlpha = 1; // hell, bevor der Strich breit wird: sonst blitzt beim Wischen eine dunkle Fläche auf
+        if (ton) { g.globalAlpha = ton * rund * (nacht.matches ? .4 : .7); g.fillStyle = klang.farbe; g.fill(); g.globalAlpha = 1; }
         if (e > .6) {
           g.font = `700 ${breit > 40 ? 17 : 15}px "Tagein Display", system-ui`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
           const hin = heim && n !== heuteNr ? Math.sign(heuteNr - n) : 0; // der kleine Pfeil zeigt, wo heute liegt
@@ -58,8 +67,10 @@ export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte
   function schritt(jetzt) {
     const dt = Math.max(0, Math.min(40, jetzt - zuletzt)); zuletzt = jetzt;
     if (!zieht || art === 'jahr') { p += (ziel - p) * (1 - Math.exp(-dt / (zieht ? 30 : zeit))); if (Math.abs(ziel - p) < .004) p = ziel; }
-    male(); lauf = p !== ziel || zieht ? requestAnimationFrame(schritt) : 0;
+    if (klang && performance.now() > klang.ende) verklinge();
+    male(); lauf = p !== ziel || zieht || klang ? requestAnimationFrame(schritt) : 0;
   }
+  const verklinge = () => { klang = null; delete canvas.dataset.klang; };
   const melde = (t, wie) => { if (t === tag) return; tag = t; sage(); beiTag(t, wie); };
   const sage = () => { canvas.setAttribute('aria-valuenow', tagNr(tag)); canvas.setAttribute('aria-valuetext', `${TAGE[wochentag(tag)]}, ${datumText(tag)} ${jahrVon(tag)}`); };
   const band = {
@@ -72,6 +83,9 @@ export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte
     },
     /** Während eines Wischens über das Blatt läuft das Band mit. */
     neige(um) { if (!zieht) { p = ziel = nr(tag) + um; male(); } },
+    /** Gutes klingt nach: `tage` heben sich nacheinander, ohne sie läuft eine Welle über den ganzen Strahl. Ein Griff an den Strahl beendet es. */
+    klinge({ was, tage, farbe: ton, kraft, dauer = 0, versatz = 0, halt, warte = 0 }) { if (zieht || !W) return; const start = performance.now() + warte; klang = { tage: tage?.map(nr), farbe: ton, kraft, dauer, versatz, halt, start, ende: start + (tage ? tage.length * versatz : dauer) + halt + 620 }; canvas.dataset.klang = was; starte(); },
+    still() { if (klang) { verklinge(); starte(); } },
     get zieht() { return !!zieht; },
     neu() { starte(); },
     form(neueArt, hoehe, mitte, mitHeim = false) { art = neueArt; hb = hoehe; heim = mitHeim; breit = mitte; lupe(); miss(); },
@@ -86,7 +100,7 @@ export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte
   /** Ein Klick meint, was man gerade sieht: den Strich unter dem Zeiger oder den Monatsnamen. Erst beim Ziehen folgt die Lupe dem Zeiger. */
   const treffer = (px, py) => (art === 'jahr' && py > hb + 6 && namen.find(({ l, bis }) => px >= l - 8 && px <= bis + 8)?.n) || scheibe(px);
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button || zieht) return; canvas.setPointerCapture(e.pointerId);
+    if (e.button || zieht) return; if (klang) verklinge(); canvas.setPointerCapture(e.pointerId);
     const px = e.clientX - canvas.getBoundingClientRect().left; zieht = { id: e.pointerId, x0: px, y0: e.clientY, x: px, zeit: e.timeStamp, v: 0, p0: p, steht: Math.round(ziel), da: treffer(px, e.clientY - canvas.getBoundingClientRect().top), los: false };
     if (art === 'jahr') { const m = lage().x(p); zieht.griff = Math.abs(px - m) < breit / 2 ? px - m : 0; } zeit = 75; starte();
   });

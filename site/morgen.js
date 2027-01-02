@@ -26,7 +26,7 @@ export function macheMorgen({ lager, taten, h }) {
     const stand = () => { for (const { was, wort, l, t } of stufen) { const w = J.wert(was, t); wort.textContent = w ? WORTE[w - 1] : ''; l.forEach((e, i) => { e.setAttribute('aria-checked', String(i + 1 === w)); e.tabIndex = (w ? i + 1 === w : !i) ? 0 : -1; }); }
       let leer = 0; for (const { id, k, duo } of fragen) { const z = lager.zeile(id); if (!lebt(z)) continue; const w = antwort(z, gestern); if (w === null) leer++; k.forEach((e, i) => e.setAttribute('aria-pressed', String(i === w))); duo.hidden = !J.ausDuo(z, gestern); } rest.style.visibility = leer ? '' : 'hidden'; };
     koerper.replaceChildren(h.zurueck(tag === heute ? gruss : datumText(tag), b.vonMorgen ?? null), h.karte(stufen[0].e), titel(`${tag === heute ? 'Gestern' : 'Am Tag davor'}, ${TAGE[wochentag(gestern)]}`, rest),
-      h.karte(stufen[1].e, ...fragen.map((x) => x.e), h.reihe('regler', 'Fragen anpassen', '', () => auf('fragen', { vonFragen: 'morgen' }), '.geh')), el('button.fertigj', { onclick: () => { J.schliesseAb(tag); if (b.vonMorgen) auf(b.vonMorgen); else h.zu(); } }, 'Fertig')); stand(); b.stand = stand;
+      h.karte(stufen[1].e, ...fragen.map((x) => x.e), h.reihe('regler', 'Fragen anpassen', '', () => auf('fragen', { vonFragen: 'morgen' }), '.geh')), el('button.fertigj', { onclick: () => { J.schliesseAb(tag); const neu = tag === heute ? J.neues() : null; if (!neu) { weiter(b); return; } J.merkeNeues(neu); auf('neues', { neu, vonMorgen: b.vonMorgen }); } }, 'Fertig')); stand(); b.stand = stand;
   }
   /* ---------- Was gefragt wird ---------- */
   function fragen() {
@@ -58,17 +58,22 @@ export function macheMorgen({ lager, taten, h }) {
   }
   /* ---------- Was dir guttut ---------- */
   const stufe = (d) => Math.abs(d).toFixed(1).replace('.', ',');
+  function satz(x, was) {
+    const wie = x.diff > 0 ? 'besser' : 'schlechter', tage = ` ${x.ja} von ${x.tage} Tagen.`; if (Math.abs(x.diff) < .1) return `Bisher kein Unterschied.${tage}`;
+    return `${was === 's' ? 'Danach war dein Schlaf' : 'An solchen Tagen ging es dir'} im Schnitt etwa ${stufe(x.diff)} ${stufe(x.diff) === '1,0' ? 'Stufe' : 'Stufen'} ${wie}.${tage}`;
+  }
+  const balken = (x, was) => { const i = el('i'), w = Math.min(48, Math.max(2, Math.abs(x.diff) * 32)); i.style.cssText = x.diff > 0 ? `left:50%;width:${w}%;--bf:var(--r2)` : `right:50%;width:${w}%;--bf:var(--r1)`; return el('div.befund', {}, el('b', {}, x.z.text), el('div.mitte', { 'aria-hidden': 'true' }, i), el('p', {}, satz(x, was))); };
+  /** Nach „Fertig“, einmal: Etwas ist zum ersten Mal deutlich geworden. */
+  function neues() {
+    const b = h.blatt(), { was, x } = b.neu; koerper.replaceChildren(h.zurueck('Neu aufgefallen', b.vonMorgen ?? null), h.karte(balken(x, was)), el('p.fuszn', {}, 'Zeigt, was zusammen vorkommt. Woran es liegt, weißt du besser.'), el('button.fertigj', { onclick: () => weiter(b) }, 'Fertig'));
+  }
+  const weiter = (b) => { if (b.vonMorgen) auf(b.vonMorgen); else h.zu(); };
   function guttut() {
     const b = h.blatt(), liste = el('div'), wahl = Object.entries(WAS).map(([was, { name }]) => el('button', { role: 'tab', onclick: () => { b.was = was; h.halte(male); } }, name));
-    function satz(x, was) {
-      const wie = x.diff > 0 ? 'besser' : 'schlechter', tage = ` ${x.ja} von ${x.tage} Tagen.`; if (Math.abs(x.diff) < .1) return `Bisher kein Unterschied.${tage}`;
-      return `${was === 's' ? 'Danach war dein Schlaf' : 'An solchen Tagen ging es dir'} im Schnitt etwa ${stufe(x.diff)} ${stufe(x.diff) === '1,0' ? 'Stufe' : 'Stufen'} ${wie}.${tage}`;
-    }
     function male() {
       const was = b.was ?? 's', r = rueckblick(lager.zeilen(), J.fragen(), was, h.heute()), von = (s) => r.filter((x) => x.s === s); wahl.forEach((e, i) => e.setAttribute('aria-selected', String(Object.keys(WAS)[i] === was)));
-      const balken = (x) => { const i = el('i'), w = Math.min(48, Math.max(2, Math.abs(x.diff) * 32)); i.style.cssText = x.diff > 0 ? `left:50%;width:${w}%;--bf:var(--r2)` : `right:50%;width:${w}%;--bf:var(--r1)`; return el('div.gut', {}, el('b', {}, x.z.text), el('div.mitte', { 'aria-hidden': 'true' }, i), el('p', {}, satz(x, was))); };
       const teil = (name, l, art, klasse = '') => (l.length ? [titel(name), el(`div.karte${klasse}`, {}, ...l.map(art))] : []);
-      liste.replaceChildren(...teil('Deutlich', von('auffaellig'), balken), ...teil('Bisher, kann Zufall sein', von('unklar'), balken, '.bis'), ...teil('Sammelt noch', von('sammelt'), (x) => el('div.ja', {}, el('span', {}, x.z.text, el('small', {}, x.fehlt)))), r.length ? '' : el('p.nichts', {}, 'Noch keine Fragen ausgewählt.'), el('p.fuszn', {}, 'Zeigt, was zusammen vorkommt. Woran es liegt, weißt du besser.'));
+      liste.replaceChildren(...teil('Deutlich', von('auffaellig'), (x) => balken(x, was)), ...teil('Bisher, kann Zufall sein', von('unklar'), (x) => balken(x, was), '.bis'), ...teil('Sammelt noch', von('sammelt'), (x) => el('div.ja', {}, el('span', {}, x.z.text, el('small', {}, x.fehlt)))), r.length ? '' : el('p.nichts', {}, 'Noch keine Fragen ausgewählt.'), el('p.fuszn', {}, 'Zeigt, was zusammen vorkommt. Woran es liegt, weißt du besser.'));
     }
     koerper.replaceChildren(h.zurueck('Was dir guttut', b.vonGut ?? 'ringe'), el('div.segm', { role: 'tablist' }, ...wahl), liste); male();
   }
@@ -82,6 +87,6 @@ export function macheMorgen({ lager, taten, h }) {
     const verlauf = tage.some((t) => wert('s', t) || wert('b', t)) ? el('div.vl', {}, el('div', {}, ...Object.values(WAS).map((w) => el('span', {}, w.name))), ...tage.map((t) => el('button', { 'aria-label': `${datumText(t)}: ${sag('s', t)}, ${sag('b', t)}`, onclick: () => auf('morgen', { tag: t, vonMorgen: 'ringe' }) }, ...Object.keys(WAS).map((was) => { const w = wert(was, t), i = el(`i${w ? '' : '.k'}`); if (w) { i.style.height = `${w * 20}%`; i.style.setProperty('--w', `var(--w${w})`); } return el('span', {}, i); })))) : null;
     return [titel('Wie es dir ging'), h.karte(verlauf, J.offen() ? null : zumMorgen('Heute ändern'), h.reihe('herz', 'Was dir guttut', '', () => auf('guttut', { vonGut: 'ringe' }), '.geh'))];
   }
-  return { sichten: { morgen, fragen, eintrag, guttut }, wieEsGing, frage };
+  return { sichten: { morgen, fragen, eintrag, guttut, neues }, wieEsGing, frage };
 }
-export const MORGEN_SICHTEN = ['morgen', 'fragen', 'eintrag', 'guttut'];
+export const MORGEN_SICHTEN = ['morgen', 'fragen', 'eintrag', 'guttut', 'neues'];

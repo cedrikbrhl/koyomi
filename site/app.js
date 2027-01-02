@@ -7,6 +7,7 @@ import { macheBand } from './band.js';
 import { befehl, macheEditor } from './editor.js';
 import { hilfe } from './hilfe.js';
 import { journalText } from './journal.js';
+import { macheLohn, rund } from './lohn.js';
 import { MORGEN_SICHTEN, macheMorgen } from './morgen.js';
 import { BLEIBT, GROB, RUHIG, el, gleitend, gleiteHoehe, hinweis as zeigeHinweis, knopf, macheSeitenzug, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
 import { SEITENZEICHEN, ahne, marke, zeichen } from './zeichen.js';
@@ -136,12 +137,13 @@ function zeichneRest() {
   document.title = MAC ? 'Koyomi' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Koyomi`;
 }
 let warnung = null;
+let lohn = null; // entsteht am Ende, wenn Zeitstrahl und Ringe stehen
 lager.beobachte((was) => {
   if (was.art === 'gesichert') { if (lager.gesichert) { warnung?.(); warnung = null; } else warnung = hinweis('Auf diesem Gerät lässt sich gerade nichts speichern. Lass die App offen, deine Änderungen sind noch da.', null, BLEIBT); return; }
   vollSet = null; baumDa = null;
   if (was.doppelt) setTimeout(() => hinweis(`${was.doppelt === 1 ? 'Eine Zeile wurde' : `${was.doppelt} Zeilen wurden`} auf zwei Geräten zugleich geändert. Beide Versionen stehen untereinander.`, null, BLEIBT));
   if (!istTag(ort) && ort !== SPAETER && !lebt(lager.seite(ort))) { zeige(jetzt); return; }
-  zeichne(); if (was.art !== 'fremd') ordne(); else retteBald(7e4); baldRest();
+  zeichne(); lohn?.sieh(was.art); if (was.art !== 'fremd') ordne(); else retteBald(7e4); baldRest();
 });
 
 /* Nur heute steht kräftig da und sagt „Heute“. Jeder andere Tag ist leiser, und sein Knopf zeigt in die Richtung, in der heute liegt. */
@@ -269,15 +271,19 @@ const ringfarbe = (e, i) => { if (i >= 0 && i < RINGE) e.style.setProperty('--rf
 /** Ein Ring: `teil` 0 bis 1. Ohne Nummer trägt er die Farbe des Zeitstrahls. */
 function macheRing(dick = 6) {
   const r = 21.5 - dick / 2, e = el('i.ringe', { 'aria-hidden': 'true', html: `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="${r}"/><circle class="zu" pathLength="100" cx="22" cy="22" r="${r}"/></svg>` }), zu = e.querySelector('.zu'); e.style.setProperty('--dick', dick);
-  return { e, setze(teil, nr = -1) { ringfarbe(e, nr); zu.style.strokeDashoffset = 100 - 100 * teil; zu.style.opacity = teil ? 1 : 0; } };
+  return { e, setze(teil, nr = -1) { ringfarbe(e, nr); zu.style.strokeDashoffset = 100 - 100 * teil; zu.style.opacity = teil ? 1 : 0; },
+    /** Geschafft: Sobald der Ring zu ist, löst sich ein feiner Ring und verschwindet. */
+    loese() { if (RUHIG.matches) return; const o = zu.cloneNode(); o.removeAttribute('style'); o.setAttribute('class', 'los'); zu.after(o); o.animate([{ opacity: .75, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.38)', strokeWidth: 1 }], { duration: 700, delay: 430, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.catch(() => {}).then(() => o.remove()); } };
 }
 const teil = (s) => Math.min(1, s.n / s.ziel), wochenschnitt = (l) => l.reduce((a, z) => a + teil(wochenstand(z, jetzt)), 0) / (l.length || 1); // zu, wenn jedes Ziel der Woche geschafft ist
+/** Was neben einer Gewohnheit steht. Beim 10., 25., 50. und jedem 100. Mal einen Tag lang das. */
+const rundesMal = (z) => { const n = getaneTage(z).length; return taten.heuteErledigt(z) && rund(n) ? n : 0; }, standText = (z, s) => { const n = rundesMal(z); return n ? `Zum ${n}. Mal` : s.gut ? 'Woche geschafft' : `${s.n} von ${s.ziel}`; };
 const kleinerRing = macheRing(), ringKnopf = el('button.ringknopf', { onclick: () => oeffneBlatt('ringe') }, kleinerRing.e);
 let halter = null; haltbar(ringKnopf);
 function zeichneRingknopf() {
   const l = taten.taeglichAn() ? taten.taeglich() : [], unten = !KLEIN && !BREIT.matches; blatt?.stand?.(); halter?.stand();
   if (!l.length || (!unten && ort !== jetzt)) { ringKnopf.remove(); return; }
-  kleinerRing.setze(wochenschnitt(l)); ringKnopf.setAttribute('aria-label', `Gewohnheiten: ${l.map((z) => { const s = wochenstand(z, jetzt); return `${z.text} ${s.n} von ${s.ziel}`; }).join(', ')}`);
+  if (!blatt) { const t = wochenschnitt(l); kleinerRing.setze(t); ringKnopf.classList.toggle('voll', t > .999); } /* liegt das Blatt davor, zieht er nach dem Schließen nach: So sieht man es */ ringKnopf.setAttribute('aria-label', `Gewohnheiten: ${l.map((z) => { const s = wochenstand(z, jetzt); return `${z.text} ${s.n} von ${s.ziel}`; }).join(', ')}`);
   const fragt = !KLEIN && taten.journal.offen(); ringKnopf.classList.toggle('fragt', fragt); if (fragt) ringKnopf.setAttribute('aria-label', `${ringKnopf.getAttribute('aria-label')}. Wie war gestern? Noch offen`);
   ringKnopf.classList.toggle('sk', unten); const platz = unten ? fuss : kopf; if (ringKnopf.parentNode !== platz) platz.append(ringKnopf);
 }
@@ -289,7 +295,7 @@ function haltbar(k) {
   k.addEventListener('pointerup', (e) => { const zog = von && gehalten; los(); if (zog) { halter?.lasse(e.clientX, e.clientY); setTimeout(() => { gehalten = false; }, 400); } }); k.addEventListener('pointercancel', () => { const zog = von && gehalten; los(); if (zog) halter?.zu(); });
   k.addEventListener('click', (e) => { if (gehalten) { gehalten = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true); // dieser Klick gehört noch zum Halten
   k.addEventListener('contextmenu', (e) => { e.preventDefault(); if (GROB.matches || halter || !taten.taeglichAn()) return; los(); // mit der Maus ein gewöhnliches Menü: Pfeile, Esc und Fokus wie überall
-    zeigeMenue({ bei: k, rechts: true, titel: 'Gewohnheiten für heute', eintraege: taten.taeglich().map((z) => { const s = wochenstand(z, jetzt); return { name: z.text, kurz: `${s.n} von ${s.ziel}`, an: taten.heuteErledigt(z), tut: () => taten.hakeTaeglich(z.id) }; }) }); });
+    zeigeMenue({ bei: k, rechts: true, titel: 'Gewohnheiten für heute', eintraege: taten.taeglich().map((z) => { const s = wochenstand(z, jetzt); return { name: z.text, kurz: standText(z, s), an: taten.heuteErledigt(z), tut: () => taten.hakeTaeglich(z.id) }; }) }); });
 }
 function zeigeHalter(k) {
   const a = app.getBoundingClientRect(), r = k.getBoundingClientRect(), drunter = r.top - a.top < a.height / 2, alle = taten.taeglich(), fremd = ort !== jetzt, platz = (drunter ? a.bottom - r.bottom : r.top - a.top) - (fremd ? 62 : 34), passt = Math.max(2, Math.floor(platz / 50)), l = alle.length > passt ? alle.slice(0, passt - 1) : alle, hoehe = Math.min(68, Math.floor(platz / (l.length + (l.length < alle.length)))); let uhr = 0;
@@ -299,11 +305,11 @@ function zeigeHalter(k) {
   const liste = el('div.hliste', { role: 'menu', 'aria-label': 'Gewohnheiten für heute' }, fremd ? el('p.fuer', {}, 'Heute') : null, ...zeilen.map((z) => z.b)), e = el('div.halter', { onpointerdown: () => { neu = true; }, onclick: (x) => { if (!x.target.closest('.hr')) halter?.zu(); } }, liste, kreuz); let neu = false, drin = false;
   e.addEventListener('click', (x) => { if (!neu && x.detail) { x.stopImmediatePropagation(); x.preventDefault(); } }, true); // der Klick vom Loslassen nach dem Halten zählt nicht, erst ein neuer Tipp
   liste.style.setProperty('--z', `${hoehe}px`); liste.style.right = `${Math.max(8, a.right - r.right + (r.width - 54) / 2)}px`; liste.style[drunter ? 'top' : 'bottom'] = `${drunter ? r.bottom - a.top + 10 : a.bottom - r.top + 12}px`;
-  const stand = () => zeilen.forEach(({ id, b, ring }, i) => { const z = id && lager.zeile(id); if (!lebt(z)) return; const s = wochenstand(z, jetzt), an = taten.heuteErledigt(z); ring.setze(teil(s), i); b.classList.toggle('fertig', an); b.setAttribute('aria-checked', String(an)); b.querySelector('small').textContent = s.gut ? 'Woche geschafft' : `${s.n} von ${s.ziel}`; });
+  const stand = () => zeilen.forEach(({ id, b, ring }, i) => { const z = id && lager.zeile(id); if (!lebt(z)) return; const s = wochenstand(z, jetzt), an = taten.heuteErledigt(z); ring.setze(teil(s), i); b.classList.toggle('fertig', an); b.setAttribute('aria-checked', String(an)); b.querySelector('small').textContent = standText(z, s); });
   const bei = (x, y) => zeilen.findIndex(({ b }) => { const q = b.getBoundingClientRect(); return y >= q.top && y <= q.bottom && x >= q.left - 24; }), aufKreuz = (x, y) => { const q = kreuz.getBoundingClientRect(); return x >= q.left - 8 && x <= q.right + 8 && y >= q.top - 8 && y <= q.bottom + 8; }, ziele = (x, y) => { const n = bei(x, y); drin ||= n >= 0; kreuz.classList.toggle('an', drin && aufKreuz(x, y)); e.classList.toggle('zielt', n >= 0); zeilen.forEach(({ b }, i) => b.classList.toggle('an', i === n)); };
-  const hake = (i) => { if (!zeilen[i].id) { weg(); oeffneBlatt('ringe'); return; } const gut = () => wochenstand(lager.zeile(zeilen[i].id), jetzt).gut, vor = gut(); taten.hakeTaeglich(zeilen[i].id); stand(); if (!vor && gut() && !RUHIG.matches) zeilen[i].b.lastChild.animate([{ scale: 1 }, { scale: 1.24 }, { scale: 1 }], { duration: 520, delay: 260, easing: 'cubic-bezier(.3,.7,.2,1)' }); };
+  const hake = (i) => { if (!zeilen[i].id) { weg(); oeffneBlatt('ringe'); return; } const gut = () => wochenstand(lager.zeile(zeilen[i].id), jetzt).gut, vor = gut(); taten.hakeTaeglich(zeilen[i].id); stand(); if (vor || !gut()) return false; zeilen[i].ring.loese(); if (!RUHIG.matches) zeilen[i].b.lastChild.animate([{ scale: 1 }, { scale: 1.24 }, { scale: 1 }], { duration: 520, delay: 260, easing: 'cubic-bezier(.3,.7,.2,1)' }); return true; };
   const taste = (x) => { if (x.key === 'Escape') { x.preventDefault(); x.stopPropagation(); halter?.zu(); } }, weg = () => halter?.zu();
-  halter = { stand, ziele, lasse: (x, y) => { const n = bei(x, y); kreuz.classList.remove('an'); if (n < 0) { if (drin && aufKreuz(x, y)) weg(); return; } hake(n); if (!zeilen[n].id) return; liste.inert = true; uhr = setTimeout(weg, 950); }, zu() { clearTimeout(uhr); halter = null; removeEventListener('keydown', taste, true); removeEventListener('resize', weg); e.classList.add('geht'); e.inert = true; setTimeout(() => e.remove(), 200); } };
+  halter = { stand, ziele, lasse: (x, y) => { const n = bei(x, y); kreuz.classList.remove('an'); if (n < 0) { if (drin && aufKreuz(x, y)) weg(); return; } const gut = hake(n); if (!zeilen[n].id) return; liste.inert = true; uhr = setTimeout(weg, gut ? 1250 : 950); }, zu() { clearTimeout(uhr); halter = null; removeEventListener('keydown', taste, true); removeEventListener('resize', weg); e.classList.add('geht'); e.inert = true; setTimeout(() => e.remove(), 200); } };
   addEventListener('keydown', taste, true); addEventListener('resize', weg); app.append(e); stand();
 }
 /** Eine Zeile im Blatt: Der Kreis hakt heute ab, der Name zeigt den Verlauf, die Punkte sind die Woche. Dieselbe Zeile bleibt stehen, damit sich alles bewegen kann. */
@@ -312,7 +318,7 @@ function setzeGewohnheiten(karte, l, verlauf) {
     const r = ringfarbe(da.get(z.id) ?? el('div.gw', { 'data-id': z.id }, el('button.hk', { role: 'checkbox', onclick: () => taten.hakeTaeglich(z.id) }, el('i.k', { html: HAKEN })), el('button.nm', { onclick: () => verlauf(z.id) }, el('span'), el('em'), el('span.woche', { 'aria-hidden': 'true' }, ...WTAGE.map(() => el('i'))), el('i.pfeil', { html: zeichen('rechts') }))), nr);
     const [hk, nm] = r.children, [name, zahl, woche] = nm.children, an = taten.heuteErledigt(z), s = wochenstand(z, jetzt);
     hk.classList.toggle('fertig', an); hk.setAttribute('aria-checked', String(an)); hk.setAttribute('aria-label', z.text); nm.setAttribute('aria-label', `${z.text}: diese Woche ${s.n} von ${s.ziel}. Verlauf zeigen`);
-    if (name.textContent !== z.text) name.textContent = z.text; zahl.textContent = `${s.n}/${s.ziel}`; r.classList.toggle('gut', s.gut); s.tage.forEach((t, i) => { woche.children[i].className = `${t.an ? 'an' : ''}${t.tag === jetzt ? ' jetzt' : ''}`; }); return r; });
+    if (name.textContent !== z.text) name.textContent = z.text; zahl.textContent = rundesMal(z) ? `${rundesMal(z)}. Mal` : `${s.n}/${s.ziel}`; r.classList.toggle('gut', s.gut); s.tage.forEach((t, i) => { woche.children[i].className = `${t.an ? 'an' : ''}${t.tag === jetzt ? ' jetzt' : ''}`; }); return r; });
   if (neu.length !== karte.children.length || neu.some((b, i) => karte.children[i] !== b)) karte.replaceChildren(...neu);
 }
 /* Weitergeschobenes liegt jetzt woanders. Auf seinem alten Tag bleibt nur eine leise Zeile, die auf Wunsch sagt, was und wohin. */
@@ -389,7 +395,7 @@ function macheEingabe() {
 
 /* ---------- Seiten, Suche, Einstellungen: ein Blatt ---------- */
 let blatt = null;
-function schliesseBlatt() { if (!blatt) return; const b = blatt; blatt = null; hinten(false); b.schleier.classList.add('geht'); if (b.schleier.contains(document.activeElement)) document.activeElement.blur(); setTimeout(() => b.schleier.remove(), RUHIG.matches ? 0 : 200); if (!GROB.matches) b.davor?.focus?.({ preventScroll: true }); }
+function schliesseBlatt() { if (!blatt) return; const b = blatt; blatt = null; hinten(false); b.schleier.classList.add('geht'); if (b.schleier.contains(document.activeElement)) document.activeElement.blur(); setTimeout(() => b.schleier.remove(), RUHIG.matches ? 0 : 200); if (!GROB.matches) b.davor?.focus?.({ preventScroll: true }); setTimeout(zeichneRingknopf, 140); }
 /** Was hinter dem Blatt liegt, ist so lange nicht erreichbar. */
 function hinten(zu) { for (const e of app.children) if (!e.matches('.schleier, .hinweis')) e.inert = zu; }
 function oeffneBlatt(sicht = 'suche', weg = []) {
@@ -447,7 +453,7 @@ function oeffneBlatt(sicht = 'suche', weg = []) {
   function zeichneRinge() {
     reihen = []; const grosse = el('div.einzeln'), k = karte(); let ringe = [], leer = false;
     const stand = () => { const l = taten.taeglich(); if (ringe.map((x) => x.id).join() !== l.map((z) => z.id).join()) { ringe = l.map((z) => ({ id: z.id, ring: macheRing(4.4), zahl: el('b'), name: el('span') })); grosse.replaceChildren(...ringe.map((x) => el('div', { 'aria-hidden': 'true' }, x.ring.e, x.zahl, x.name))); grosse.style.setProperty('--n', l.length > 4 ? 3 : l.length); grosse.classList.toggle('eng', l.length > 3); }
-      l.forEach((z, i) => { const s = wochenstand(z, jetzt), x = ringe[i]; x.ring.setze(leer ? 0 : teil(s), i); x.zahl.replaceChildren(String(s.n), el('small', {}, `/${s.ziel}`)); x.name.textContent = z.text; }); setzeGewohnheiten(k, l, (id) => zeigeVerlauf(id, 'ringe')); };
+      l.forEach((z, i) => { const s = wochenstand(z, jetzt), x = ringe[i]; x.ring.setze(leer ? 0 : teil(s), i); x.zahl.replaceChildren(String(s.n), el('small', {}, `/${s.ziel}`)); x.name.textContent = z.text; if (x.gut === false && s.gut) x.ring.loese(); x.gut = s.gut; }); setzeGewohnheiten(k, l, (id) => zeigeVerlauf(id, 'ringe')); };
     koerper.replaceChildren(zurueck('Gewohnheiten', null), ort !== jetzt ? el('p.fuer', {}, 'Heute') : '', ...journal.frage(), grosse, k, karte(reihe('regler', 'Bearbeiten', '', () => { blatt.sicht = 'taeglich'; blatt.zeichne(); }, '.geh')), ...journal.wieEsGing()); leer = !blatt.war && !RUHIG.matches; stand(); blatt.stand = stand;
     if (leer) setTimeout(() => { leer = false; if (grosse.isConnected) stand(); }, 160);
   }
@@ -654,6 +660,9 @@ function sichereTaeglich(auchKlein = false) { if (MAC && (!KLEIN || auchKlein) &
 
 const imFeld = () => document.activeElement?.matches?.(EIGENES);
 /** Für die Mac-App. */
+/* Der Zeitstrahl ist zu sehen, wenn nichts davor liegt und keine Tastatur offen ist. */
+lohn = macheLohn({ lager, taten, band, heute: () => jetzt, farbe: (nr) => getComputedStyle(document.documentElement).getPropertyValue(nr >= 0 && nr < RINGE ? `--r${nr + 1}` : '--akzent').trim(), beiAlle: () => kleinerRing.loese(),
+  frei: () => !blatt && !halter && !document.querySelector('.menue,.kalender,.gross') && !(GROB.matches && schreibtGerade()) && !band.zieht });
 window.tagein = { schwung: neuerSchwung, spieleEin: async (text) => { const n = lager.spieleEin(JSON.parse(text)); await lager.gespeichert(); sichereTaeglich(true); return n; }, heute: () => zeige(jetzt), zeige, fokus: () => (KLEIN ? eingabe.fokus() : editor.fokusWeiter()), neueSeite, suche: () => oeffneBlatt(), einstellungen: () => oeffneBlatt('einstellungen'), hilfe: () => oeffneBlatt('hilfe'), pruefe: () => pruefeTag(), zurueck: () => (imFeld() ? document.execCommand('undo') : rueckgaengig()), vor: () => (imFeld() ? document.execCommand('redo') : rueckgaengig(true)), auf: () => { pruefeTag(); if (ort !== jetzt && Date.now() - weg > 6e5) zeige(jetzt); if (KLEIN) document.activeElement?.blur?.(); /* erst schauen: Wer lostippt, landet trotzdem im Feld */ }, zu: () => { weg = Date.now(); schliesse('weg'); schliesseBlatt(); } };
 
 forme(); if (!konto.an) nachHoeren(); zeige(KLEIN ? jetzt : ausHash(), { still: true, sanft: false }); wurzel.classList.add('bereit');

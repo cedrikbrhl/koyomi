@@ -74,6 +74,9 @@ export function macheJournal(lager, { jetzt }) {
     antworte(id, tag, w) { const z = lager.zeile(id); if (lebt(z)) lager.tue((t) => gib(t, z, tag, antwort(z, tag) === w ? null : w), { still: true }); },
     restNein(tag) { lager.tue((t) => fragen().filter((z) => antwort(z, tag) === null).forEach((z) => gib(t, z, tag, 0)), { still: true }); },
     schliesseAb(tag) { setzeTag('f', tag, 1); },
+    /** Was gerade zum ersten Mal deutlich geworden ist. Nur Gutes: Was schadet, steht still unter „Was dir guttut“. Der Merker liegt an der Frage, so kommt es auf keinem Gerät zweimal. */
+    neues() { for (const was of ['s', 'b']) { const x = rueckblick(lager.zeilen(), fragen(), was, jetzt()).find((e) => e.s === 'auffaellig' && e.diff > 0 && !e.z[`neu${was}`]); if (x) return { was, x }; } return null; },
+    merkeNeues({ was, x }) { lager.tue((t) => t.zeile(x.z.id, { [`neu${was}`]: 1 }), { still: true }); },
     ausDuo: (z, tag) => z[tagFeld(tag)] === 2,
     /** Höchstens acht. Gab es den Eintrag schon, lebt er mit allen alten Antworten weiter. */
     fuegeHinzu(text) { text = text.trim(); if (!text || fragen().length >= HOECHSTENS) return null; const z = finde(text); const id = lager.tue((t) => (z ? (t.zeile(z.id, { frage: 1 }), z.id) : neu(t, text))); return lager.zeile(id); },

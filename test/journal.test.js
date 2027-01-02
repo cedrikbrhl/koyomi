@@ -86,3 +86,10 @@ test('Befinden gehört zu gestern: verglichen mit demselben Tag, auch über den 
   const n = await auf([], () => '2027-01-01'); n.j.richteEin(); n.j.werte('s', '2027-01-01', 4); n.j.werte('b', '2026-12-31', 3); n.j.antworte(n.j.fragen()[2].id, '2026-12-31', 1); assert.equal(n.l.zeile('journal-2026').b20261231, 3); assert.equal(n.l.zeile('journal-2027').s20270101, 4);
   assert.equal(journalText(n.l.zeilen()), '- 1. Januar 2027: Schlaf gut, am Tag davor Befinden okay, Kaffee nach 15 Uhr');
 });
+test('Neues fällt einmal auf, und nur Gutes', async () => {
+  const { l, t, j } = await auf(['Training'], () => '2026-12-30'); j.richteEin(); j.fragen().forEach((z) => j.nimmHeraus(z.id)); const g = t.taeglich()[0].id; j.setzeFrage(g, true); const k = j.fuegeHinzu('Kaffee nach 15 Uhr').id;
+  let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 1; i <= 150; i++) { const tag = plus('2026-12-30', -i), vor = plus(tag, -1), a = r() < .4, b = r() < .4; j.antworte(g, vor, a ? 1 : 0); j.antworte(k, vor, b ? 1 : 0); j.werte('s', tag, Math.max(1, Math.min(5, Math.round(3 + (a ? 1 : 0) - (b ? 1 : 0) + (r() - .5))))); }
+  const namen = rueckblick(l.zeilen(), j.fragen(), 's', '2026-12-30').filter((x) => x.s === 'auffaellig').map((x) => x.z.id).sort(); assert.deepEqual(namen, [g, k].sort(), 'beides ist deutlich');
+  const n = j.neues(); assert.equal(n.x.z.id, g); assert.equal(n.was, 's'); assert.ok(n.x.diff > 0); j.merkeNeues(n); assert.equal(j.neues(), null);
+});

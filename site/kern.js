@@ -155,10 +155,11 @@ export function liegenGeblieben(alle, ab = heute()) {
   const grenze = plus(ab, -RUECKSTAND_TAGE);
   return alle.filter((z) => { const t = tagVonAufgabe(z); return t && offeneAufgabe(z) && t < ab && (z.ruht || t < grenze); }).sort((a, b) => (tagVonAufgabe(a) > tagVonAufgabe(b) ? -1 : tagVonAufgabe(a) < tagVonAufgabe(b) ? 1 : nachRang(a, b)));
 }
+/** Alle Aufgaben, die an einem Tag dran sind, auch die von Seiten. */
+export const aufgabenAm = (alle, tag) => { const { eigene, wieder, vonSeiten } = tagesblatt(alle, tag); return [...eigene, ...wieder, ...vonSeiten].filter((z) => z.art === 'aufgabe' && z.text.trim()); };
 /** Für Band und Menüleiste: offen, erledigt und Anteil am Tag. */
 export function fortschritt(alle, tag) {
-  const { eigene, wieder, vonSeiten } = tagesblatt(alle, tag);
-  const a = [...eigene, ...wieder, ...vonSeiten].filter((z) => z.art === 'aufgabe' && z.text.trim());
+  const a = aufgabenAm(alle, tag);
   const fertig = a.filter((z) => istFertig(z, tag)).length;
   return { offen: a.length - fertig, fertig, gesamt: a.length };
 }

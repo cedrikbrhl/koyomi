@@ -1,7 +1,7 @@
 // Koyomi: startet sofort und ohne Netz. Eine neue Fassung wird erst ganz geladen und löst die alte dann als Ganzes ab.
 // Unter derselben Adresse liegen weitere Apps: nur eigene Zwischenspeicher anfassen.
 const VORSATZ = 'koyomi-', CACHE = `${VORSATZ}__FASSUNG__`;
-const DATEIEN = ['./', 'app.css', 'app.js', 'kern.js', 'journal.js', 'morgen.js', 'lager.js', 'taten.js', 'vorlagen.js', 'band.js', 'editor.js', 'bilder.js', 'teile.js', 'hilfe.js', 'zeichen.js', 'konto.js', 'config.js', 'abgleich.js', 'briefkasten.js', 'verbindung.js', 'fassung.js', 'firebase/firebase-app.js', 'firebase/firebase-auth.js', 'firebase/firebase-firestore.js', 'schrift/text.woff2', 'schrift/text-ext.woff2', 'schrift/display.woff2', 'manifest.webmanifest', 'symbol/klein.svg', 'symbol/180.png', 'symbol/192.png', 'symbol/512.png'];
+const DATEIEN = ['./', 'app.css', 'app.js', 'kern.js', 'journal.js', 'morgen.js', 'lager.js', 'taten.js', 'vorlagen.js', 'band.js', 'lohn.js', 'editor.js', 'bilder.js', 'teile.js', 'hilfe.js', 'zeichen.js', 'konto.js', 'config.js', 'abgleich.js', 'briefkasten.js', 'verbindung.js', 'fassung.js', 'firebase/firebase-app.js', 'firebase/firebase-auth.js', 'firebase/firebase-firestore.js', 'schrift/text.woff2', 'schrift/text-ext.woff2', 'schrift/display.woff2', 'manifest.webmanifest', 'symbol/klein.svg', 'symbol/180.png', 'symbol/192.png', 'symbol/512.png'];
 // Prüfsummen aus tools/fassung.mjs. Passt eine Datei nicht zu dieser Fassung, bleibt die alte ganz in Betrieb, und der nächste Versuch kommt von selbst.
 const SUMMEN = {};
 async function hole(d) {
