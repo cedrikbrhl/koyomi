@@ -543,6 +543,13 @@ lauf('Datumsauswahl: ein Schwung, ein Monat', { ...D, finger: false, breite: 110
   for (const m of ['Januar', 'Februar', 'März']) { await s(1); gl('zügig weiter', await titel(), `${m} 2027`); } await s(-1); gl('Richtung gewechselt', await titel(), 'Februar 2027'); await s(1, 'lang'); gl('langer Nachlauf blättert nur einmal', await titel(), 'März 2027');
   await warte(200); await s(1, 'holprig'); gl('ungleichmäßig gewischt, trotzdem nur einer', await titel(), 'April 2027'); gl('der Tag dahinter bleibt', await c.js(`location.hash.replace('#','')||'2026-12-30'`), '2026-12-30');
 });
+lauf('Mit zwei Fingern über den Zeitstrahl im kleinen Fenster', { ...D, finger: false, breite: 340, hoehe: 480, url: `${U}?klein` }, async (c) => {
+  /* Cedriks Wunsch: Hier geht es dorthin, wohin die Finger zeigen. Nach rechts (deltaX negativ) heißt später. */
+  const o = await c.ort('canvas.band'), tag = () => c.js(`document.querySelector('h1').textContent`), wisch = async (dx, dy = 0) => { for (let i = 0; i < 6; i++) await c.s('Input.dispatchMouseEvent', { type: 'mouseWheel', x: o.x, y: o.y, deltaX: dx, deltaY: dy }); await warte(450); };
+  gl('Anfang', await tag(), '30. Dezember'); await wisch(-12); const rechts = await tag(); await c.js('tagein.heute()'); await warte(300); await wisch(12); gl('nach rechts später, nach links früher', [rechts, await tag()], ['31. Dezember', '29. Dezember']);
+  await c.js('tagein.heute()'); await warte(300); await wisch(0, 12); gl('senkrecht wechselt nichts', await tag(), '30. Dezember');
+  await c.ziehe({ x: o.x, y: o.y }, { x: o.x - 24, y: o.y }, 8); await warte(500); ok('Ziehen mit der Maus greift weiter den Streifen: nach links später', ['31. Dezember', '1. Januar', '2. Januar'].includes(await tag()), await tag());
+});
 lauf('Mit zwei Fingern durch die Tage', { ...D, finger: false, breite: 1100, hoehe: 720 }, async (c) => {
   const tag = () => c.js(`document.querySelector('h1').textContent`), s = (...x) => schwinge(c, '.blattseite', ...x); gl('Anfang', await tag(), '30. Dezember');
   await s(1); gl('nach links: morgen', await tag(), '31. Dezember'); await s(1); gl('gleich noch einer', await tag(), '1. Januar'); await s(-1, 'lang'); gl('nach rechts: zurück, nur einer', await tag(), '31. Dezember'); await warte(200); await s(1, 'holprig'); gl('ungleichmäßig, trotzdem nur einer', await tag(), '1. Januar');

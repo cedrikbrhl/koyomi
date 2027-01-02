@@ -109,7 +109,8 @@ export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte
     zeit = z.los && art === 'ring' && n !== Math.round(p) ? 140 : 75; /* Schwung läuft aus, statt nochmal schneller zu werden */ ziel = n; if (ruhig.matches) p = n; melde(tagVon(n), z.los ? 'zieht' : 'tipp'); beiLos(tag, z.los); starte();
   };
   canvas.addEventListener('pointerup', los); canvas.addEventListener('pointercancel', (e) => { if (zieht?.id === e.pointerId) brichAb(); });
-  canvas.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || art !== 'ring') return; e.preventDefault(); rad += e.deltaX; const n = Math.trunc(rad / 22); if (n) { rad -= n * 22; const t = plus(tag, n); ziel = nr(t); if (ruhig.matches) p = ziel; melde(t, 'zieht'); starte(); clearTimeout(radUhr); radUhr = setTimeout(() => beiLos(tag, true), 200); } }, { passive: false });
+  /* Zwei Finger auf dem Trackpad zeigen, wohin es geht: nach rechts heißt später. Ziehen greift dagegen den Streifen selbst. */
+  canvas.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || art !== 'ring') return; e.preventDefault(); rad -= e.deltaX; const n = Math.trunc(rad / 22); if (n) { rad -= n * 22; const t = plus(tag, n); ziel = nr(t); if (ruhig.matches) p = ziel; melde(t, 'zieht'); starte(); clearTimeout(radUhr); radUhr = setTimeout(() => beiLos(tag, true), 200); } }, { passive: false });
   let rad = 0, radUhr = 0;
   canvas.addEventListener('keydown', (e) => {
     if (e.altKey || e.metaKey || e.ctrlKey) return; if (heim && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); beiMitte(); return; }
