@@ -1,60 +1,61 @@
-// Koyomi, Zeitband: jeder Tag eine Scheibe in seiner Jahresfarbe. Satt heißt „da steht etwas“, blass heißt leer.
-// Der gewählte Tag ist breit, trägt seine Zahl und füllt sich mit jedem Haken. Ziehen blättert durch die Tage.
-// Auf dem Weg in die Mitte blendet eine Scheibe weich in ihren Füllstand über. Gefüllt hat überall dieselbe Farbe, darum springt unterwegs nichts.
+// Koyomi, Zeitband: eine Glaskapsel mit einem feinen Strich je Tag. Lang und in der Jahresfarbe heißt „da steht etwas“, kurz und blass heißt leer.
+// Der gewählte Tag ist rund, trägt seine Zahl, und mit jedem Haken schließt sich der Bogen um ihn. Ziehen blättert durch die Tage.
+// Auf dem Weg in die Mitte wächst der Strich weich zur Scheibe.
 import { MONATE, TAGE, abstand, datumText, farbe, heute, jahrVon, plus, tagImMonat, tagNr, wochentag } from './kern.js';
 
 const NULL = '2000-01-01', nr = (t) => abstand(NULL, t), tagVon = (n) => plus(NULL, n);
-const LUPE = [36, 13, 10.5, 8.5, 7, 6, 5.2, 4.6, 4.1, 3.7, 3.4, 3.1, 2.9], RING = 2.8;
-const HELL = { sl: .735, sc: .13, ll: .9, lc: .03, tl: .27, tc: .06, ul: .27 }, DUNKEL = { sl: .7, sc: .115, ll: .34, lc: .035, tl: .94, tc: .018, ul: .2 }; // tl: Zahl auf leerem Grund, ul: Zahl auf gefülltem
+const LUPE = [36, 13, 10.5, 8.5, 7, 6, 5.2, 4.6, 4.1, 3.7, 3.4, 3.1, 2.9], FEIN = [44, 13, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11], RING = 11, LUFT = 12; // LUFT: Abstand des Jahres zum runden Rand
+const HELL = { sl: .735, sc: .13, ll: .9, lc: .03, tl: .27, tc: .06 }, DUNKEL = { sl: .7, sc: .115, ll: .34, lc: .035, tl: .94, tc: .018 }; // tl: Zahl auf dem gewählten Tag
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)'), nacht = matchMedia('(prefers-color-scheme: dark)');
 
-export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos = () => {}, beiMitte = () => {} }) {
+export function macheBand(canvas, { istVoll, stand, beiTag, beiLos = () => {}, beiMitte = () => {} }) {
   const g = canvas.getContext('2d');
-  /* Der Füllstand hält Abstand zur Zahl: darunter bis zur Hälfte, darüber ab der Hälfte. Sonst liefe seine Kante mitten hindurch. */
-  const stand = (t) => { const s = echterStand(t); return s <= 0 || s >= 1 ? s : s < .5 ? Math.min(s, .18 + (s - .18) * .5) : .66 + (s - .5) * .68; };
   let art = 'ring', hb = 40, breit = 44, W = 0, H = 0, tag = heute(), p = nr(tag), ziel = p, lauf = 0, zuletzt = 0, zieht = null, pegel = stand(tag), pegelV = 0, pegelTag = tag, farben = null, zeit = 75;
   let namen = []; // wo am Jahresband welcher Monat steht
   let heim = false, M = 0; // heim: Am Telefon führt ein Tipp auf die Mitte zu heute. M: Mitte der Leiste, auch wenn rechts kein Knopf steht
-  const neueFarben = () => { const x = nacht.matches ? DUNKEL : HELL; farben = Array.from({ length: 368 }, (_, n) => { const { h, c } = farbe(n), s = x.sc * (.35 + .65 * c), f = (l, k) => `oklch(${l} ${k.toFixed(4)} ${h.toFixed(1)})`; return { voll: f(x.sl, s), leer: f(x.ll, x.lc), grund: f(x.ll, x.lc * 1.6), tinte: f(x.tl, x.tc * c), aufVoll: f(x.ul, .05 * c) }; }); };
+  const neueFarben = () => { const x = nacht.matches ? DUNKEL : HELL; farben = Array.from({ length: 368 }, (_, n) => { const { h, c } = farbe(n), s = x.sc * (.35 + .65 * c), f = (l, k) => `oklch(${l} ${k.toFixed(4)} ${h.toFixed(1)})`; return { voll: f(x.sl, s), leer: f(x.ll, x.lc), grund: f(x.ll, x.lc * 1.6), strich: f(nacht.matches ? .5 : .8, x.lc * .9), tinte: f(x.tl, x.tc * c) }; }); };
   neueFarben(); nacht.addEventListener('change', () => { neueFarben(); male(); });
 
-  /* Breite von der Mitte bis zum Abstand u (in Tagen). Innen die Lupe, außen gleich schmale Scheiben. */
-  const kante = []; const lupe = () => { kante.length = 0; let s = breit / 2; kante.push(s); for (let i = 1; i < LUPE.length; i++) kante.push(s += LUPE[i]); };
+  /* Breite von der Mitte bis zum Abstand u (in Tagen). Im Jahr innen die Lupe, außen gleich schmale Striche. In der kurzen Leiste liegen alle gleich weit auseinander, so läuft sie genau mit dem Finger. */
+  const kante = []; const lupe = () => { kante.length = 0; let s = breit / 2; kante.push(s); for (let i = 1; i < LUPE.length; i++) kante.push(s += (art === 'ring' ? FEIN : LUPE)[i]); };
   lupe();
   const ENDE = LUPE.length - .5;
   const weite = (u, rest) => { const a = Math.abs(u); let w; if (a <= .5) w = a * breit; else if (a >= ENDE) w = kante.at(-1) + (a - ENDE) * rest; else { const i = Math.floor(a - .5), t = a - .5 - i; w = kante[i] + (kante[i + 1] - kante[i]) * t; } return u < 0 ? -w : w; };
   function lage() {
     if (art === 'ring') return { x: (n) => M + weite(n - p, RING), von: Math.floor(p - 12 - M / RING), bis: Math.ceil(p + 12 + (W - M) / RING) };
-    const jahr = jahrVon(tagVon(Math.round(p))), von = nr(`${jahr}-01-01`), bis = nr(`${jahr}-12-31`), a = von - .5 - p, b = bis + .5 - p;
-    const innen = weite(Math.min(b, ENDE), 0) - weite(Math.max(a, -ENDE), 0), aussen = Math.max(0, b - ENDE) + Math.max(0, -ENDE - a), rest = (W - innen) / aussen, links = weite(a, rest);
-    return { x: (n) => weite(n - p, rest) - links, von, bis };
+    const jahr = jahrVon(tagVon(Math.round(p))), von = nr(`${jahr}-01-01`), bis = nr(`${jahr}-12-31`), B = W - 2 * LUFT, a = von - .5 - p, b = bis + .5 - p;
+    const innen = weite(Math.min(b, ENDE), 0) - weite(Math.max(a, -ENDE), 0), aussen = Math.max(0, b - ENDE) + Math.max(0, -ENDE - a), rest = (B - innen) / aussen, links = weite(a, rest);
+    return { x: (n) => LUFT + weite(n - p, rest) - links, von, bis };
   }
   function male() {
     if (!W) return;
     const dpr = devicePixelRatio || 1; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const { x, von, bis } = lage(), heuteNr = nr(heute()), jahrlang = art === 'jahr';
+    const { x, von, bis } = lage(), heuteNr = nr(heute()), jahrlang = art === 'jahr', cy = hb / 2 + 4, LINSE = hb - 4;
     let t = tagVon(von);
     for (let n = von; n <= bis; n++, t = plus(t, 1)) {
       const l = x(n - .5), w = x(n + .5) - l; if (l + w < 0 || l > W) continue;
-      const e = Math.max(0, 1 - Math.abs(n - p)), luecke = Math.min(1.6, w * .45, Math.max(.7, .7 + (w - 2.8) * .4)) /* ohne Stufe, sonst zuckt das Band; nie breiter als der Tag selbst */, ww = w - luecke,
-        nah = Math.exp(-Math.max(0, Math.abs(n - p) - 1) / (jahrlang ? 3 : 4)), kurz = (hb - 6) * (1 - nah) * (1 - e) * (jahrlang ? .24 : .34) /* nach außen flacher und blasser, damit nur der gewählte Tag den Blick zieht */, y = 6 - 6 * e + kurz / 2, h = hb - 6 + 12 * e - kurz, f = farben[tagNr(t)], voll = istVoll(t);
-      g.beginPath(); g.roundRect(l + luecke / 2, y, ww, h, Math.min(ww / 2, 3.5 + 5.5 * e));
-      if (e < .99) { g.globalAlpha = jahrlang ? .5 + .4 * nah : .34 + .5 * nah; g.fillStyle = voll ? f.voll : f.leer; g.fill(); g.globalAlpha = 1; } // in der Mitte nicht darunter, sonst schimmert der Rand
+      const e = Math.max(0, 1 - Math.abs(n - p)), rund = e * e * (3 - 2 * e), f = farben[tagNr(t)], voll = istVoll(t), nah = Math.exp(-Math.max(0, Math.abs(n - p) - 1) / 4), mitte = l + w / 2;
+      const strich = Math.min(3, w - Math.min(1.2, w * .4)), hoch = hb * (voll ? .45 : .225), bb = strich + (Math.max(LINSE, breit - 4) - strich) * rund, h = hoch + (LINSE - hoch) * rund, y = cy - h / 2, form = () => { g.beginPath(); g.roundRect(mitte - bb / 2, y, bb, h, Math.min(bb, h) / 2); };
+      if (rund < .99) { form(); g.globalAlpha = (voll ? 1 : .75) * (jahrlang ? .6 + .4 * nah : 1); g.fillStyle = voll ? f.voll : f.strich; g.fill(); g.globalAlpha = 1; }
       if (e) {
-        const s = t === pegelTag ? pegel : stand(t), da = e * e * (3 - 2 * e), oben = y + h * (1 - s), mitte = l + w / 2;
-        g.save(); g.clip(); g.globalAlpha = da; g.fillStyle = f.grund; g.fillRect(l, y, w, h); g.globalAlpha = 1; g.restore();
-        if (s > 0) { g.save(); g.beginPath(); g.roundRect(l + luecke / 2, y, ww, h, Math.min(ww / 2, 3.5 + 5.5 * e)); g.clip(); g.fillStyle = f.voll; if (!voll) g.globalAlpha = da; g.fillRect(l, oben, w, h * 1.4); g.restore(); }
-        if (w > 20) { // Die Zahl wechselt an der Füllhöhe ihre Farbe, so bleibt sie auf beidem lesbar.
+        const s = t === pegelTag ? pegel : stand(t);
+        form(); g.globalAlpha = rund; g.fillStyle = f.grund; g.fill(); g.globalAlpha = 1;
+        if (s > 0) { // von oben im Uhrzeigersinn, wie die Ringe der Gewohnheiten
+          const d = 2.6, r = (h - d) / 2, bx = mitte - bb / 2 + d / 2, by = y + d / 2, bw = bb - d, um = 2 * (bw - 2 * r) + 2 * Math.PI * r; g.save(); g.globalAlpha = rund; g.strokeStyle = f.voll; g.lineWidth = d; g.lineCap = 'round'; g.beginPath(); g.moveTo(mitte, by); g.arcTo(bx + bw, by, bx + bw, by + r, r); g.arcTo(bx + bw, by + 2 * r, mitte, by + 2 * r, r); g.arcTo(bx, by + 2 * r, bx, by + r, r); g.arcTo(bx, by, mitte, by, r); g.lineTo(mitte, by); g.setLineDash([um * Math.min(1, s), um]); g.stroke(); g.restore();
+        }
+        if (e > .5) {
           g.font = `700 ${breit > 40 ? 17 : 15}px "Tagein Display", system-ui`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
           const hin = heim && n !== heuteNr ? Math.sign(heuteNr - n) : 0; // der kleine Pfeil zeigt, wo heute liegt
-          for (const [farbe, a, b] of [[f.tinte, y - 9, oben], [f.aufVoll, oben, y + h + 9]]) { if (b <= a) continue; g.save(); g.beginPath(); g.rect(l, a, w, b - a); g.clip(); g.globalAlpha = Math.max(0, e * 2 - 1); g.fillStyle = farbe; g.fillText(tagImMonat(t), mitte - hin * 4.7, y + h / 2 + (breit > 40 ? 6 : 5.4)); if (hin) { const px = mitte + hin * (breit / 2 - 8.2), py = y + h / 2; g.strokeStyle = farbe; g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(px - hin * 3, py - 3.6); g.lineTo(px, py); g.lineTo(px - hin * 3, py + 3.6); g.stroke(); } g.restore(); }
+          g.globalAlpha = e * 2 - 1; g.fillStyle = g.strokeStyle = f.tinte; g.fillText(tagImMonat(t), mitte - hin * 4.7, cy + (breit > 40 ? 6 : 5.4));
+          if (hin) { const px = mitte + hin * (breit / 2 - 10.5); g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(px - hin * 3, cy - 3.6); g.lineTo(px, cy); g.lineTo(px - hin * 3, cy + 3.6); g.stroke(); }
+          g.globalAlpha = 1;
         }
       }
-      if (n === heuteNr && e < .5) { g.globalAlpha = 1 - 2 * e; g.beginPath(); g.arc(l + w / 2, y + h + 4.5, 1.9, 0, 7); g.fillStyle = f.tinte; g.fill(); g.globalAlpha = 1; } // Punkt: hier ist heute
+      if (n === heuteNr && e < .5) { g.globalAlpha = 1 - 2 * e; g.beginPath(); g.arc(mitte, cy + hb * .375, 1.9, 0, 7); g.fillStyle = f.tinte; g.fill(); g.globalAlpha = 1; } // Punkt: hier ist heute
     }
     if (jahrlang) {
       const jahr = jahrVon(tagVon(Math.round(p))), schrift = getComputedStyle(canvas); g.font = `400 12px "Tagein Text", system-ui`; g.globalAlpha = .9; namen = []; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = schrift.color;
-      let bis = -9; MONATE.forEach((m, i) => { const wort = m.slice(0, 3), n = nr(`${jahr}-${String(i + 1).padStart(2, '0')}-01`), l = x(n - .5); if ((W < 480 && i % 2) || l < bis + 5) return; /* im schmalen Fenster nur jeder zweite */ g.fillText(wort, l, hb + 24); bis = l + g.measureText(wort).width; namen.push({ n, l, bis }); }); g.globalAlpha = 1;
+      let bis = -9; MONATE.forEach((m, i) => { const wort = m.slice(0, 3), n = nr(`${jahr}-${String(i + 1).padStart(2, '0')}-01`), l = x(n - .5); if ((W < 480 && i % 2) || l < bis + 5) return; /* im schmalen Fenster nur jeder zweite */ g.fillText(wort, l, hb + 23); bis = l + g.measureText(wort).width; namen.push({ n, l, bis }); }); g.globalAlpha = 1;
     }
   }
   const starte = () => { if (!lauf) { zuletzt = performance.now(); lauf = requestAnimationFrame(schritt); } };
@@ -89,7 +90,7 @@ export function macheBand(canvas, { istVoll, stand: echterStand, beiTag, beiLos 
   const unterZeiger = (px, a, b) => { const alt = p; for (let i = 0; i < 14; i++) { p = (a + b) / 2; if (lage().x(p) < px) a = p; else b = p; } const n = Math.round(p); p = alt; return n; };
   const scheibe = (px) => { const { x, von, bis } = lage(); for (let n = von; n <= bis; n++) if (px < x(n + .5)) return n; return bis; };
   /** Ein Klick meint, was man gerade sieht: den Strich unter dem Zeiger oder den Monatsnamen. Erst beim Ziehen folgt die Lupe dem Zeiger. */
-  const treffer = (px, py) => (art === 'jahr' && py > hb + 8 && namen.find(({ l, bis }) => px >= l - 8 && px <= bis + 8)?.n) || scheibe(px);
+  const treffer = (px, py) => (art === 'jahr' && py > hb + 6 && namen.find(({ l, bis }) => px >= l - 8 && px <= bis + 8)?.n) || scheibe(px);
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button || zieht) return; canvas.setPointerCapture(e.pointerId);
     const px = e.clientX - canvas.getBoundingClientRect().left; zieht = { id: e.pointerId, x0: px, y0: e.clientY, x: px, zeit: e.timeStamp, v: 0, p0: p, steht: Math.round(ziel), da: treffer(px, e.clientY - canvas.getBoundingClientRect().top), los: false };

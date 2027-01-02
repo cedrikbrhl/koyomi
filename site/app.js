@@ -631,7 +631,7 @@ if (GROB.matches && !MAC) {
 }
 
 /* ---------- Zeit, Größe, Start ---------- */
-function forme() { if (KLEIN) band.form('ring', 28, 34); else if (BREIT.matches) band.form('jahr', 34, 38); else band.form('ring', 40, 44, true); }
+function forme() { if (KLEIN) band.form('ring', 28, 34); else if (BREIT.matches) band.form('jahr', 40, 40); else band.form('ring', 40, 44, true); }
 let warBreit = BREIT.matches; const pruefeBreite = () => { if (warBreit === BREIT.matches) return; warBreit = BREIT.matches; forme(); zeichneRest(); };
 BREIT.addEventListener('change', pruefeBreite); addEventListener('resize', pruefeBreite); // die App vom Home-Bildschirm meldet das Drehen nicht immer über die Abfrage
 let weg = 0;
