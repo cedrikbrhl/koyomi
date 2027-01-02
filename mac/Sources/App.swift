@@ -176,18 +176,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard let e = NSApp.currentEvent else { return }
         if e.type == .rightMouseDown || e.modifierFlags.contains(.control) { schliesseKlein(); zeigeLeistenmenue() } else { schalteKlein() }
     }
-    private func schalteKlein() { klein.isVisible ? schliesseKlein() : oeffneKlein() }
+    private func schalteKlein() { if klein.isVisible { schliesseKlein() } else if ProcessInfo.processInfo.systemUptime - ebenZu > 0.3 { oeffneKlein() } }
     private func oeffneKlein() {
-        guard let knopf = leiste.button, let halter = knopf.window else { return }
-        let r = halter.convertToScreen(knopf.convert(knopf.bounds, to: nil)), schirm = (halter.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        guard let knopf = leiste.button, let halter = knopf.window, let r = symbolrahmen else { return }
+        let schirm = (halter.screen ?? NSScreen.main)?.visibleFrame ?? .zero
         let x = min(max(r.midX - masse.width / 2, schirm.minX + 8), schirm.maxX - masse.width - 8), h = min(masse.height, schirm.height - 20)
         klein.setFrame(NSRect(x: x, y: min(r.minY, schirm.maxY) - 6 - h, width: masse.width, height: h), display: true)
         klein.makeKeyAndOrderFront(nil); klein.makeFirstResponder(kleinSicht); klein.invalidateShadow(); knopf.highlight(true); js(kleinSicht, "auf()")
-        let daneben: (NSEvent) -> Void = { [weak self] _ in self?.schliesseKlein() }
+        let daneben: (NSEvent) -> Void = { [weak self] _ in self?.klickDraussen(NSEvent.mouseLocation) }
         wachen = [NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown], handler: daneben) as Any,
                   NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
                       if let self, e.window !== self.klein, e.window !== self.leiste.button?.window { self.schliesseKlein() }; return e } as Any]
     }
+    /// Das Symbol gehört neuerdings dem System: Ein Klick darauf kommt erst als fremder Klick an und dann noch einmal als eigener. Ohne diese Sperre ginge das Fenster zu und sofort wieder auf.
+    private var ebenZu = 0.0
+    private func klickDraussen(_ ort: NSPoint) {
+        if let r = symbolrahmen, r.insetBy(dx: -1, dy: -6).contains(ort) { return } // um den kümmert sich geklickt()
+        if klein.isVisible { ebenZu = ProcessInfo.processInfo.systemUptime }; schliesseKlein() // auf einem zweiten Bildschirm ist der Ort unbekannt, dort hilft nur die Zeit
+    }
+    private var symbolrahmen: NSRect? { guard let k = leiste.button, let h = k.window else { return nil }; return h.convertToScreen(k.convert(k.bounds, to: nil)) }
     private func schliesseKlein() {
         guard klein?.isVisible == true else { return }
         wachen.forEach(NSEvent.removeMonitor); wachen = []
@@ -345,6 +352,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // MARK: Für die Selbstprüfung
     fileprivate func probeZeigeKlein() { oeffneKlein() }
     fileprivate func probeSchliesseKlein() { schliesseKlein() }
+    /// So kommt ein Klick auf das Symbol an: erst als Klick in einem fremden Programm, dann als eigener.
+    fileprivate func probeKlick(_ ort: NSPoint?) -> Bool { if klein.isVisible { klickDraussen(ort ?? symbolrahmen.map { NSPoint(x: $0.midX, y: $0.midY) } ?? .zero) }; schalteKlein(); return klein.isVisible }
     fileprivate var probeFenster: NSWindow? { gross }
     fileprivate var probeSichten: (WKWebView?, WKWebView?) { (grossSicht, kleinSicht) }
     fileprivate var probeStand: String { "offen \(offen), Anteil \(String(format: "%.2f", anteil)), Fenster \(gross?.isVisible == true), klein \(klein.isVisible), klein nimmt Tasten \(klein.isKeyWindow), Titel „\(leiste.button?.title ?? "")“" }
@@ -411,6 +420,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         _ = await js(g, "tagein.heute()"); await warte(0.2)
     }
+    /// Das Symbol in der Leiste: auf, zu, auf. Auch wenn es auf einem zweiten Bildschirm liegt, wo die App seinen Ort nicht kennt.
+    static func symbolklicks(_ d: AppDelegate, _ sage: (String) -> Void, _ warte: (Double) async -> Void) async {
+        for (wo, ort) in [("am bekannten Ort", NSPoint?.none), ("anderswo", NSPoint(x: -9000, y: -9000))] {
+            var war: [Bool] = []; for _ in 0..<4 { war.append(d.probeKlick(ort)); await warte(0.5) }
+            sage("\(war == [true, false, true, false] ? "ok" : "FEHLER") Klicks auf das Symbol \(wo): \(war.map { $0 ? "auf" : "zu" }.joined(separator: ", "))"); d.probeSchliesseKlein(); await warte(0.5)
+        }
+    }
     static func starte(_ d: AppDelegate, ordner: String) {
         Task { @MainActor in
             func sage(_ s: String) { print(s); fflush(stdout) }
@@ -426,6 +442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
             await bild(g, "mac-gross")
             await tastenUndRand(d, g, sage, warte, js); await breiterUndSchmaler(d, sage, warte); await schwuenge(d, g, sage, warte, js)
+            await symbolklicks(d, sage, warte)
             d.probeZeigeKlein(); sage("sofort: " + d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); await warte(0.8); sage(d.probeStand + ", vorn: " + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")); sage("klein: " + (await js(k, "'Cursor im Feld ' + document.activeElement.matches('textarea') + ' | ' + document.querySelectorAll('.zeilen .z').length + ' | Fokus ' + document.hasFocus()")))
             _ = await js(k, "(()=>{const t=document.querySelector('.eing textarea');t.value='Aus der Menüleiste';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.plus').click()})()"); await warte(0.6)
             sage("kommt im großen Fenster an: " + (await js(g, "[...document.querySelectorAll('.zeilen textarea')].some(t=>t.value==='Aus der Menüleiste')"))); sage(d.probeStand); await bild(k, "mac-klein")
