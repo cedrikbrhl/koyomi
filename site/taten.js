@@ -93,6 +93,8 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     aufSeite(id, seite) { lager.tue((t) => bringe(t, id, seite, { jaehrlich: undefined })); },
     /** Eine neue Seite, und die Zeile liegt darauf. */
     aufNeueSeite(id, titel = '') { return lager.tue((t) => { const s = t.neueSeite({ titel, rang: hinten() }); bringe(t, id, s.id, { jaehrlich: undefined }); return s; }); },
+    /** Seite mit diesem Namen anlegen und die Zeile damit verlinken, in einem Schritt zum Zurücknehmen. */
+    merkeNeueSeite(id, titel) { return lager.tue((t) => { const s = seiteNamens(t, titel); t.zeile(id, mitZielen([...new Set([...ziele(lager.zeile(id)).filter((x) => lebt(lager.seite(x))), s.id])])); return s; }); },
     /** Die Zeile bleibt, wo sie ist, und merkt sich die Seite. */
     merkeSeite(id, seite) { const l = [...new Set([...ziele(lager.zeile(id)).filter((x) => lebt(lager.seite(x))), seite])]; lager.tue((t) => t.zeile(id, mitZielen(l))); },
     jaehrlich(id) { const z = lager.zeile(id); lager.tue((t) => t.zeile(id, { jaehrlich: z.jaehrlich ? undefined : true })); return !z.jaehrlich; },

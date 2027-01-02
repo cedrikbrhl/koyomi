@@ -65,6 +65,13 @@ export const RUECKSTAND_TAGE = 14;
 export const kennung = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('') + Date.now().toString(36);
 export const lebt = (x) => !!x && !x.geloescht;
 /** Um welche Seiten geht es in dieser Zeile? `ziel` ist die erste, `auch` sind weitere: „Treffen mit Tilda und Oskar“. */
+/** Reihenfolge beim Wählen einer Seite. vorschlag: erst was im Text der Zeile vorkommt, dann das zuletzt Benutzte. alle: nach dem Alphabet. Bloßes Einordnen zählt nicht als Benutzen. */
+export function seitenwahl(seiten, zeilen, text = '', zahl = 5) {
+  const am = new Map(), nutze = (id, t) => { if (t > (am.get(id) || 0)) am.set(id, t); }, worte = (s) => glatt(s || '').match(/[\p{L}]{4,}/gu) || [], da = new Set(worte(text)), passt = (s) => worte(s.titel).some((w) => da.has(w));
+  for (const z of zeilen) if (lebt(z)) { if (!istTag(z.ort)) nutze(z.ort, z.am); if (z.art !== 'seite') for (const x of ziele(z)) nutze(x, z.am); }
+  const alle = [...seiten].sort((a, b) => (a.titel || '\uffff').localeCompare(b.titel || '\uffff', 'de', { numeric: true }));
+  return { alle, vorschlag: alle.filter((s) => passt(s) || am.has(s.id)).sort((a, b) => passt(b) - passt(a) || (am.get(b.id) || 0) - (am.get(a.id) || 0)).slice(0, zahl) };
+}
 export const ziele = (z) => (z?.ziel ? [z.ziel, ...(z.auch || [])] : []);
 const nachRang = (a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1);
 /** Geburtstage stehen im Kalender. Früher von Koyomi eingetragene bleiben gespeichert, zeigen sich aber nirgends. */

@@ -143,3 +143,12 @@ test('Gewohnheiten: Woche ab Montag, Ziel je Woche, der alte Haken zählt mit', 
   const s = wochenstand(z, '2027-01-01'); assert.deepEqual([s.n, s.ziel, s.gut, s.tage.map((t) => +t.an).join('')], [2, 2, true, '0101000']);
   assert.deepEqual([wochenstand({ ...z, proWoche: undefined }, '2027-01-01').ziel, wochenstand({ ...z, proWoche: 99 }, '2027-01-01').ziel, wochenstand({ ...z, proWoche: 3 }, '2027-01-01').gut], [7, 7, false]);
 });
+
+test('Seitenauswahl: Passendes, zuletzt Benutztes, dann das Alphabet', () => {
+  const s = (id, titel) => ({ id, titel, rang: 1 }), seiten = [s('r', 'Reisen'), s('m', 'Menschen'), s('o', 'Österreich'), s('h', 'Holland 2027'), s('b', 'Bücher'), s('l', 'Listen')];
+  const zeilen = [z(AB, 'Zug buchen', { ziel: 'r', am: 500 }), z('m', 'Oskar', { am: 900 }), z(AB, 'weg', { ziel: 'b', am: 999, geloescht: 1 }), z('l', 'Reisen', { art: 'seite', ziel: 'o', am: 950 })];
+  const w = K.seitenwahl(seiten, zeilen, 'Holland suchen', 3);
+  assert.deepEqual(w.vorschlag.map((x) => x.id), ['h', 'l', 'm']); // „Österreich“ nur eingeordnet, „Bücher“ nur gelöscht: zählt nicht
+  assert.deepEqual(w.alle.map((x) => x.titel), ['Bücher', 'Holland 2027', 'Listen', 'Menschen', 'Österreich', 'Reisen']);
+  assert.deepEqual(K.seitenwahl(seiten, [], 'Buch in der Liste', 3).vorschlag, []);
+});

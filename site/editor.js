@@ -1,7 +1,7 @@
 // Koyomi, Editor: jede Zeile ein eigenes Textfeld. Zeichnet nur, was sich geändert hat, damit Cursor und Tastatur stehen bleiben.
 import { ahne, marke, zeichen } from './zeichen.js';
 import { nurBilder, waehleBilder, zeigeGross } from './bilder.js';
-import { alsBlattzeile, ordnung, TAGE, datumText, leseEingabe, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, wochentag, glatt, tagWort } from './kern.js';
+import { alsBlattzeile, ordnung, TAGE, datumText, leseEingabe, ziele, SPAETER, istFertig, istTag, jahrVon, kennung, lebt, link, naehe, plus, seitenwahl, wochentag, glatt, tagWort } from './kern.js';
 import { GROB, RUHIG, el, gleitend, ohneFokus, schliesse, schwebendes, umschalt, unterkante, ziehe, zeigeKalender, zeigeMenue } from './teile.js';
 
 const HAKEN = '<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6.400 11.400l3.100 3.100 6-6.700"/></svg>';
@@ -233,14 +233,20 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
   const eintrag = (s) => ({ name: s.titel || 'Ohne Titel', bild: s.zeichen || ahne(s.titel), kurz: lage(s) });
   /** Gibt es zwei Seiten mit demselben Namen, steht dabei, wo sie liegen. */
   function lage(s) { const l = seiten(); if (!l.some((x) => x.id !== s.id && glatt(x.titel) === glatt(s.titel))) return ''; const o = lager.zeilen().find((q) => lebt(q) && q.art === 'seite' && q.ziel === s.id && !istTag(q.ort) && lebt(lager.seite(q.ort))); return o ? lager.seite(o.ort).titel : 'ganz oben'; }
+  /** Alle Seiten zur Wahl: oben Vorschläge, darunter das Alphabet, und ganz oben eine neue. */
+  function waehleSeite(id, bei, titel, l, nimm, neu) {
+    const w = seitenwahl(l, lager.zeilen(), z(id)?.text), e = (s) => ({ ...eintrag(s), id: s.id, tut: () => nimm(s) }), kurz = l.length <= 8 || !w.vorschlag.length;
+    zeigeMenue({ bei, suche: true, titel, neu, eintraege: kurz ? w.alle.map(e) : [{ kopf: 'Vorschläge' }, ...w.vorschlag.map(e), { kopf: 'Alle Seiten' }, ...w.alle.map(e)] });
+  }
+  const zurueckgehen = { name: 'Rückgängig', tut: rueckgaengig };
   /** Die Zeile bleibt hier und führt zusätzlich zu einer Seite. */
   function verlinke(id, bei) {
-    const da = ziele(z(id)), l = seiten().filter((s) => s.id !== z(id)?.ort && !da.includes(s.id));
-    zeigeMenue({ bei, suche: true, titel: 'Welche Seite?', eintraege: [...l.map((s) => ({ ...eintrag(s), tut: () => { taten.merkeSeite(id, s.id); hinweis(`Mit „${s.titel || 'Ohne Titel'}“ verlinkt`, { name: 'Rückgängig', tut: rueckgaengig }); } })), l.length ? null : false, { name: 'Neue Seite', bild: 'plus', tut: () => { const s = taten.neueSeite(''); taten.merkeSeite(id, s.id); neuDarin(s.id); } }].filter((x) => x !== false) });
+    const da = ziele(z(id)), sag = (s) => hinweis(`Mit „${s.titel || 'Ohne Titel'}“ verlinkt`, zurueckgehen);
+    waehleSeite(id, bei, 'Welche Seite?', seiten().filter((s) => s.id !== z(id)?.ort && !da.includes(s.id)), (s) => { taten.merkeSeite(id, s.id); sag(s); }, (name) => sag(taten.merkeNeueSeite(id, name)));
   }
   function wohin(id, bei) {
-    const l = seiten().filter((s) => s.id !== z(id)?.ort && !(z(id)?.art === 'seite' && z(id).ziel === s.id));
-    zeigeMenue({ bei, suche: true, titel: 'Auf welche Seite?', eintraege: [...l.map((s) => ({ ...eintrag(s), tut: () => { taten.aufSeite(id, s.id); const t = lager.zeile(id)?.tag; hinweis(`Auf „${s.titel || 'Ohne Titel'}“ gelegt${t ? `, bleibt am ${datumText(t)}` : ''}`, { name: 'Rückgängig', tut: rueckgaengig }); } })), l.length ? null : false, { name: 'Neue Seite', bild: 'plus', tut: () => { const s = taten.aufNeueSeite(id); neuDarin(s.id); } }].filter((x) => x !== false) });
+    const sag = (s) => { const t = lager.zeile(id)?.tag; hinweis(`Auf „${s.titel || 'Ohne Titel'}“ gelegt${t ? `, bleibt am ${datumText(t)}` : ''}`, zurueckgehen); };
+    waehleSeite(id, bei, 'Auf welche Seite?', seiten().filter((s) => s.id !== z(id)?.ort && !(z(id)?.art === 'seite' && z(id).ziel === s.id)), (s) => { taten.aufSeite(id, s.id); sag(s); }, (name) => sag(taten.aufNeueSeite(id, name)));
   }
   /** Aus der Zeile wird eine Seite. Eine leere Zeile öffnet die neue Seite gleich am Titel. */
   function eigeneSeite(id) {
@@ -299,7 +305,7 @@ export function macheEditor({ wurzel, roller, lager, taten, heute, voll, hinweis
     const frageLang = () => ta.value.slice(ab + 1).match(/^[\p{L} ]{0,18}/u)[0].slice(0, Math.max(0, ta.selectionStart - ab - 1)).length;
     if (at) {
       /* „@“ vor einem Namen, der schon dasteht: Der Name dahinter ist die Frage, und die Wahl ersetzt ihn. */
-      const nach = ta.value.slice(ta.selectionStart), wort = !m[2] && nach.match(/^[\p{L}\d][\p{L}\d-]*/u)?.[0], alle = seiten().filter((s) => s.id !== ort && s.titel);
+      const nach = ta.value.slice(ta.selectionStart), wort = !m[2] && nach.match(/^[\p{L}\d][\p{L}\d-]*/u)?.[0], offen = seiten().filter((s) => s.id !== ort && s.titel), sw = seitenwahl(offen, lager.zeilen(), m[2] ? '' : ta.value, 1e3), alle = [...new Set([...sw.vorschlag, ...sw.alle])];
       const deckt = (s) => { const n = s.titel.trim(); return nach.toLowerCase().startsWith(n.toLowerCase()) && !/^[\p{L}\d]/u.test(nach.slice(n.length)) ? n.length : wort.length; }, dahinter = wort ? alle.filter((s) => glatt(s.titel).startsWith(glatt(wort))).sort((a, b) => deckt(b) - deckt(a) || (glatt(b.titel) === glatt(wort)) - (glatt(a.titel) === glatt(wort))) : [];
       const treffer = (dahinter.length ? dahinter : alle.filter((s) => glatt(s.titel).includes(frage)).sort((a, b) => glatt(b.titel).startsWith(frage) - glatt(a.titel).startsWith(frage))).slice(0, 7), roh = m[2].trim(), schon = seiten().some((s) => glatt(s.titel) === frage), worte = roh.split(/\s+/).length;
       const nimm = (hole, dazu = 0) => () => { menue = null; eingesetzt = null; const rest = ta.value.slice(ab + 1 + m[2].length + dazu), t = ta.value.slice(0, ab) + (/^[\p{L}\d]/u.test(rest) ? ' ' : '') + rest; echt(id); fokussiere(id, taten.verknuepfe(id, t, hole(), ab)); };
