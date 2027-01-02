@@ -1,5 +1,6 @@
 // Koyomi, Taten: alles, was man mit Zeilen und Seiten tun kann. Kennt den Speicher, aber keinen Bildschirm.
 import { MITGEBRACHT, zeilenAus } from './vorlagen.js';
+import { JOURNAL, macheJournal } from './journal.js';
 import { SPAETER, TAEGLICH, faellig, getan, tagFeld, leseBlattzeile, zuordnung, glatt, heute, imJahr, istFertig, istKopf, istTag, jahrVon, tagesblatt, leseText, mitAnhang, ordnung, seitenbaum, zeilenVon, ziele, lebt } from './kern.js';
 
 export function macheTaten(lager, { jetzt = heute } = {}) {
@@ -56,10 +57,10 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
       lager.tue((t) => t.zeile(id, { fertig: neu }));
       return !ist;
     },
-    /** Duo meldet ein Training: Steht an dem Tag eine offene Aufgabe „Sport“ oder „Training“, ist sie erledigt. Nur genau diese Worte, und je Training nur eine (01.01.2027). Eine Gewohnheit, die so heißt, bekommt ihren Punkt. */
+    /** Duo meldet ein Training: Steht an dem Tag eine offene Aufgabe „Sport“ oder „Training“, ist sie erledigt. Nur genau diese Worte, und je Training nur eine (01.01.2027). Eine Gewohnheit oder Frage im Journal, die so heißt, bekommt ihren Punkt. */
     trainiert(tag) {
-      const heisstSo = (x) => ['sport', 'training'].includes(glatt(x.text).replace(/[^a-z0-9]+/g, ' ').trim()), g = lager.von(TAEGLICH).filter((x) => heisstSo(x) && !getan(x, tag));
-      if (g.length) lager.tue((t) => g.forEach((x) => t.zeile(x.id, { [tagFeld(tag)]: 1 })), { still: true });
+      const heisstSo = (x) => ['sport', 'training'].includes(glatt(x.text).replace(/[^a-z0-9]+/g, ' ').trim()), g = [...lager.von(TAEGLICH), ...lager.von(JOURNAL)].filter((x) => heisstSo(x) && !getan(x, tag));
+      if (g.length) lager.tue((t) => g.forEach((x) => t.zeile(x.id, { [tagFeld(tag)]: 2 })), { still: true }); // 2: kam von Duo
       const b = tagesblatt(lager.zeilen(), tag), z = [...b.eigene, ...b.vonSeiten].find((x) => x.art === 'aufgabe' && !x.fertig && !x.jaehrlich && heisstSo(x));
       if (z) lager.tue((t) => t.zeile(z.id, { fertig: tag }), { still: true }); return !!z;
     },
@@ -294,7 +295,9 @@ export function macheTaten(lager, { jetzt = heute } = {}) {
     loescheSeite(id) { lager.tue((t) => { zeilenVon(lager.zeilen(), id).forEach((z) => t.loesche(z.id)); lager.zeilen().filter((z) => lebt(z) && z.art === 'seite' && z.ziel === id).forEach((z) => t.loesche(z.id)); t.loescheSeite(id); }); },
     holeSeite(id) { const am = lager.seite(id).geloescht; lager.tue((t) => { t.seite(id, { geloescht: undefined }); for (const z of lager.zeilen()) if ((z.ort === id || (z.art === 'seite' && z.ziel === id)) && z.geloescht === am) t.zeile(z.id, { geloescht: undefined }); }); },
     /** Zurück aus dem Papierkorb. Gibt es die Seite nicht mehr, kommt die Zeile nach „Später“. */
-    holeZeile(id) { const z = lager.zeile(id); if (z.art === 'seite' && lager.seite(z.ziel)?.geloescht) this.holeSeite(z.ziel); const da = istTag(z.ort) || z.ort === SPAETER || z.ort === TAEGLICH || lebt(lager.seite(z.ort)); lager.tue((t) => t.zeile(id, { geloescht: undefined, ...(da ? {} : { ort: SPAETER }) })); return da ? z.ort : SPAETER; },
+    holeZeile(id) { const z = lager.zeile(id); if (z.art === 'seite' && lager.seite(z.ziel)?.geloescht) this.holeSeite(z.ziel); const da = istTag(z.ort) || z.ort === SPAETER || z.ort === TAEGLICH || z.ort === JOURNAL || lebt(lager.seite(z.ort)); lager.tue((t) => t.zeile(id, { geloescht: undefined, ...(da ? {} : { ort: SPAETER }) })); return da ? z.ort : SPAETER; },
+
+    journal: macheJournal(lager, { jetzt }),
 
     /* ---------- Gewohnheiten ---------- */
     taeglich: () => lager.von(TAEGLICH),

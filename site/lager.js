@@ -8,11 +8,13 @@ const gleich = (a, b) => a === b || (a == null && b == null);
 const selbe = (a, b) => gleich(a, b) || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** Welches Gerät hat genau diesen Stand geschrieben? Die Zeit hängt mit daran: Ändert eine ältere Fassung der App die Zeile, passt sie nicht mehr. */
 const schreiber = (d) => (d?.g?.endsWith(`:${d.am}`) ? d.g.slice(0, d.g.lastIndexOf(':')) : null);
+/** Journal: Diese Zeilen legt jedes Gerät mit derselben Kennung an, vielleicht bevor es die vom anderen kennt. Dann wird Feld für Feld zusammengelegt, sonst wären die Werte des anderen weg. */
+const GEMEINSAM = /^(journal|frage-)/;
 /** Darf dieses Paket den Stand auf dem Server ersetzen? Nur, wenn es ihn kennt. Sonst muss erst zusammengeführt werden. */
 export function ueberholt({ d, basis }, da) {
   if (!da || da.am === d.am || da.am === basis?.am) return false;
   if (schreiber(da) && schreiber(da) === schreiber(d)) return da.am > d.am;
-  return basis ? true : da.am > d.am;
+  return basis || GEMEINSAM.test(d.id) ? true : da.am > d.am;
 }
 const ZUSAMMEN = [['ort', 'rang', 'einzug'], ['art', 'ziel', 'auch', 'bild', 'breite', 'hoehe'], ['geloescht', 'leer']];
 /** Zwei Geräte haben dieselbe Zeile geändert. Jede Änderung zählt, gemessen am letzten gemeinsamen Stand. Haben beide am selben Feld geschrieben, gilt das Neuere; `rest` ist der Text, der dabei sonst verloren ginge. */
@@ -87,7 +89,7 @@ export async function oeffneLager({ platte, notiz = null, kanal = null, jetzt = 
   function uebernimm(pakete, { vomServer = false } = {}) {
     const neu = [], reste = [];
     for (const { k, d, offen: o, basis: b } of pakete) {
-      const alt = dinge[k[0]].get(d.id), war = basis.get(k);
+      const alt = dinge[k[0]].get(d.id), war = basis.get(k) ?? (offen.has(k) && GEMEINSAM.test(d.id) ? {} : undefined);
       if (vomServer && alt && offen.has(k) && alt.am !== d.am) {
         if (war?.am === d.am) continue; // kenne ich schon
         const meins = schreiber(d) === geraet;
