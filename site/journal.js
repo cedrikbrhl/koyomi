@@ -1,7 +1,7 @@
-// Koyomi, Journal: morgens kurz festhalten, wie die Nacht war, wie es geht und was gestern los war. Später zeigt es, was zusammen vorkommt.
+// Koyomi, Journal: morgens kurz festhalten, wie die Nacht war, wie es gestern ging und was los war. Später zeigt es, was zusammen vorkommt.
 //   Eine Frage ist eine Zeile mit `frage: 1`. Ohne Ring liegt sie am Ort JOURNAL, mit Ring ist sie eine Gewohnheit (TAEGLICH). So wird alles nur einmal eingetragen.
 //   Ja ist dasselbe Feld wie der getane Tag einer Gewohnheit (an20261229: 1, von Duo gemeldet 2), Nein ein eigenes (nein20261229: 1). Fehlt beides, gibt es keine Angabe. Das zählt nie als Nein.
-//   Schlaf und Befinden stehen am Morgen selbst (s20261230, b20261230: 1 bis 5), je Jahr in einer Zeile. f20261230: „Fertig“ getippt.
+//   Der Schlaf steht am Morgen danach (s20261230: 1 bis 5), das Befinden an dem Tag, den es beschreibt (b20261229), je Jahr in einer Zeile. Morgens weiß man noch nicht, wie der Tag wird. f20261230: „Fertig“ getippt.
 import { MONATE, TAEGLICH, abstand, datumText, getan, glatt, jahrVon, lebt, monatVon, plus, tagFeld, wochentag, zeilenVon } from './kern.js';
 
 export const JOURNAL = 'journal', TAGE_ORT = 'journaltage', HOECHSTENS = 8, WORTE = ['schlecht', 'mäßig', 'okay', 'gut', 'sehr gut'];
@@ -21,7 +21,9 @@ export const antwort = (z, tag) => (getan(z, tag) ? 1 : z[neinFeld(tag)] ? 0 : n
 const jahre = (zeilen) => new Map(zeilenVon(zeilen, TAGE_ORT).map((z) => [z.id, z]));
 export const wertVon = (zeilen, was, tag, j = jahre(zeilen)) => j.get(jahresId(tag))?.[was + zahl(tag)] ?? null;
 
-/** Hängt etwas mit dem Schlaf oder dem Befinden danach zusammen? tage: [{ i: Tagnummer, we: Wochenende, x: 1|0|null, y: 1..5|null }]
+/** Zu welchem Tag gehört, was am Morgen `tag` gefragt wird? */
+export const gehoertZu = (was, tag) => (was === 'b' ? plus(tag, -1) : tag);
+/** Hängt etwas mit dem Schlaf danach oder dem Befinden am selben Tag zusammen? tage: [{ i: Tagnummer, we: Wochenende, x: 1|0|null, y: 1..5|null }]
     Verglichen wird nur innerhalb von vier Wochen und getrennt nach Wochenende, sonst sähe der Winter wie der Kaffee aus. Die hohe Schwelle hält bei acht Fragen den Zufall draußen. */
 export function urteil(tage, Z = 3.3) {
   const d = tage.filter((t) => t.x != null && t.y != null), ja = d.filter((t) => t.x).length;
@@ -39,7 +41,7 @@ export function rueckblick(zeilen, fragen, was, heute) {
   const j = jahre(zeilen), morgen = []; for (const z of j.values()) for (const f of Object.keys(z)) if (f[0] === was && /^.\d{8}$/.test(f) && z[f]) morgen.push([`${f.slice(1, 5)}-${f.slice(5, 7)}-${f.slice(7)}`, z[f]]);
   const ab = `${heute.slice(0, 8)}01`, naechster = MONATE[monatVon(heute) % 12];
   return fragen.map((z) => {
-    const alle = morgen.map(([t, y]) => ({ t, i: abstand('2026-01-01', t), we: [0, 6].includes(wochentag(t)), x: antwort(z, plus(t, -1)), y })).filter((t) => t.x != null), bis = alle.filter((t) => t.t < ab), u = urteil(bis), zaehle = (l) => l.filter((t) => t.x).length, ja = zaehle(alle), nein = alle.length - ja;
+    const alle = morgen.map(([t, y]) => ({ t, i: abstand('2026-01-01', t), we: [0, 6].includes(wochentag(t)), x: antwort(z, was === 'b' ? t : plus(t, -1)), y })).filter((t) => t.x != null), bis = alle.filter((t) => t.t < ab), u = urteil(bis), zaehle = (l) => l.filter((t) => t.x).length, ja = zaehle(alle), nein = alle.length - ja;
     const fehlt = alle.length < 50 ? `Noch ${50 - alle.length} ${alle.length === 49 ? 'Tag' : 'Tage'}, dann lässt es sich vergleichen` : ja < 10 ? 'Kam noch zu selten vor' : nein < 10 ? 'Kam fast jeden Tag vor, da fehlt der Vergleich' : urteil(alle).s === 'sammelt' ? 'Zu gleichmäßig, da fehlt der Vergleich' : `Genug gesammelt, Ergebnis ab 1. ${naechster}`;
     return { z, ...u, tage: bis.length, ja: zaehle(bis), ...(u.s === 'sammelt' ? { fehlt } : {}) };
   }).sort((a, b) => Math.abs(b.diff ?? 0) - Math.abs(a.diff ?? 0));
@@ -47,9 +49,9 @@ export function rueckblick(zeilen, fragen, was, heute) {
 /** Für „Alles als Text“: ein Satz je Morgen, neueste zuerst. */
 export function journalText(zeilen, tage = null) {
   const j = jahre(zeilen), fragen = [...zeilenVon(zeilen, TAEGLICH), ...zeilenVon(zeilen, JOURNAL)];
-  tage ??= [...new Set([...j.values()].flatMap((z) => Object.keys(z).filter((f) => /^[sb]\d{8}$/.test(f) && z[f]).map((f) => `${f.slice(1, 5)}-${f.slice(5, 7)}-${f.slice(7)}`)))].sort().reverse();
+  tage ??= [...new Set([...j.values()].flatMap((z) => Object.keys(z).filter((f) => /^[sb]\d{8}$/.test(f) && z[f]).map((f) => plus(`${f.slice(1, 5)}-${f.slice(5, 7)}-${f.slice(7)}`, f[0] === 'b' ? 1 : 0))))].sort().reverse();
   const wort = (was, name, t) => { const w = wertVon(zeilen, was, t, j); return w ? [`${name} ${WORTE[w - 1]}`] : []; };
-  return tage.map((t) => `- ${datumText(t)} ${jahrVon(t)}: ${[...wort('s', 'Schlaf', t), ...wort('b', 'Befinden', t), ...(((l) => (l.length ? [`am Tag davor ${l.join(', ')}`] : []))(fragen.filter((z) => antwort(z, plus(t, -1)) === 1).map((z) => z.text)))].join(', ')}`).join('\n');
+  return tage.map((t) => `- ${datumText(t)} ${jahrVon(t)}: ${[...wort('s', 'Schlaf', t), ...(((l) => (l.length ? [`am Tag davor ${l.join(', ')}`] : []))([...wort('b', 'Befinden', plus(t, -1)), ...fragen.filter((z) => antwort(z, plus(t, -1)) === 1).map((z) => z.text)]))].join(', ')}`).join('\n');
 }
 
 export function macheJournal(lager, { jetzt }) {
@@ -65,7 +67,7 @@ export function macheJournal(lager, { jetzt }) {
     /** Beim ersten Öffnen: die Startfragen. Feste Kennungen, damit zwei Geräte nicht zweimal dieselbe anlegen. Was schon Gewohnheit ist, wird mitbenutzt. */
     richteEin() { if (einst()?.da) return; lager.tue((t) => { for (const text of START) { const z = finde(text); if (z) t.zeile(z.id, { frage: 1 }); else neu(t, text, `frage-${schluessel(text).replaceAll(' ', '-')}`); } merkeEinst(t, { da: 1 }); }, { still: true }); },
     /** Steht heute noch etwas aus? Fertig ist es mit „Fertig“ oder wenn alles beantwortet ist. */
-    offen() { const t = jetzt(), z = lager.zeilen(), j = jahre(z); if (!J.an()) return false; if (wertVon(z, 'f', t, j)) return false; return !(wertVon(z, 's', t, j) && wertVon(z, 'b', t, j) && fragen().every((x) => antwort(x, plus(t, -1)) !== null)); },
+    offen() { const t = jetzt(), z = lager.zeilen(), j = jahre(z); if (!J.an()) return false; if (wertVon(z, 'f', t, j)) return false; return !(wertVon(z, 's', t, j) && wertVon(z, 'b', gehoertZu('b', t), j) && fragen().every((x) => antwort(x, plus(t, -1)) !== null)); },
     wert: (was, tag) => wertVon(lager.zeilen(), was, tag),
     /** Dieselbe Stufe noch einmal nimmt sie zurück. */
     werte(was, tag, n) { setzeTag(was, tag, J.wert(was, tag) === n ? undefined : n); },

@@ -39,7 +39,7 @@ test('Ein Nein nimmt auch einen alten Haken in „fertig“ zurück, ein später
 });
 test('Schlaf und Befinden, und wann die Zeile verschwindet', async () => {
   const { l, j } = await auf(); j.richteEin(); assert.equal(j.offen(), true); j.werte('s', T, 4); assert.equal(wertVon(l.zeilen(), 's', T), 4); assert.equal(j.offen(), true); j.werte('s', T, 4); assert.equal(wertVon(l.zeilen(), 's', T), null);
-  j.werte('s', T, 2); j.werte('b', T, 5); assert.equal(j.offen(), true); j.restNein(G); assert.equal(j.offen(), false);
+  j.werte('s', T, 2); j.werte('b', T, 5); assert.equal(j.offen(), true); j.restNein(G); assert.equal(j.offen(), true, 'das Befinden von heute weiß man noch nicht'); j.werte('b', G, 5); assert.equal(j.offen(), false);
   const x = await auf(); x.j.richteEin(); x.j.schliesseAb(T); assert.equal(x.j.offen(), false, 'Fertig gilt auch mit Lücken'); assert.ok(x.l.von(TAGE_ORT).every((z) => z.id.startsWith('journal')));
 });
 test('Neuer Tag fragt neu, ausgeblendet fragt nie', async () => {
@@ -78,4 +78,11 @@ test('Rückblick: gestern zählt für heute, gerechnet wird bis Monatsende', asy
   const f = b.find((x) => x.z.id === freunde); assert.equal(f.s, 'sammelt'); assert.equal(f.fehlt, 'Noch 50 Tage, dann lässt es sich vergleichen'); assert.equal(rueckblick(l.zeilen(), j.fragen(), 'b', '2027-06-10')[0].s, 'sammelt');
   const frueh = rueckblick(l.zeilen(), j.fragen(), 's', '2027-02-25').find((x) => x.z.id === kaffee); assert.equal(frueh.s, 'sammelt'); assert.equal(frueh.fehlt, 'Genug gesammelt, Ergebnis ab 1. März');
   assert.match(journalText(l.zeilen(), ['2027-01-04']), /4\. Januar 2027: Schlaf (gut|sehr gut|okay|mäßig)/);
+});
+test('Befinden gehört zu gestern: verglichen mit demselben Tag, auch über den Jahreswechsel', async () => {
+  const { l, j } = await auf([], () => '2027-06-10'); j.richteEin(); const [, , kaffee, freunde] = j.fragen().map((z) => z.id), an = {}, k = {}, b = {}, r = zufall(5);
+  l.tue((t) => { for (let d = '2027-01-02'; d <= '2027-06-09'; d = plus(d, 1)) { const q = d.replaceAll('-', ''), x = r() < .3; an[`${x ? 'an' : 'nein'}${q}`] = 1; k[`${r() < .3 ? 'an' : 'nein'}${q}`] = 1; b[`b${q}`] = x ? (r() < .5 ? 4 : 5) : r() < .5 ? 2 : 3; } t.zeile(freunde, an); t.zeile(kaffee, k); t.neueZeile({ id: 'journal-2027', ort: TAGE_ORT, art: 'text', text: '', rang: 1, ...b }); });
+  const u = (id) => rueckblick(l.zeilen(), j.fragen(), 'b', '2027-06-10').find((x) => x.z.id === id); assert.equal(u(freunde).s, 'auffaellig'); assert.ok(u(freunde).diff > 1.5); assert.equal(u(kaffee).s, 'unklar');
+  const n = await auf([], () => '2027-01-01'); n.j.richteEin(); n.j.werte('s', '2027-01-01', 4); n.j.werte('b', '2026-12-31', 3); n.j.antworte(n.j.fragen()[2].id, '2026-12-31', 1); assert.equal(n.l.zeile('journal-2026').b20261231, 3); assert.equal(n.l.zeile('journal-2027').s20270101, 4);
+  assert.equal(journalText(n.l.zeilen()), '- 1. Januar 2027: Schlaf gut, am Tag davor Befinden okay, Kaffee nach 15 Uhr');
 });

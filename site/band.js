@@ -1,5 +1,5 @@
 // Koyomi, Zeitband: eine Glaskapsel mit einem feinen Strich je Tag. Lang und in der Jahresfarbe heißt „da steht etwas“, kurz und blass heißt leer.
-// Der gewählte Tag ist rund, trägt seine Zahl, und mit jedem Haken schließt sich der Bogen um ihn. Ziehen blättert durch die Tage.
+// Der gewählte Tag ist rund und trägt seine Zahl. Ziehen blättert durch die Tage.
 // Auf dem Weg in die Mitte wächst der Strich weich zur Scheibe.
 import { MONATE, TAGE, abstand, datumText, farbe, heute, jahrVon, plus, tagImMonat, tagNr, wochentag } from './kern.js';
 
@@ -8,9 +8,9 @@ const LUPE = [36, 13, 10.5, 8.5, 7, 6, 5.2, 4.6, 4.1, 3.7, 3.4, 3.1, 2.9], FEIN 
 const HELL = { sl: .735, sc: .13, ll: .9, lc: .03, tl: .27, tc: .06 }, DUNKEL = { sl: .7, sc: .115, ll: .34, lc: .035, tl: .94, tc: .018 }; // tl: Zahl auf dem gewählten Tag
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)'), nacht = matchMedia('(prefers-color-scheme: dark)');
 
-export function macheBand(canvas, { istVoll, stand, beiTag, beiLos = () => {}, beiMitte = () => {} }) {
+export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte = () => {} }) {
   const g = canvas.getContext('2d');
-  let art = 'ring', hb = 40, breit = 44, W = 0, H = 0, tag = heute(), p = nr(tag), ziel = p, lauf = 0, zuletzt = 0, zieht = null, pegel = stand(tag), pegelV = 0, pegelTag = tag, farben = null, zeit = 75;
+  let art = 'ring', hb = 40, breit = 44, W = 0, H = 0, tag = heute(), p = nr(tag), ziel = p, lauf = 0, zuletzt = 0, zieht = null, farben = null, zeit = 75;
   let namen = []; // wo am Jahresband welcher Monat steht
   let heim = false, M = 0; // heim: Am Telefon führt ein Tipp auf die Mitte zu heute. M: Mitte der Leiste, auch wenn rechts kein Knopf steht
   const neueFarben = () => { const x = nacht.matches ? DUNKEL : HELL; farben = Array.from({ length: 368 }, (_, n) => { const { h, c } = farbe(n), s = x.sc * (.35 + .65 * c), f = (l, k) => `oklch(${l} ${k.toFixed(4)} ${h.toFixed(1)})`; return { voll: f(x.sl, s), leer: f(x.ll, x.lc), grund: f(x.ll, x.lc * 1.6), strich: f(nacht.matches ? .5 : .8, x.lc * .9), tinte: f(x.tl, x.tc * c) }; }); };
@@ -38,15 +38,11 @@ export function macheBand(canvas, { istVoll, stand, beiTag, beiLos = () => {}, b
       const strich = Math.min(3, w - Math.min(1.2, w * .4)), hoch = hb * (voll ? .45 : .225), bb = strich + (Math.max(LINSE, breit - 4) - strich) * rund, h = hoch + (LINSE - hoch) * rund, y = cy - h / 2, form = () => { g.beginPath(); g.roundRect(mitte - bb / 2, y, bb, h, Math.min(bb, h) / 2); };
       if (rund < .99) { form(); g.globalAlpha = (voll ? 1 : .75) * (jahrlang ? .6 + .4 * nah : 1); g.fillStyle = voll ? f.voll : f.strich; g.fill(); g.globalAlpha = 1; }
       if (e) {
-        const s = t === pegelTag ? pegel : stand(t);
-        form(); g.globalAlpha = rund; g.fillStyle = f.grund; g.fill(); g.globalAlpha = 1;
-        if (s > 0) { // von oben im Uhrzeigersinn, wie die Ringe der Gewohnheiten
-          const d = 2.6, r = (h - d) / 2, bx = mitte - bb / 2 + d / 2, by = y + d / 2, bw = bb - d, um = 2 * (bw - 2 * r) + 2 * Math.PI * r; g.save(); g.globalAlpha = rund; g.strokeStyle = f.voll; g.lineWidth = d; g.lineCap = 'round'; g.beginPath(); g.moveTo(mitte, by); g.arcTo(bx + bw, by, bx + bw, by + r, r); g.arcTo(bx + bw, by + 2 * r, mitte, by + 2 * r, r); g.arcTo(bx, by + 2 * r, bx, by + r, r); g.arcTo(bx, by, mitte, by, r); g.lineTo(mitte, by); g.setLineDash([um * Math.min(1, s), um]); g.stroke(); g.restore();
-        }
-        if (e > .5) {
+        form(); g.globalAlpha = 1 - (1 - rund) ** 3; g.fillStyle = f.grund; g.fill(); g.globalAlpha = 1; // hell, bevor der Strich breit wird: sonst blitzt beim Wischen eine dunkle Fläche auf
+        if (e > .6) {
           g.font = `700 ${breit > 40 ? 17 : 15}px "Tagein Display", system-ui`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
           const hin = heim && n !== heuteNr ? Math.sign(heuteNr - n) : 0; // der kleine Pfeil zeigt, wo heute liegt
-          g.globalAlpha = e * 2 - 1; g.fillStyle = g.strokeStyle = f.tinte; g.fillText(tagImMonat(t), mitte - hin * 4.7, cy + (breit > 40 ? 6 : 5.4));
+          g.globalAlpha = Math.min(1, (e - .6) * 3.2); g.fillStyle = g.strokeStyle = f.tinte; g.fillText(tagImMonat(t), mitte - hin * 4.7, cy + (breit > 40 ? 6 : 5.4));
           if (hin) { const px = mitte + hin * (breit / 2 - 10.5); g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(px - hin * 3, cy - 3.6); g.lineTo(px, cy); g.lineTo(px - hin * 3, cy + 3.6); g.stroke(); }
           g.globalAlpha = 1;
         }
@@ -62,24 +58,22 @@ export function macheBand(canvas, { istVoll, stand, beiTag, beiLos = () => {}, b
   function schritt(jetzt) {
     const dt = Math.max(0, Math.min(40, jetzt - zuletzt)); zuletzt = jetzt;
     if (!zieht || art === 'jahr') { p += (ziel - p) * (1 - Math.exp(-dt / (zieht ? 30 : zeit))); if (Math.abs(ziel - p) < .004) p = ziel; }
-    const s = stand(tag); for (let i = 0; i < 4; i++) { pegelV += ((s - pegel) * 190 - pegelV * 17) * dt / 4000; pegel += pegelV * dt / 4000; }
-    if (Math.abs(s - pegel) < .002 && Math.abs(pegelV) < .01) { pegel = s; pegelV = 0; }
-    male(); lauf = p !== ziel || pegel !== s || zieht ? requestAnimationFrame(schritt) : 0;
+    male(); lauf = p !== ziel || zieht ? requestAnimationFrame(schritt) : 0;
   }
-  const melde = (t, wie) => { if (t === tag) return; tag = t; pegelTag = t; pegel = stand(t); pegelV = 0; sage(); beiTag(t, wie); };
+  const melde = (t, wie) => { if (t === tag) return; tag = t; sage(); beiTag(t, wie); };
   const sage = () => { canvas.setAttribute('aria-valuenow', tagNr(tag)); canvas.setAttribute('aria-valuetext', `${TAGE[wochentag(tag)]}, ${datumText(tag)} ${jahrVon(tag)}`); };
   const band = {
     setze(t, { sofort = false } = {}) {
       if (zieht) return;
       const neu = nr(t), anderesJahr = art === 'jahr' && jahrVon(t) !== jahrVon(tagVon(Math.round(p)));
-      if (t !== tag) { tag = t; pegelTag = t; pegel = stand(t); pegelV = 0; sage(); }
+      if (t !== tag) { tag = t; sage(); }
       ziel = neu; zeit = 75; if (sofort || ruhig.matches || anderesJahr) p = neu; else if (art === 'ring' && Math.abs(p - neu) > 60) p = neu - 60 * Math.sign(neu - p);
       starte();
     },
     /** Während eines Wischens über das Blatt läuft das Band mit. */
     neige(um) { if (!zieht) { p = ziel = nr(tag) + um; male(); } },
     get zieht() { return !!zieht; },
-    neu() { if (ruhig.matches) pegel = stand(tag); starte(); },
+    neu() { starte(); },
     form(neueArt, hoehe, mitte, mitHeim = false) { art = neueArt; hb = hoehe; heim = mitHeim; breit = mitte; lupe(); miss(); },
   };
   function miss() { const r = canvas.getBoundingClientRect(); if (!r.width) { W = 0; return; } W = canvas.clientWidth; const l = canvas.closest('.fuss')?.getBoundingClientRect(); M = heim && l ? l.left + l.width / 2 - r.left : W / 2; canvas.parentNode.style.setProperty('--m', `${M}px`); H = hb + (art === 'jahr' ? 32 : 8); canvas.style.height = `${H}px`; const dpr = devicePixelRatio || 1; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); male(); }

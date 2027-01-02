@@ -1,5 +1,6 @@
 // Koyomi, Zeichen: Z sind einfache Linien auf 18 × 18, F sind Umrisse auf 24 × 24.
 const Z = {
+  sonne: '<circle cx="9" cy="9" r="3.2"/><path d="M9 1.800v1.400M9 14.800v1.400M1.800 9h1.400M14.800 9h1.400M3.900 3.900l1 1M13.100 13.100l1 1M14.100 3.900l-1 1M4.900 13.100l-1 1"/>',
   minus: '<path d="M4 9h10"/>',
   verborgen: '<path d="M3.500 7.500c2.800 4 8.200 4 11 0M5.100 9.600L3.900 11.400M9 10.500v2.200M12.900 9.600l1.200 1.800"/>',
   kreis: '<circle cx="9" cy="9" r="5.8"/>',

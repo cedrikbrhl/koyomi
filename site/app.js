@@ -6,6 +6,8 @@ import { macheTaten } from './taten.js';
 import { macheBand } from './band.js';
 import { befehl, macheEditor } from './editor.js';
 import { hilfe } from './hilfe.js';
+import { journalText } from './journal.js';
+import { MORGEN_SICHTEN, macheMorgen } from './morgen.js';
 import { BLEIBT, GROB, RUHIG, el, gleitend, gleiteHoehe, hinweis as zeigeHinweis, knopf, macheSeitenzug, ohneFokus, schliesse, neuerSchwung, schwebendes, seitlich, zeigeKalender, zeigeMenue, ziehe } from './teile.js';
 import { SEITENZEICHEN, ahne, marke, zeichen } from './zeichen.js';
 import { macheKonto } from './konto.js';
@@ -20,9 +22,8 @@ wurzel.classList.toggle('klein', KLEIN); wurzel.classList.toggle('mac', !!MAC);
 const lager = await oeffneLager({ platte: idbPlatte(), notiz: sicher(() => localStorage, null), kanal: sicher(() => new BroadcastChannel('tagein'), null) }).catch((e) => { wurzel.classList.add('bereit'); app.append(el('div.panne', {}, el('b', {}, 'Koyomi kommt gerade nicht an deine Texte.'), el('p', {}, 'Es ist nichts verloren. Meist hilft es, die Seite neu zu laden.'), el('button.still', { onclick: () => location.reload() }, 'Nochmal laden'))); throw e; });
 navigator.storage?.persist?.().catch(() => {});
 const taten = macheTaten(lager), bilder = macheBilder({ platte: bilderPlatte() });
-let jetzt = heute(), ort = jetzt, vollSet = null, staende = new Map(), klapp = ''; // welche Liste unter dem Datum offen ist: 'offen', 'weiter', 'bald' oder keine
+let jetzt = heute(), ort = jetzt, vollSet = null, klapp = ''; // welche Liste unter dem Datum offen ist: 'offen', 'weiter', 'bald' oder keine
 const voll = (t) => (vollSet ??= volleTage(lager.zeilen())).has(t);
-const stand = (t) => { if (!staende.has(t)) { const f = fortschritt(lager.zeilen(), t); staende.set(t, f.gesamt ? .18 + .82 * f.fertig / f.gesamt : voll(t) ? 1 : 0); } return staende.get(t); };
 const seiten = () => lager.seiten().filter((s) => lebt(s) && !s.vorlage).sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1));
 const seite = () => (istTag(ort) || ort === SPAETER ? null : lager.seite(ort));
 const name = (o) => (istTag(o) ? naehe(o, jetzt) : o === SPAETER ? 'Später' : lager.seite(o)?.titel || 'Ohne Titel');
@@ -52,15 +53,15 @@ function hinweis(text, tat = null, dauer) {
 }
 
 /* ---------- Gerüst ---------- */
-const nav = el('nav.nav', { 'aria-label': 'Koyomi' }), kopf = el('header.kopf'), offen = el('section.offen'), auswahl = el('section.auswahl', { 'aria-label': 'Mit Vorlage beginnen' }), zeilen = el('div.zeilen'), liegen = el('section.liegen'), weiter = el('section.weiter', { 'aria-label': 'Weitergeschoben' }), frueher = el('aside.frueher', { 'aria-label': 'Früher an diesem Tag' });
-const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, el('div.tage', {}, offen, weiter), zeilen, auswahl, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
+const nav = el('nav.nav', { 'aria-label': 'Koyomi' }), kopf = el('header.kopf'), offen = el('section.offen'), morgens = el('section.morgens'), auswahl = el('section.auswahl', { 'aria-label': 'Mit Vorlage beginnen' }), zeilen = el('div.zeilen'), liegen = el('section.liegen'), weiter = el('section.weiter', { 'aria-label': 'Weitergeschoben' }), frueher = el('aside.frueher', { 'aria-label': 'Früher an diesem Tag' });
+const inhalt = el('div.inhalt', {}, el('div.blattseite', {}, kopf, el('div.tage', {}, offen, weiter, morgens), zeilen, auswahl, liegen), frueher), roller = el('main.roller', { tabindex: '-1' }, inhalt);
 /* Unten steht eine einzige Leiste: Menü, Zeitstrahl, Heute. Geschrieben wird direkt auf der Seite; nur das kleine Fenster am Mac hat ein Feld, dort tippt man sofort los. */
 const canvas = el('canvas.band'), eingabe = KLEIN ? macheEingabe() : null, menueKnopf = knopf('menue', 'Seiten und Suche', () => oeffneBlatt(), 'sk');
 const zuHeute = el('button.zuheute', { 'aria-label': 'Zu heute', tabindex: '-1', hidden: true, onclick: () => zeige(jetzt) }); // liegt unsichtbar unter der Mitte des Zeitstrahls, für VoiceOver
 const strahl = el('div.strahl', {}, zuHeute, canvas), fuss = el('footer.fuss', {}, ...(KLEIN ? [strahl] : [menueKnopf, strahl]));
 app.append(el('div.himmel', { 'aria-hidden': 'true' }), nav, roller, fuss); // Das iPhone färbt den Streifen hinter der Uhr nach dem, was oben fest steht. Ohne .himmel behält es die Farbe der vorigen Seite.
 if (KLEIN) app.prepend(kopf, el('div.unt', {}, eingabe.kasten));
-const band = macheBand(canvas, { istVoll: voll, stand, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg(), beiMitte: () => zeige(jetzt) });
+const band = macheBand(canvas, { istVoll: voll, beiTag: (t, wie) => { zeige(t, { vomBand: true, sanft: wie !== 'zieht' }); if (wie === 'taste') merkeWeg(); }, beiLos: () => merkeWeg(), beiMitte: () => zeige(jetzt) });
 if (MAC) addEventListener('contextmenu', (e) => { if (!e.target.closest('textarea,input') && getSelection().isCollapsed) e.preventDefault(); }); // sonst böte das Fenster „Neu laden“ an
 /* Der Fuß schwebt am Telefon über dem Blatt. So viel Platz lässt das Blatt unten frei; beim Schreiben ist er weg, dann bleibt das letzte Maß. */
 new ResizeObserver(() => { if (fuss.offsetHeight) roller.style.setProperty('--fuss', `${fuss.offsetHeight}px`); }).observe(fuss);
@@ -130,14 +131,14 @@ const zeichneWeg = (id) => {
 };
 const fokusTitel = () => kopf.querySelector('.titel textarea')?.focus({ preventScroll: true });
 function zeichneRest() {
-  zuHeute.hidden = ort === jetzt || !istTag(ort); zeichneKopf(); zeichneAuswahl(); const tage = () => { zeichneOffen(); zeichneWeiter(); }; if (klapp) gleiteHoehe(offen.parentElement, tage); else tage(); zeichneRingknopf(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe?.platz();
+  zuHeute.hidden = ort === jetzt || !istTag(ort); zeichneKopf(); zeichneAuswahl(); const tage = () => { zeichneOffen(); zeichneMorgens(); zeichneWeiter(); }; if (klapp) gleiteHoehe(offen.parentElement, tage); else tage(); zeichneRingknopf(); zeichneLiegen(); zeichneFrueher(); zeichneNav(); band.neu(); eingabe?.platz();
   const f = fortschritt(lager.zeilen(), jetzt); sageMac('stand', { offen: f.offen, anteil: f.gesamt ? f.fertig / f.gesamt : -1, zurueck: lager.kannZurueck() });
   document.title = MAC ? 'Koyomi' : `${istTag(ort) ? (ort === jetzt ? 'Heute' : datumText(ort)) : name(ort)} · Koyomi`;
 }
 let warnung = null;
 lager.beobachte((was) => {
   if (was.art === 'gesichert') { if (lager.gesichert) { warnung?.(); warnung = null; } else warnung = hinweis('Auf diesem Gerät lässt sich gerade nichts speichern. Lass die App offen, deine Änderungen sind noch da.', null, BLEIBT); return; }
-  vollSet = null; staende.clear(); baumDa = null;
+  vollSet = null; baumDa = null;
   if (was.doppelt) setTimeout(() => hinweis(`${was.doppelt === 1 ? 'Eine Zeile wurde' : `${was.doppelt} Zeilen wurden`} auf zwei Geräten zugleich geändert. Beide Versionen stehen untereinander.`, null, BLEIBT));
   if (!istTag(ort) && ort !== SPAETER && !lebt(lager.seite(ort))) { zeige(jetzt); return; }
   zeichne(); if (was.art !== 'fremd') ordne(); else retteBald(7e4); baldRest();
@@ -211,6 +212,7 @@ function aktionen(bei, rechts = true) {
     { name: 'Bild einfügen', bild: 'foto', tut: () => editor.waehleBild() },
     { name: 'Als Text kopieren', bild: 'kopie', tut: async () => { const t = `# ${istTag(ort) ? `${TAGE[wochentag(ort)]}, ${datumText(ort)} ${jahrVon(ort)}` : name(ort)}\n\n${alsText(l, istTag(ort) ? ort : undefined, (id) => name(id))}\n`; try { await navigator.clipboard.writeText(t); hinweis('Kopiert'); } catch { hinweis('Kopieren hat nicht geklappt', null, 5000); } } },
     ort === jetzt && taten.taeglichAn() && { name: 'Gewohnheiten ausblenden', bild: 'verborgen', tut: () => { taten.zeigeTaeglich(false); hinweis('Ausgeblendet. Wieder da über die Einstellungen.', zurueckTat, 6000); } },
+    ort === jetzt && !KLEIN && taten.journal.an() && { name: 'Journal ausblenden', bild: 'verborgen', tut: () => { taten.journal.zeige(false); hinweis('Ausgeblendet. Wieder da über die Einstellungen.', zurueckTat, 6000); } },
     istTag(ort) && { name: 'Ein Jahr zurück', bild: 'links', tut: () => zeige(imJahr(ort, jahrVon(ort) - 1)) },
     s?.vorlage && !taten.mitgebracht(s.id) && { name: s.vorlage === 'tag' ? 'Für neue Seiten verwenden' : 'Zum Einfügen mit „/“ verwenden', bild: 'blatt', tut: () => { taten.fuerTage(s.id); } },
     s && istMensch(s) && { name: 'Treffen eintragen', bild: 'person', tut: () => trageTreffenEin(s) },
@@ -249,6 +251,10 @@ const aeltere = () => liegenGeblieben(lager.zeilen(), jetzt).filter((z) => !z.ru
 /* Was zu anderen Tagen gehört, steht in einer Zeile unter dem Datum: offen von vorher und verschoben. Aufgeklappt ist höchstens eines davon. Was noch kommt, steht nur an seinem Tag. */
 const klappzeile = (was, text) => el('button.offenzeile', { 'aria-expanded': String(klapp === was), 'data-was': was, onclick: () => { const auf = klapp !== was; gleiteHoehe(offen.parentElement, () => { klapp = auf ? was : ''; zeichneOffen(); zeichneWeiter(); }); const e = wurzel.querySelector(`.offenzeile[data-was="${was}"]`); e?.focus({ preventScroll: true });
   if (e && !RUHIG.matches) { const o = { duration: 220, easing: 'ease-out' }; e.querySelector('svg').animate([{ transform: `rotate(${auf ? 0 : 180}deg)` }, { transform: `rotate(${auf ? 180 : 0}deg)` }], o); if (auf) e.parentElement.querySelector('ul')?.animate([{ opacity: 0 }, { opacity: 1 }], o); } } }, text, el('i', { html: zeichen('runter') }));
+/** Eine Zeile, bis der Morgen festgehalten ist. Danach ist sie weg. */
+/** Das Journal wohnt bei den Ringen. Nur wer keine Ringe hat, bekommt dafür eine Zeile unter dem Datum. */
+const ohneRinge = () => !taten.taeglichAn() || !taten.taeglich().length;
+function zeichneMorgens() { const da = !KLEIN && ort === jetzt && ohneRinge() && taten.journal.offen(); if (da === !!morgens.firstChild) return; morgens.replaceChildren(...(da ? [el('button.offenzeile', { onclick: () => oeffneBlatt('morgen') }, 'Wie war gestern?', el('i', { html: zeichen('rechts') }))] : [])); }
 function zeichneOffen() {
   const l = ort === jetzt ? offenVonVorher(lager.zeilen(), jetzt) : []; offen.hidden = !l.length; if (!l.length) { offen.replaceChildren(); if (klapp === 'offen') klapp = ''; return; }
   const offenAuf = klapp === 'offen';
@@ -272,6 +278,7 @@ function zeichneRingknopf() {
   const l = taten.taeglichAn() ? taten.taeglich() : [], unten = !KLEIN && !BREIT.matches; blatt?.stand?.(); halter?.stand();
   if (!l.length || (!unten && ort !== jetzt)) { ringKnopf.remove(); return; }
   kleinerRing.setze(wochenschnitt(l)); ringKnopf.setAttribute('aria-label', `Gewohnheiten: ${l.map((z) => { const s = wochenstand(z, jetzt); return `${z.text} ${s.n} von ${s.ziel}`; }).join(', ')}`);
+  const fragt = !KLEIN && taten.journal.offen(); ringKnopf.classList.toggle('fragt', fragt); if (fragt) ringKnopf.setAttribute('aria-label', `${ringKnopf.getAttribute('aria-label')}. Wie war gestern? Noch offen`);
   ringKnopf.classList.toggle('sk', unten); const platz = unten ? fuss : kopf; if (ringKnopf.parentNode !== platz) platz.append(ringKnopf);
 }
 /** Gedrückt halten: Die Gewohnheiten steigen aus dem Knopf auf. Auf eine ziehen und loslassen hakt sie für heute ab. Wer ohne Ziehen loslässt, kann in Ruhe tippen; daneben geht es zu. Geht an jedem Tag. */
@@ -388,7 +395,7 @@ function oeffneBlatt(sicht = 'suche', weg = []) {
   if (blatt) { blatt.sicht = sicht; blatt.zeichne(); return; } schliesse('weg'); if (!BREIT.matches) [...aufgeklappt].forEach((id) => klappe(id, false)); klappeWeg(weg); document.querySelector('.hinweis')?.remove();
   const feld = el('input', { type: 'text', placeholder: GROB.matches ? 'Suchen' : 'Suchen oder aufschreiben', 'aria-label': 'Suchen', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }), suchzeile = el('label.suchfeld', {}, el('i', { html: zeichen('suche') }), feld), koerper = el('div.koerper');
   const b = el('div.blatt', { tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Seiten und Suche' }, el('div.zug'), suchzeile, koerper), schleier = el('div.schleier', { onpointerdown: (e) => { daneben = e.target === schleier; if (daneben) e.preventDefault(); }, onclick: (e) => { if (daneben && e.target === schleier) schliesseBlatt(); } }, b); let daneben = false, an = 0, reihen = [];
-  const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: ['ringe', 'gewohnheit'].includes(blatt?.sicht) ? '0' : '-1', onpointermove: () => { if (!GROB.matches && an !== i && !app.classList.contains('amZiehen')) markiere(i); } }, el('i', { html: zn.marke ? marke(zn.marke) : zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null, klasse.includes('.geh') ? el('i.pfeil', { html: zeichen('rechts') }) : null); reihen.push(e); return e; };
+  const reihe = (zn, titel, rechts, tut, klasse = '') => { const i = reihen.length, e = el(`button.reihe${klasse}`, { onclick: tut, tabindex: ['ringe', 'gewohnheit', ...MORGEN_SICHTEN].includes(blatt?.sicht) ? '0' : '-1', onpointermove: () => { if (!GROB.matches && an !== i && !app.classList.contains('amZiehen')) markiere(i); } }, el('i', { html: zn.marke ? marke(zn.marke) : zeichen(zn) }), el('span.n', {}, titel), rechts ? el('em', {}, rechts) : null, klasse.includes('.geh') ? el('i.pfeil', { html: zeichen('rechts') }) : null); reihen.push(e); return e; };
   /** Seiten tragen eine runde Marke, alles andere ein einfaches Zeichen. Eine Karte fasst zusammen, was zusammengehört. */
   const mk = (s) => ({ marke: bild(s) }), karte = (...k) => el('div.karte', {}, ...k), tiefe = (e, x) => { e.style.setProperty('--t', x.tiefe); return e; };
   /** Rollt nur die Liste. scrollIntoView rollte die ganze App mit, solange das Blatt noch hereinfährt, und alles hüpfte. */
@@ -419,8 +426,8 @@ function oeffneBlatt(sicht = 'suche', weg = []) {
   function zeichneEinstellungen() {
     reihen = [];
     const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { try { const n = lager.spieleEin(JSON.parse(await datei.files[0].text())); hinweis(n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} zurückgeholt` : 'Alles war schon da'); } catch (e) { hinweis(e instanceof SyntaxError ? 'Diese Datei kann ich nicht lesen.' : e.message, null, 6000); } } });
-    koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), konto.kasten(), karte(reihe('aufgabe', 'Gewohnheiten', taten.taeglich().length && !taten.taeglichAn() ? 'Ausgeblendet' : '', () => { blatt.sicht = 'taeglich'; blatt.zeichne(); }, '.geh'), reihe('blatt', 'Vorlagen', '', () => { blatt.sicht = 'vorlagen'; blatt.zeichne(); }, '.geh')), el('h3', {}, 'Sichern'),
-      karte(reihe('text', 'Alles als Text', '', () => gib(`Koyomi ${jetzt}.md`, allesAlsText(lager.zeilen(), lager.seiten()), 'text/markdown')), reihe('schachtel', 'Sicherung speichern', '', () => gib(`Koyomi-Sicherung ${jetzt}.json`, JSON.stringify(lager.sicherung()), 'application/json')), reihe('zurueck', 'Sicherung zurückspielen', '', () => datei.click())), datei,
+    koerper.replaceChildren(...[zurueck('Einstellungen', 'suche'), konto.kasten(), karte(reihe('aufgabe', 'Gewohnheiten', taten.taeglich().length && !taten.taeglichAn() ? 'Ausgeblendet' : '', () => { blatt.sicht = 'taeglich'; blatt.zeichne(); }, '.geh'), reihe('sonne', 'Journal', taten.journal.an() ? '' : 'Ausgeblendet', () => { blatt.sicht = 'fragen'; blatt.vonFragen = 'einstellungen'; blatt.zeichne(); }, '.geh'), reihe('blatt', 'Vorlagen', '', () => { blatt.sicht = 'vorlagen'; blatt.zeichne(); }, '.geh')), el('h3', {}, 'Sichern'),
+      karte(reihe('text', 'Alles als Text', '', () => gib(`Koyomi ${jetzt}.md`, [allesAlsText(lager.zeilen(), lager.seiten()), journalText(lager.zeilen())].filter(Boolean).join('\n\n# Journal\n\n'), 'text/markdown')), reihe('schachtel', 'Sicherung speichern', '', () => gib(`Koyomi-Sicherung ${jetzt}.json`, JSON.stringify(lager.sicherung()), 'application/json')), reihe('zurueck', 'Sicherung zurückspielen', '', () => datei.click())), datei,
       karte(MAC ? null : reihe('neu', 'Koyomi aktualisieren', neuText, aktualisiere), reihe('korb', 'Papierkorb', '', () => { blatt.sicht = 'papierkorb'; blatt.zeichne(); }, '.geh'), reihe('hilfe', 'Hilfe', '', () => { blatt.sicht = 'hilfe'; blatt.zeichne(); }, '.geh'))]);
   }
   /** Gewohnheiten: jede Zeile ein Feld, unten eins für Neues. Beim Verlassen eines Feldes kommt oder geht nur seine Zeile, und erst nach dem Klick, der es verließ. Sonst träfe der ins Leere. */
@@ -440,7 +447,7 @@ function oeffneBlatt(sicht = 'suche', weg = []) {
     reihen = []; const grosse = el('div.einzeln'), k = karte(); let ringe = [], leer = false;
     const stand = () => { const l = taten.taeglich(); if (ringe.map((x) => x.id).join() !== l.map((z) => z.id).join()) { ringe = l.map((z) => ({ id: z.id, ring: macheRing(4.4), zahl: el('b'), name: el('span') })); grosse.replaceChildren(...ringe.map((x) => el('div', { 'aria-hidden': 'true' }, x.ring.e, x.zahl, x.name))); grosse.style.setProperty('--n', l.length > 4 ? 3 : l.length); grosse.classList.toggle('eng', l.length > 3); }
       l.forEach((z, i) => { const s = wochenstand(z, jetzt), x = ringe[i]; x.ring.setze(leer ? 0 : teil(s), i); x.zahl.replaceChildren(String(s.n), el('small', {}, `/${s.ziel}`)); x.name.textContent = z.text; }); setzeGewohnheiten(k, l, (id) => zeigeVerlauf(id, 'ringe')); };
-    koerper.replaceChildren(zurueck('Gewohnheiten', null), ort !== jetzt ? el('p.fuer', {}, 'Heute') : '', grosse, k, karte(reihe('regler', 'Bearbeiten', '', () => { blatt.sicht = 'taeglich'; blatt.zeichne(); }, '.geh'))); leer = !blatt.war && !RUHIG.matches; stand(); blatt.stand = stand;
+    koerper.replaceChildren(zurueck('Gewohnheiten', null), ort !== jetzt ? el('p.fuer', {}, 'Heute') : '', ...journal.frage(), grosse, k, karte(reihe('regler', 'Bearbeiten', '', () => { blatt.sicht = 'taeglich'; blatt.zeichne(); }, '.geh')), ...journal.wieEsGing()); leer = !blatt.war && !RUHIG.matches; stand(); blatt.stand = stand;
     if (leer) setTimeout(() => { leer = false; if (grosse.isConnected) stand(); }, 160);
   }
   /** Eine Gewohnheit: ihr Ziel und die letzten Wochen. Jeder vergangene Tag lässt sich nachtragen. Gezählt wird nur, was getan ist. */
@@ -478,7 +485,8 @@ function oeffneBlatt(sicht = 'suche', weg = []) {
       const um = y - d.getBoundingClientRect().top; if (Math.abs(um) > 1 && !RUHIG.matches) for (const x of koerper.children) x.animate([{ transform: `translateY(${um}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); }, teil = (name, zn, ...inhalt) => el('details.thema', { name: 'hilfe' }, el('summary', { onclick: auf }, el('i', { html: zeichen(zn) }), el('span', {}, name), el('i.pfeil', { html: zeichen('runter') })), ...inhalt);
     koerper.replaceChildren(zurueck('Hilfe', 'einstellungen'), karte(...hilfe({ finger: GROB.matches, mac: !!MAC, fon: !KLEIN && !BREIT.matches }).map((t) => teil(t.name, t.bild, el('dl', {}, ...t.punkte.flatMap(([f, a]) => [el('dt', {}, f), el('dd', {}, a)])))), GROB.matches ? '' : teil('Tasten', 'schraeg', el('dl.tastenliste', {}, ...[['/', 'Menü beim Schreiben'], ['[] ', 'Aufgabe'], ['- ', 'Liste'], ['# ', 'Überschrift'], ['## ', 'Zwischenüberschrift'], ['@', 'Seite verlinken oder anlegen'], ['---', 'Trennlinie'], ['>>', 'Aufgabe auf den nächsten Tag'], ['Tab', 'Einrücken'], [`${c}↩`, 'Abhaken'], [`${c}D`, 'Wann?'], [`${a}${c}↑ ↓`, 'Verschieben'], [`${s}${c}⌫`, 'Löschen'], [`${c}A ${c}A`, 'Alle Zeilen auswählen'], [`${c}Z`, 'Rückgängig'], [`${c}K`, 'Suchen'], [`${c}J`, 'Heute'], [`${a}← →`, 'Ein Tag zurück, vor'], ...(MAC ? [['⌃⌥N', 'Fenster in der Menüleiste'], ['⌘N', 'Neue Seite']] : [])].flatMap(([t, n]) => [el('dt', {}, t), el('dd', {}, n)])))));
   }
-  blatt = { zeigeOrt: () => insBild(koerper.querySelector('.hier')), sicht, schleier, davor: document.activeElement, zeichne() { if (this.war) gleiteHoehe(b, () => this.male()); else this.male(); }, male() { if (koerper.contains(document.activeElement)) document.activeElement.blur(); /* ein offenes Feld sichert sich dabei */ b.style.height = ''; suchzeile.hidden = this.sicht !== 'suche'; this.stand = null; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, taeglich: zeichneTaeglichListe, gewohnheit: zeichneGewohnheit, ringe: zeichneRinge, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe })[this.sicht](); b.setAttribute('aria-label', koerper.querySelector('header b')?.textContent || 'Seiten und Suche'); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches || ['taeglich', 'gewohnheit', 'ringe'].includes(this.sicht) ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
+  const journal = macheMorgen({ lager, taten, h: { koerper, karte, reihe, zurueck, knopf, halte, hinweis, zurueckTat, macheRing, teil, zielText, blatt: () => blatt, zu: schliesseBlatt, heute: () => jetzt, ringNr: (id) => taten.taeglich().findIndex((z) => z.id === id) } });
+  blatt = { zeigeOrt: () => insBild(koerper.querySelector('.hier')), sicht, schleier, davor: document.activeElement, zeichne() { if (this.war) gleiteHoehe(b, () => this.male()); else this.male(); }, male() { if (koerper.contains(document.activeElement)) document.activeElement.blur(); /* ein offenes Feld sichert sich dabei */ b.style.height = ''; suchzeile.hidden = this.sicht !== 'suche'; this.stand = null; b.dataset.sicht = this.sicht; ({ suche: zeichneSuche, einstellungen: zeichneEinstellungen, taeglich: zeichneTaeglichListe, gewohnheit: zeichneGewohnheit, ringe: zeichneRinge, vorlagen: zeichneVorlagen, papierkorb: zeichneKorb, hilfe: zeichneHilfe, ...journal.sichten })[this.sicht](); b.setAttribute('aria-label', koerper.querySelector('header b')?.textContent || 'Seiten und Suche'); koerper.scrollTop = 0; if (this.sicht !== 'suche') { markiere(GROB.matches || ['taeglich', 'gewohnheit', 'ringe', ...MORGEN_SICHTEN].includes(this.sicht) ? -1 : 0); b.focus({ preventScroll: true }); } else if (this.war && !GROB.matches) feld.focus({ preventScroll: true }); this.war = this.sicht; } };
   feld.addEventListener('input', () => { gleiteHoehe(b, () => { zeichneSuche(); b.style.height = '100%'; }); koerper.scrollTop = 0; }); /* beim ersten Buchstaben wächst es einmal ganz auf, danach steht es still, egal wie viele Treffer kommen */
   schleier.addEventListener('keydown', (e) => { if (!blatt) return; if (e.key === 'Escape') { e.stopPropagation(); if (blatt.sicht !== 'suche' && blatt.sicht !== sicht) { const k = koerper.querySelector('header .rund'); if (k) k.click(); else schliesseBlatt(); } else if (feld.value && blatt.sicht === 'suche') { feld.value = ''; halte(zeichneSuche); } else schliesseBlatt(); } else if (e.isComposing || (blatt.sicht !== 'suche' && e.target.matches('input, button, summary'))) return; else if (!reihen.length) return; else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markiere((an + (e.key === 'ArrowDown' ? 1 : -1) + reihen.length) % reihen.length); } else if (e.key === 'Enter') { e.preventDefault(); reihen[an]?.click(); } });
   const zug = b.firstChild; let y0 = null, um = 0, seit = 0;
@@ -637,7 +645,7 @@ function forme() { if (KLEIN) band.form('ring', 28, 34); else if (BREIT.matches)
 let warBreit = BREIT.matches; const pruefeBreite = () => { if (warBreit === BREIT.matches) return; warBreit = BREIT.matches; forme(); zeichneRest(); };
 BREIT.addEventListener('change', pruefeBreite); addEventListener('resize', pruefeBreite); // die App vom Home-Bildschirm meldet das Drehen nicht immer über die Abfrage
 let weg = 0;
-function pruefeTag() { const h = heute(); if (h === jetzt) return; const war = ort === jetzt; if (war && schreibtGerade() && performance.now() - getippt < 12e4) return; /* um Mitternacht nicht aus dem Satz reißen */ jetzt = h; vollSet = null; staende.clear(); if (war) zeige(h); else { zeichne(); kopfWie = ''; zeichneRest(); } sichereTaeglich(); }
+function pruefeTag() { const h = heute(); if (h === jetzt) return; const war = ort === jetzt; if (war && schreibtGerade() && performance.now() - getippt < 12e4) return; /* um Mitternacht nicht aus dem Satz reißen */ jetzt = h; vollSet = null; if (war) zeige(h); else { zeichne(); kopfWie = ''; zeichneRest(); } sichereTaeglich(); }
 setInterval(pruefeTag, 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { weg = Date.now(); editor.sichere(); hakeJetzt(); zieheNamenNach(); if (GROB.matches && schreibtGerade()) document.activeElement.blur(); /* Kommt man über „◂“ zurück, läge das Feld sonst unter der Tastatur. Der Text ist gesichert. */ return; } pruefeTag(); retteBald(3000); if (weg && Date.now() - weg > 4 * 36e5) zeige(jetzt); band.neu(); });
 addEventListener('focus', pruefeTag);
