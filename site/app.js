@@ -158,7 +158,7 @@ function zeichneKopf() {
     const wo = el('div.tagkopf', {}, el(`h1${ort === jetzt ? '' : '.anders'}`, {}, datum), el('p.tagname', {}, ...[untertitel()].flat(), el('i', { html: zeichen('runter') }))); kopf.replaceChildren(wo);
   } else if (istTag(ort)) {
     const datum = el('button.datum', { 'aria-label': `${datumText(ort)}, anderen Tag wählen`, onclick: () => zeigeKalender({ bei: datum, tag: ort, voll, waehle: (t) => zeige(t) }) }, datumText(ort));
-    kopf.replaceChildren(rechts, el(`h1${ort === jetzt ? '' : '.anders'}`, {}, datum), el('p.tagname', {}, ...[untertitel()].flat(), ort !== jetzt ? heim() : null));
+    kopf.replaceChildren(rechts, el(`h1${ort === jetzt ? '' : '.anders'}`, {}, datum), el('p.tagname', {}, ...[untertitel()].flat(), ort !== jetzt && !KLEIN ? heim() : null)); // im kleinen Fenster führt die Mitte des Zeitstrahls zu heute
   } else if (!s) kopf.replaceChildren(rechts, zeichneWeg(SPAETER), el('h1', {}, 'Später'), KLEIN ? el('p.tagname', {}, heim()) : el('p.tagname.leer'));
   else {
     const ta = el('textarea', { rows: 1, 'aria-label': 'Titel der Seite', placeholder: 'Titel', autocomplete: 'off', enterkeyhint: 'next', spellcheck: 'false' }), t = el('div.titel', { 'data-t': s.titel }, ta); ta.value = s.titel;
@@ -642,7 +642,7 @@ if (GROB.matches && !MAC) {
 }
 
 /* ---------- Zeit, Größe, Start ---------- */
-function forme() { if (KLEIN) band.form('ring', 28, 34); else if (BREIT.matches) band.form('jahr', 40, 40); else band.form('ring', 40, 44, true); }
+function forme() { if (KLEIN) band.form('ring', 28, 40, true); else if (BREIT.matches) band.form('jahr', 40, 40); else band.form('ring', 40, 44, true); }
 let warBreit = BREIT.matches; const pruefeBreite = () => { if (warBreit === BREIT.matches) return; warBreit = BREIT.matches; forme(); zeichneRest(); };
 BREIT.addEventListener('change', pruefeBreite); addEventListener('resize', pruefeBreite); // die App vom Home-Bildschirm meldet das Drehen nicht immer über die Abfrage
 let weg = 0;

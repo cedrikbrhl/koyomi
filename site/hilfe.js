@@ -10,7 +10,7 @@ export function hilfe({ finger, mac, fon = finger }) {
       ['Blättern', w(`Wische nach links oder rechts. Oder ziehe an der Leiste unten: Jeder Strich ist ein Tag, die langen haben Inhalt.`, 'Klicke unten in der Leiste auf einen Tag oder ziehe daran. Jeder Strich ist ein Tag, die langen haben Inhalt.')],
       ['Andere Tage', `Unter dem Datum steht in einer Zeile, was zu anderen Tagen gehört: Offenes von vorher und Verschobenes. ${w('Tippe darauf', 'Klicke darauf')}, dann klappt die Liste auf.`],
       ['Was noch kommt', 'Geplantes steht an seinem Tag. Im Kalender sind die Tage markiert, an denen etwas steht.'],
-      ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. Noch einmal, und er schließt sich. ${fon ? 'Ein Tipp auf den großen Tag in der Mitte unten' : '„Zu heute“'} bringt dich zurück.`],
+      ['Weit springen', `${w('Tippe', 'Klicke')} auf das Datum oben, dann öffnet sich der Kalender. Noch einmal, und er schließt sich. ${fon ? 'Ein Tipp auf den großen Tag in der Mitte unten' : '„Zu heute“'} bringt dich zurück.${mac ? ' Im kleinen Fenster der Menüleiste ist das ein Klick auf den großen Tag in der Mitte unten.' : ''}`],
       ['Mit dem ganzen Tag', fon ? `${w('Tippe', 'Klicke')} auf das Datum. Unter dem Kalender kannst du Offenes auf morgen schieben, den Tag als Text kopieren, ein Jahr zurückgehen oder eine Seite hierher legen.` : 'Das liegt hinter den drei Punkten oben rechts: Offenes auf morgen schieben, den Tag als Text kopieren, ein Jahr zurückgehen oder eine Seite hierher legen.'],
       ['Jedes Jahr', `Für Jahrestage: ${w('Halte die Zeile gedrückt', 'Klicke mit rechts auf die Zeile')} und wähle „Jedes Jahr“.`],
     ] },

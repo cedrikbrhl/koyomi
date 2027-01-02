@@ -12,7 +12,7 @@ export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte
   const g = canvas.getContext('2d');
   let art = 'ring', hb = 40, breit = 44, W = 0, H = 0, tag = heute(), p = nr(tag), ziel = p, lauf = 0, zuletzt = 0, zieht = null, farben = null, zeit = 75;
   let namen = []; // wo am Jahresband welcher Monat steht
-  let heim = false, M = 0; // heim: Am Telefon führt ein Tipp auf die Mitte zu heute. M: Mitte der Leiste, auch wenn rechts kein Knopf steht
+  let heim = false, M = 0; // heim: Am Telefon und im kleinen Fenster führt ein Tipp auf die Mitte zu heute. M: Mitte der Leiste, auch wenn rechts kein Knopf steht
   const neueFarben = () => { const x = nacht.matches ? DUNKEL : HELL; farben = Array.from({ length: 368 }, (_, n) => { const { h, c } = farbe(n), s = x.sc * (.35 + .65 * c), f = (l, k) => `oklch(${l} ${k.toFixed(4)} ${h.toFixed(1)})`; return { voll: f(x.sl, s), leer: f(x.ll, x.lc), grund: f(x.ll, x.lc * 1.6), strich: f(nacht.matches ? .5 : .8, x.lc * .9), tinte: f(x.tl, x.tc * c) }; }); };
   neueFarben(); nacht.addEventListener('change', () => { neueFarben(); male(); });
 
@@ -42,8 +42,8 @@ export function macheBand(canvas, { istVoll, beiTag, beiLos = () => {}, beiMitte
         if (e > .6) {
           g.font = `700 ${breit > 40 ? 17 : 15}px "Tagein Display", system-ui`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
           const hin = heim && n !== heuteNr ? Math.sign(heuteNr - n) : 0; // der kleine Pfeil zeigt, wo heute liegt
-          g.globalAlpha = Math.min(1, (e - .6) * 3.2); g.fillStyle = g.strokeStyle = f.tinte; g.fillText(tagImMonat(t), mitte - hin * 4.7, cy + (breit > 40 ? 6 : 5.4));
-          if (hin) { const px = mitte + hin * (breit / 2 - 10.5); g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(px - hin * 3, cy - 3.6); g.lineTo(px, cy); g.lineTo(px - hin * 3, cy + 3.6); g.stroke(); }
+          g.globalAlpha = Math.min(1, (e - .6) * 3.2); g.fillStyle = g.strokeStyle = f.tinte; g.fillText(tagImMonat(t), mitte - hin * (breit > 40 ? 4.7 : 4), cy + (breit > 40 ? 6 : 5.4));
+          if (hin) { const px = mitte + hin * (breit / 2 - (breit > 40 ? 10.5 : 6.8)); g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); const k = breit > 40 ? 3.6 : 2.9; g.moveTo(px - hin * k * .83, cy - k); g.lineTo(px, cy); g.lineTo(px - hin * k * .83, cy + k); g.stroke(); }
           g.globalAlpha = 1;
         }
       }
