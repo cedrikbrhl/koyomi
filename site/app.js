@@ -273,7 +273,7 @@ function macheRing(dick = 6) {
   const r = 21.5 - dick / 2, e = el('i.ringe', { 'aria-hidden': 'true', html: `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="${r}"/><circle class="zu" pathLength="100" cx="22" cy="22" r="${r}"/></svg>` }), zu = e.querySelector('.zu'); e.style.setProperty('--dick', dick);
   return { e, setze(teil, nr = -1) { ringfarbe(e, nr); zu.style.strokeDashoffset = 100 - 100 * teil; zu.style.opacity = teil ? 1 : 0; },
     /** Geschafft: Sobald der Ring zu ist, löst sich ein feiner Ring und verschwindet. */
-    loese() { if (RUHIG.matches) return; const o = zu.cloneNode(); o.removeAttribute('style'); o.setAttribute('class', 'los'); zu.after(o); o.animate([{ opacity: .75, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.38)', strokeWidth: 1 }], { duration: 700, delay: 430, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.catch(() => {}).then(() => o.remove()); } };
+    loese(weit = 1.38) { if (RUHIG.matches) return; const o = zu.cloneNode(); o.removeAttribute('style'); o.setAttribute('class', 'los'); zu.after(o); o.animate([{ opacity: .75, transform: 'scale(1)' }, { opacity: 0, transform: `scale(${weit})`, strokeWidth: 1 }], { duration: 700, delay: 430, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.catch(() => {}).then(() => o.remove()); } };
 }
 const teil = (s) => Math.min(1, s.n / s.ziel), wochenschnitt = (l) => l.reduce((a, z) => a + teil(wochenstand(z, jetzt)), 0) / (l.length || 1); // zu, wenn jedes Ziel der Woche geschafft ist
 /** Was neben einer Gewohnheit steht. Beim 10., 25., 50. und jedem 100. Mal einen Tag lang das. */
@@ -320,6 +320,10 @@ function setzeGewohnheiten(karte, l, verlauf) {
     hk.classList.toggle('fertig', an); hk.setAttribute('aria-checked', String(an)); hk.setAttribute('aria-label', z.text); nm.setAttribute('aria-label', `${z.text}: diese Woche ${s.n} von ${s.ziel}. Verlauf zeigen`);
     if (name.textContent !== z.text) name.textContent = z.text; zahl.textContent = rundesMal(z) ? `${rundesMal(z)}. Mal` : `${s.n}/${s.ziel}`; r.classList.toggle('gut', s.gut); s.tage.forEach((t, i) => { woche.children[i].className = `${t.an ? 'an' : ''}${t.tag === jetzt ? ' jetzt' : ''}`; }); return r; });
   if (neu.length !== karte.children.length || neu.some((b, i) => karte.children[i] !== b)) karte.replaceChildren(...neu);
+}
+/** Ein Wochenziel ist geschafft: Die getanen Tage hüpfen nacheinander. Sind es alle, läuft es Tag für Tag durch alle Zeilen, reihe ist dann die wievielte. */
+function huepfe(zeile, reihe = -1) {
+  if (RUHIG.matches) return; [...zeile.querySelector('.woche').children].map((p, tag) => ({ p, tag })).filter((x) => x.p.classList.contains('an')).forEach(({ p, tag }, n) => p.animate([{ transform: 'none', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'translateY(-11px) scale(1.45)', offset: .36, easing: 'cubic-bezier(.5,0,.7,.4)' }, { transform: 'none', offset: .7, easing: 'ease-out' }, { transform: 'translateY(-2.5px)', offset: .85, easing: 'ease-in' }, { transform: 'none' }], { id: 'huepf', duration: 560, delay: 420 + (reihe < 0 ? n * 130 : tag * 95 + reihe * 35) }));
 }
 /* Weitergeschobenes liegt jetzt woanders. Auf seinem alten Tag bleibt nur eine leise Zeile, die auf Wunsch sagt, was und wohin. */
 function zeichneWeiter() {
@@ -453,7 +457,10 @@ function oeffneBlatt(sicht = 'suche', weg = []) {
   function zeichneRinge() {
     reihen = []; const grosse = el('div.einzeln'), k = karte(); let ringe = [], leer = false;
     const stand = () => { const l = taten.taeglich(); if (ringe.map((x) => x.id).join() !== l.map((z) => z.id).join()) { ringe = l.map((z) => ({ id: z.id, ring: macheRing(4.4), zahl: el('b'), name: el('span') })); grosse.replaceChildren(...ringe.map((x) => el('div', { 'aria-hidden': 'true' }, x.ring.e, x.zahl, x.name))); grosse.style.setProperty('--n', l.length > 4 ? 3 : l.length); grosse.classList.toggle('eng', l.length > 3); }
-      l.forEach((z, i) => { const s = wochenstand(z, jetzt), x = ringe[i]; x.ring.setze(leer ? 0 : teil(s), i); x.zahl.replaceChildren(String(s.n), el('small', {}, `/${s.ziel}`)); x.name.textContent = z.text; if (x.gut === false && s.gut) x.ring.loese(); x.gut = s.gut; }); setzeGewohnheiten(k, l, (id) => zeigeVerlauf(id, 'ringe')); };
+      l.forEach((z, i) => { const s = wochenstand(z, jetzt), x = ringe[i]; x.ring.setze(leer ? 0 : teil(s), i); x.zahl.replaceChildren(String(s.n), el('small', {}, `/${s.ziel}`)); x.name.textContent = z.text; x.neu = x.gut === false && s.gut; x.gut = s.gut; }); setzeGewohnheiten(k, l, (id) => zeigeVerlauf(id, 'ringe'));
+      const neu = ringe.filter((x) => x.neu), alle = neu.length && l.length > 1 && ringe.every((x) => x.gut); if (!neu.length) return;
+      const r = ringe[0].ring.e.getBoundingClientRect(), weit = Math.min(1.38, 1 + 2 * (r.left - koerper.getBoundingClientRect().left) / r.width); // am Rand wird nichts abgeschnitten
+      (alle ? ringe : neu).forEach((x) => { x.ring.loese(weit); huepfe(k.children[ringe.indexOf(x)], alle ? ringe.indexOf(x) : -1); }); };
     koerper.replaceChildren(zurueck('Gewohnheiten', null), ort !== jetzt ? el('p.fuer', {}, 'Heute') : '', ...journal.frage(), grosse, k, karte(reihe('regler', 'Bearbeiten', '', () => { blatt.sicht = 'taeglich'; blatt.zeichne(); }, '.geh')), ...journal.wieEsGing()); leer = !blatt.war && !RUHIG.matches; stand(); blatt.stand = stand;
     if (leer) setTimeout(() => { leer = false; if (grosse.isConnected) stand(); }, 160);
   }
