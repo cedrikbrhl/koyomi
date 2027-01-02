@@ -93,7 +93,7 @@ function merkeWeg(rasch = false, ausListe = false) { const h = ort === jetzt ? '
 addEventListener('popstate', () => zeige(ausHash(), { zurueck: true }));
 const ausHash = () => { const roh = location.hash.slice(1), h = sicher(() => decodeURIComponent(roh), ''); return !h || h === 'heute' ? jetzt : h; };
 const nacht = matchMedia('(prefers-color-scheme: dark)');
-function faerbeRand() { const f = istTag(ort) ? farbe(tagNr(ort)) : null, m = document.querySelector('meta[name=theme-color]'); m.content = nacht.matches ? (f ? `oklch(.215 ${(.034 * f.c).toFixed(4)} ${f.h.toFixed(1)})` : '#1c1d20') : f ? `oklch(${KLEIN ? .935 : .95} ${(.004 + (KLEIN ? .046 : .021) * f.c).toFixed(4)} ${f.h.toFixed(1)})` : '#fbfbfc'; }
+function faerbeRand() { document.querySelector('meta[name=theme-color]').content = nacht.matches ? '#191713' : '#faf8f4'; }
 nacht.addEventListener('change', faerbeRand);
 
 /* ---------- Zeichnen ---------- */

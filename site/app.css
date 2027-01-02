@@ -4,18 +4,19 @@
 @font-face{font-family:"Tagein Display";src:url(schrift/display.woff2) format("woff2");font-weight:400 800;font-display:swap}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 :root{--h:240;--c:.6;--r1:oklch(.79 0.11 52);--r2:oklch(.79 0.11 150);--r3:oklch(.79 0.11 245);--r4:oklch(.79 0.1 310);color-scheme:light dark;
- --grund:oklch(.95 calc(.004 + .021*var(--c)) var(--h));--tief:oklch(.9 calc(.006 + .036*var(--c)) var(--h));--tinte:oklch(.27 calc(.06*var(--c)) var(--h));--leise:oklch(.47 calc(.055*var(--c)) var(--h));--akzent:oklch(.46 calc(.05 + .1*var(--c)) var(--h));--aufakzent:#fff;--blatt:oklch(.985 calc(.008*var(--c)) var(--h));
+ /* Papier: überall gleich. Die Farbe des Tages steckt nur in --akzent, im Zeitstrahl und in den Zeichen. */
+ --grund:oklch(.98 .006 95);--tief:oklch(.925 .008 92);--tinte:oklch(.27 .012 75);--leise:oklch(.48 .018 80);--punkt:oklch(.89 .019 88);--akzent:oklch(.46 calc(.05 + .1*var(--c)) var(--h));--aufakzent:#fff;--blatt:oklch(.992 .002 95);
  --schatten:0 14px 36px -12px oklch(.3 .06 var(--h)/.35),0 0 0 .5px oklch(.3 .06 var(--h)/.18);--rand:24px;--weich:cubic-bezier(.3,.7,.2,1);--leiste:color-mix(in oklab,var(--tief) 45%,var(--grund));--glas:oklch(from var(--blatt) l c h/.68);--feld:oklch(from var(--akzent) l c h/.085);
  /* Gruppen wie in iOS 27: der Bogen liegt hinten, Karten darauf; --linie trennt, --schein ist das Glas der Menüs */
- --bogen:var(--grund);--karte:oklch(.995 calc(.004*var(--c)) var(--h));--linie:oklch(from var(--tinte) l c h/.13);--schein:oklch(from var(--karte) l c h/.86);
+ --bogen:oklch(.962 .006 93);--karte:oklch(.998 .001 95);--linie:oklch(from var(--tinte) l c h/.13);--schein:oklch(from var(--karte) l c h/.86);
  /* Kante wie das Glas in iOS 27: außen ein Haar, innen Licht, oben ein Hauch Schatten */
  --kante:0 0 0 .5px oklch(from var(--tinte) l c h/.2),inset 0 0 1px 1px #fffb,inset 0 7px 12px -7px oklch(from var(--tinte) l c h/.09)}
-:root.zeitlos{--h:260;--c:0;--grund:#fbfbfc;--tief:#ececef;--tinte:#1f2023;--leise:#5d6067;--akzent:#3d4046;--blatt:#fff;--bogen:#f2f2f5;--karte:#fff}
+:root.zeitlos{--h:80;--c:0;--akzent:oklch(.37 .014 75)}
 @media (prefers-color-scheme:dark){
  :root{--r1:oklch(.79 0.095 52);--r2:oklch(.79 0.095 150);--r3:oklch(.79 0.095 245);--r4:oklch(.79 0.09 310);}
- :root{--bogen:oklch(.262 calc(.036*var(--c)) var(--h));--karte:oklch(.325 calc(.042*var(--c)) var(--h));--schein:oklch(.285 calc(.042*var(--c)) var(--h)/.84);--glas:oklch(.34 calc(.045*var(--c)) var(--h)/.62);--feld:oklch(from var(--akzent) l c h/.1);--kante:inset 0 .5px 0 #fff3,inset 0 -.5px 0 #fff3,inset 0 0 0 .5px #ffffff1c,inset 0 9px 14px -10px #fff2,inset 0 -9px 14px -11px #fff2;--grund:oklch(.215 calc(.034*var(--c)) var(--h));--tief:oklch(.285 calc(.046*var(--c)) var(--h));--tinte:oklch(.94 calc(.018*var(--c)) var(--h));--leise:oklch(.74 calc(.045*var(--c)) var(--h));--akzent:oklch(.8 calc(.04 + .075*var(--c)) var(--h));--aufakzent:oklch(.2 .03 var(--h));--blatt:oklch(.255 calc(.04*var(--c)) var(--h));--schatten:0 16px 40px -10px #000a,0 0 0 .5px #fff2}
- :root.zeitlos{--bogen:#25272b;--karte:#33363b;--grund:#1c1d20;--tief:#2b2d31;--tinte:#ececef;--leise:#a4a7ae;--akzent:#d5d8de;--aufakzent:#1c1d20;--blatt:#26282c}
- .blatt,.menue,.kalender{--tief:oklch(.33 calc(.05*var(--c)) var(--h))}.zeitlos :is(.blatt,.menue,.kalender){--tief:#393c42}
+ :root{--bogen:oklch(.25 .01 80);--karte:oklch(.31 .012 80);--schein:oklch(.28 .011 80/.84);--glas:oklch(.33 .012 80/.62);--feld:oklch(from var(--akzent) l c h/.1);--kante:inset 0 .5px 0 #fff3,inset 0 -.5px 0 #fff3,inset 0 0 0 .5px #ffffff1c,inset 0 9px 14px -10px #fff2,inset 0 -9px 14px -11px #fff2;--grund:oklch(.205 .008 80);--tief:oklch(.275 .011 80);--tinte:oklch(.93 .012 88);--leise:oklch(.73 .016 85);--punkt:oklch(.32 .012 80);--akzent:oklch(.8 calc(.04 + .075*var(--c)) var(--h));--aufakzent:oklch(.2 .03 var(--h));--blatt:oklch(.25 .01 80);--schatten:0 16px 40px -10px #000a,0 0 0 .5px #fff2}
+ :root.zeitlos{--akzent:oklch(.87 .012 88);--aufakzent:oklch(.205 .008 80)}
+ .blatt,.menue,.kalender{--tief:oklch(.35 .013 80)}
  :is(.menue button,.reihe).an{background:oklch(from var(--tinte) l c h/.13)!important}
 }
 html{background:var(--grund)}html,body{height:100%;overflow:hidden;overscroll-behavior:none}
@@ -39,7 +40,7 @@ i{font-style:normal;display:inline-flex}
 .app{position:fixed;inset:0;height:100%;display:flex;flex-direction:column;overflow:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .himmel{display:none}@media (pointer:coarse){:root:not(.mac) .himmel{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:5;background:var(--grund);pointer-events:none}:root:not(.mac) .app:has(>.schleier)>.himmel{z-index:21;transition:background-color .2s}:root:not(.mac) .app:has(>.schleier:not(.geht))>.himmel{background:color-mix(in srgb,oklch(.2 .02 var(--h)) 26%,var(--grund))}} /* unter 12px beachtet das iPhone ihn nicht */
 .z,.eing{scroll-margin:44px 0}
-.roller{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;-webkit-overflow-scrolling:touch}
+.roller{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;-webkit-overflow-scrolling:touch;background:radial-gradient(circle,var(--punkt) 1px,transparent 1.35px) 14px 8px/20px 20px local} /* die Punkte wandern beim Rollen mit, wie Papier */
 .roller{scroll-padding-bottom:var(--fuss,100px)}.tippt .roller{scroll-padding-bottom:0}
 .inhalt{min-height:100%;padding:calc(env(safe-area-inset-top) + 24px) var(--rand) calc(var(--fuss,100px) + 30px);display:flex;flex-direction:column}
 .nav{display:none}
@@ -235,7 +236,7 @@ li{display:flex;align-items:flex-start;padding:8px 0;font-size:16px;line-height:
 .hinweis.geht{opacity:0;translate:0 8px}@keyframes hin{0%{opacity:0;transform:translate(var(--x),8px) scale(.97)}}
 .hinweis span{flex:1;min-width:0;overflow-wrap:anywhere}.hinweis .tat{position:relative;font-weight:650;color:var(--akzent);white-space:nowrap}.hinweis .tat:after{content:"";position:absolute;inset:-12px -14px}.hinweis .tat:active{opacity:.6}.hinweis.bleibt{padding-right:7px;gap:8px}.hinweis .x{color:var(--leise);margin:-8px 0}
 .ansage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (prefers-color-scheme:dark){.hinweis{background:oklch(.33 calc(.05*var(--c)) var(--h)/.92);box-shadow:0 8px 26px -10px #000a,0 0 0 .5px #fff2}}
+@media (prefers-color-scheme:dark){.hinweis{background:oklch(.33 .012 80/.92);box-shadow:0 8px 26px -10px #000a,0 0 0 .5px #fff2}}
 
 /* ---------- Blatt: Seiten, Suche, Einstellungen ---------- */
 .schleier{position:absolute;inset:0;z-index:20;background:oklch(.2 .02 var(--h)/.26);display:flex;flex-direction:column;justify-content:flex-end;animation:da .2s;transition:opacity .2s}@keyframes da{0%{opacity:0}}
@@ -316,10 +317,10 @@ mark{background:oklch(from var(--akzent) l c h/.2);color:inherit;border-radius:3
 
 /* ---------- Fenster in der Menüleiste ---------- */
 .klein .weiter li{padding:0}.klein .weiter li button{padding:6px 0}.klein .weiter li small{font-size:13.5px;line-height:20px}
-.klein{--rand:20px}@media (prefers-color-scheme:light){.klein:not(.zeitlos){--grund:oklch(.935 calc(.004 + .046*var(--c)) var(--h));--tief:oklch(.885 calc(.006 + .062*var(--c)) var(--h));--leise:oklch(.44 calc(.06*var(--c)) var(--h));--akzent:oklch(.47 calc(.05 + .1*var(--c)) var(--h))}}.klein body{font-size:15px;line-height:22px}
+.klein{--rand:20px}.klein body{font-size:15px;line-height:22px}
 .klein .kopf{padding:18px 20px 0;flex:none}.klein h1,.klein.zeitlos h1{font-size:28px;letter-spacing:-.03em;margin-left:-1px;padding-right:70px}.klein .tagname{font-size:14px;margin:3px 0 11px;min-height:22px}.klein .heim{font-size:13px;line-height:21px;padding:0 10px}.klein .rechts{right:11px;top:11px;bottom:auto}.klein .rund{width:34px;height:34px}.klein .seitenzeichen{display:none}
 .klein .unt{padding:0 20px 6px}.klein .eing{background:var(--glas);box-shadow:var(--kante);min-height:40px;border-radius:20px;padding:0 5px 0 15px}.klein .eing .tx{padding:9px 0;max-height:84px}.klein .plus{width:30px;height:30px}.klein .plus svg{width:15px}.klein .marken{margin:-3px 0 7px -8px}.klein .notiz{width:30px;height:30px}.klein .notiz svg.zn{width:16px;height:16px}.klein .plus svg.zn{width:18px;height:18px}.klein .marke{font-size:13.5px;line-height:25px}
-.klein .roller{scroll-padding-bottom:0}.klein .inhalt{padding-top:2px;padding-bottom:26px}
+.klein .roller{scroll-padding-bottom:0;background:none}.klein .inhalt{padding-top:2px;padding-bottom:26px}
 .klein .z{padding-top:6px;padding-bottom:6px;min-height:34px}.klein .z.e1{--e:29px}.klein .z.e2{--e:58px}.klein .k{width:18px;height:18px;margin-right:11px}.klein .z.text,.klein .z.liste{line-height:22px;padding-top:2px;padding-bottom:2px;min-height:0}.klein .aufgabe+.text,.klein .aufgabe+.liste{padding-top:6px}.klein .z.titel,.klein .z.unter{min-height:0}.klein .z.titel{padding:14px 0 3px;line-height:22px;font-size:inherit}.klein .z.unter{padding:9px 0 1px;line-height:22px}.klein .z.seite{min-height:30px;padding-top:4px;padding-bottom:4px}.klein .seite>.k .mk{width:20px;height:22px;margin:0 -1px;translate:0 -2px}.klein .seite>.k .mk svg.zn{width:18px;height:18px;stroke-width:1.5}.klein .seite>.k .mk svg.zn g{stroke-width:2}.klein .oben{margin:-4px 0 4px;font-size:13.5px;line-height:20px;padding-right:80px}.klein .oben button{padding:2px 0}.klein .wann{font-size:13.5px}.klein .wann button{line-height:22px}.klein .liste .tx:before{top:8.500px}
 .klein :is(.offen,.liegen) li small{max-width:calc(100% - 176px)}.klein :is(.offen,.liegen) li>span{margin-top:-20px;gap:0;align-items:center}.klein :is(.offen,.liegen) li>span .still{padding:2px 7px;margin:0}
 .klein .offenzeile{font-size:14px;padding:3px 0 5px}.klein li{font-size:14.5px;line-height:20px;padding:6px 0}.klein .still{font-size:13.5px}
